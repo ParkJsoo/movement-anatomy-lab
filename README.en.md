@@ -30,9 +30,10 @@ npm --prefix apps/web run dev
 
 Open the [local interface](http://127.0.0.1:5173). With both servers running, new calculations work without internet access. Browser-only execution is not supported. If a port is occupied, leave that process running and choose another port: use `--port` for the API and, for example, `API_TARGET=http://127.0.0.1:8002 npm --prefix apps/web run dev -- --port 5174` for the web server.
 
-- Start with the baseline, explore explanation steps and select a time. Switching to experiment mode preserves settings, selection and result ID.
-- Edit virtual parameters and load events, then run. The second condition copies the first and changes only the on time constant to 60 s.
-- Inspect target and response curves, point values, segment metrics and the complete data table. Legends use both color and line patterns.
+- Load the onset/recovery, response-speed comparison, or short-exercise example to replace the settings and calculate immediately. The short example exercises from 60–90 s and observes until 360 s; its two conditions differ only in the on time constant.
+- Explore explanation steps and select a time. Switching to experiment mode preserves settings, selection and result ID.
+- Use the A/B condition tabs to edit virtual parameters and load events, then run. On mobile, open the form with the condition-editor toggle. Adding the second condition copies the first and changes only the on time constant to 60 s.
+- Click or drag the plot, use the numeric time input, or move the slider to read the nearest API sample. Inspect target and response curves, segment metrics and the complete data table. Legends use both color and line patterns.
 - Unexecuted edits, cancellation and API failure explicitly label prior results. Drafts and the last successful result remain available for retry.
 - JSON export saves the canonical inputs, results and versions of the **last successful execution**. Unexecuted drafts are excluded. Reloading the page resets the session to defaults.
 

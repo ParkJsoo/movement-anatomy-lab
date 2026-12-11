@@ -52,6 +52,11 @@ export function useLab() {
     }
   };
   useEffect(() => { void run([structuredClone(baseline)]); return invalidate; }, []);
-  return { scenarios, edit, result, status, error, run: () => run(scenarios), cancel,
+  const applyPreset = (values: Scenario[]) => {
+    const next = structuredClone(values);
+    edit(next);
+    void run(next);
+  };
+  return { scenarios, edit, result, status, error, run: () => run(scenarios), applyPreset, cancel,
     stale: result !== null && (fingerprint !== savedFingerprint || status === 'error' || status === 'cancelled' || status === 'running') };
 }

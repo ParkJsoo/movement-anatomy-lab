@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -12,6 +12,36 @@ function successfulFetch() {
   return fetcher;
 }
 describe('explanation and experiment views', () => {
+  it('explains the displayed API sample when a selected time lies between samples', async () => {
+    successfulFetch(); const user = userEvent.setup();
+    render(<App />); await screen.findByTestId('result-id');
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    fireEvent.change(screen.getByLabelText('시점 직접 입력'), { target: { value: '59.9' } });
+    const explanation = screen.getByRole('region', { name: '현재 결과 해석' });
+    expect(within(explanation).getByRole('heading')).toHaveTextContent('60');
+    expect(explanation).toHaveTextContent('목표 1.500 L/min');
+    expect(explanation).toHaveTextContent('올라갑니다');
+    expect(explanation).not.toHaveTextContent('변화가 없으므로');
+  });
+  it('runs a named example and preserves separate drafts while switching condition tabs', async () => {
+    const fetcher = successfulFetch(); const user = userEvent.setup();
+    render(<App />); await screen.findByTestId('result-id');
+    await user.click(screen.getByRole('button', { name: '예제 불러오기: 짧은 운동 비교' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    const request = JSON.parse(fetcher.mock.calls[1][1]!.body as string) as SimulationRequest;
+    expect(request.scenarios.map(s => s.events[2].at_s)).toEqual([90, 90]);
+    expect(request.scenarios.map(s => s.duration_s)).toEqual([360, 360]);
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    await user.click(screen.getByRole('tab', { name: '조건 A' }));
+    fireEvent.change(screen.getByLabelText('조건 A 상승 시간상수'), { target: { value: '35.5' } });
+    await user.click(screen.getByRole('tab', { name: '조건 B' }));
+    expect(screen.queryByLabelText('조건 A 상승 시간상수')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('조건 B 상승 시간상수')).toHaveValue(60);
+    await user.click(screen.getByRole('tab', { name: '조건 A' }));
+    expect(screen.getByLabelText('조건 A 상승 시간상수')).toHaveValue(35.5);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('status')).toHaveTextContent('이전 실행 결과');
+  });
   it('preserves selected time, draft, result ID and request count when switching modes', async () => {
     const fetcher = successfulFetch(); const user = userEvent.setup();
     render(<App />);
@@ -34,7 +64,7 @@ describe('explanation and experiment views', () => {
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     await user.click(screen.getByRole('button', { name: /비교 조건 추가/ }));
     expect(screen.getByLabelText('조건 B 상승 시간상수')).toHaveValue(60);
-    await user.click(screen.getByRole('button', { name: '시뮬레이션 실행 →' }));
+    await user.click(screen.getByRole('button', { name: '시뮬레이션 실행' }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
     const request = JSON.parse(fetcher.mock.calls[1][1]!.body as string) as SimulationRequest;
     expect(request.scenarios).toHaveLength(2);
@@ -42,8 +72,9 @@ describe('explanation and experiment views', () => {
     expect(request.scenarios[1].tau_on_s).toBe(60);
     expect(request.units).toEqual({ time: 's', vo2: 'L/min', load: 'dimensionless' });
     await user.click(screen.getByText('전체 수치 표'));
-    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.getByRole('table', { name: /조건 A 계산 결과/ })).toBeVisible();
     expect(screen.getByRole('columnheader', { name: '계산값 (L/min)' })).toBeVisible();
+    await user.click(screen.getByText('구간별 반응 시간'));
     expect(screen.getAllByText('구간 내 도달').length).toBeGreaterThan(0);
     expect(screen.getByRole('img', { name: '시간에 따른 산소섭취 목표값과 계산값' })).toBeVisible();
   });
@@ -53,7 +84,7 @@ describe('explanation and experiment views', () => {
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     fireEvent.change(screen.getByLabelText('조건 A 하강 시간상수'), { target: { value: '80' } });
     fetcher.mockRejectedValueOnce(new TypeError('offline'));
-    await user.click(screen.getByRole('button', { name: '시뮬레이션 실행 →' }));
+    await user.click(screen.getByRole('button', { name: '시뮬레이션 실행' }));
     await screen.findByRole('alert');
     expect(screen.getByLabelText('조건 A 하강 시간상수')).toHaveValue(80);
     expect(screen.getByTestId('result-id')).toHaveTextContent('test-result');
@@ -72,7 +103,7 @@ describe('explanation and experiment views', () => {
     render(<App />); await screen.findByTestId('result-id');
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     fireEvent.change(screen.getByLabelText('조건 A 상승 시간상수'), { target: { value: '70' } });
-    await user.click(screen.getByRole('button', { name: '실행 결과·설정 JSON 저장 ↓' }));
+    await user.click(screen.getByRole('button', { name: '실행 결과·설정 JSON 저장' }));
     const saved = JSON.parse(exported);
     expect(saved.canonical_input.scenarios[0].tau_on_s).toBe(30);
     expect(saved.result_id).toBe('test-result');

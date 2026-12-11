@@ -1,4 +1,30 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function editConditions(page: Page) {
+  await page.getByRole('button', { name: '02 직접 실험' }).click();
+  const toggle = page.getByRole('button', { name: /^조건 편집 열기/ });
+  if (await toggle.isVisible()) await toggle.click();
+}
+
+test('preset comparison and direct graph inspection keep result identity', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await expect(page.getByTestId('result-id')).toBeAttached();
+  await page.getByRole('button', { name: '예제 불러오기: 짧은 운동 비교' }).click();
+  await expect(page.getByRole('status')).toContainText('현재 설정');
+  await page.getByLabel('시점 직접 입력', { exact: true }).fill('90');
+  await expect(page.getByText('1.0585', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('0.7722', { exact: false }).first()).toBeVisible();
+  const id = await page.getByTestId('result-id').textContent();
+  const plot = page.getByRole('img', { name: '시간에 따른 산소섭취 목표값과 계산값' });
+  await plot.click({ position: { x: 180, y: 120 } });
+  await expect(page.getByLabel('시점 직접 입력', { exact: true })).not.toHaveValue('90');
+  await expect(page.getByTestId('result-id')).toHaveText(id!);
+  await page.screenshot({ path: testInfo.outputPath('comparison.png'), fullPage: true });
+  await editConditions(page);
+  await page.getByRole('tab', { name: '조건 B', exact: true }).click();
+  await expect(page.getByLabel('조건 B 상승 시간상수')).toHaveValue('60');
+  await expect(page.getByLabel('조건 A 상승 시간상수')).toHaveCount(0);
+});
 
 test('real API baseline, comparison and mode preservation', async ({ page }) => {
   await page.goto('/');
@@ -6,22 +32,26 @@ test('real API baseline, comparison and mode preservation', async ({ page }) => 
   await page.getByLabel('시점 직접 입력').fill('240');
   await expect(page.getByText('1.4970', { exact: false }).first()).toBeVisible();
   const id = await page.getByTestId('result-id').textContent();
-  await page.getByRole('button', { name: '02 직접 실험' }).click();
+  await editConditions(page);
   await expect(page.getByTestId('result-id')).toHaveText(id!);
   await expect(page.getByLabel('살펴볼 시점')).toHaveValue('240');
   await page.getByRole('button', { name: /비교 조건 추가/ }).click();
   await page.getByLabel('조건 B 상승 시간상수').fill('60');
-  await page.getByRole('button', { name: '시뮬레이션 실행 →' }).click();
+  await page.getByLabel('조건 B 전체 관찰시간').fill('900');
+  await page.getByRole('button', { name: '시뮬레이션 실행' }).click();
   await expect(page.getByRole('status')).toHaveText('현재 설정의 계산 결과');
   await expect(page.getByText('1.4403', { exact: false }).first()).toBeVisible();
   const comparisonId = await page.getByTestId('result-id').textContent();
-  await page.getByRole('button', { name: '이 결과가 나온 이유 ↗' }).click();
+  await page.getByLabel('시점 직접 입력').fill('600');
+  await expect(page.getByRole('region', { name: '현재 결과 해석' })).toContainText('관찰 범위 밖');
+  await page.getByLabel('시점 직접 입력').fill('240');
+  await page.getByRole('button', { name: '이 결과가 나온 이유' }).click();
   await expect(page.getByTestId('result-id')).toHaveText(comparisonId!);
   await expect(page.getByLabel('살펴볼 시점')).toHaveValue('240');
-  await page.getByText('전체 수치 표', { exact: false }).click();
-  await expect(page.getByRole('table')).toBeVisible();
+  await page.locator('summary').filter({ hasText: '전체 수치 표' }).click();
+  await expect(page.getByRole('table', { name: /조건 A 계산 결과/ })).toBeVisible();
   await page.getByLabel('표의 조건').selectOption('1');
-  await expect(page.getByRole('table')).toContainText('조건 B');
+  await expect(page.getByRole('table', { name: /조건 B 계산 결과/ })).toBeVisible();
   const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(noOverflow).toBe(true);
 });
@@ -30,10 +60,10 @@ test('API failure retains draft and prior result with retry', async ({ page }) =
   await page.goto('/');
   await expect(page.getByTestId('result-id')).toBeVisible();
   const id = await page.getByTestId('result-id').textContent();
-  await page.getByRole('button', { name: '02 직접 실험' }).click();
+  await editConditions(page);
   await page.getByLabel('조건 A 상승 시간상수').fill('80');
   await page.route('**/v1/simulations', route => route.abort('failed'));
-  await page.getByRole('button', { name: '시뮬레이션 실행 →' }).click();
+  await page.getByRole('button', { name: '시뮬레이션 실행' }).click();
   await expect(page.getByRole('alert')).toContainText('연결할 수 없습니다');
   await expect(page.getByLabel('조건 A 상승 시간상수')).toHaveValue('80');
   await expect(page.getByTestId('result-id')).toHaveText(id!);
@@ -41,4 +71,29 @@ test('API failure retains draft and prior result with retry', async ({ page }) =
   await page.unroute('**/v1/simulations');
   await page.getByRole('button', { name: '다시 실행' }).click();
   await expect(page.getByRole('status')).toHaveText('현재 설정의 계산 결과');
+});
+
+
+test('dense valid transitions preserve timeline proportions without horizontal overflow', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('result-id')).toBeAttached();
+  await editConditions(page);
+  await page.getByLabel('조건 A 전체 관찰시간').fill('900');
+  for (let index = 0; index < 16; index++) {
+    if (index >= 3) await page.getByRole('button', { name: '전환 추가', exact: true }).click();
+    if (index > 0) await page.getByLabel(`조건 A 전환 ${index + 1} 시각`, { exact: true }).fill((index / 10).toFixed(1));
+    await page.getByLabel(`조건 A 전환 ${index + 1} 부하`, { exact: true }).fill(String(index % 2));
+  }
+  await page.getByRole('button', { name: '시뮬레이션 실행' }).click();
+  await expect(page.getByRole('status')).toHaveText('현재 설정의 계산 결과');
+  const layout = await page.locator('.phase-strip').evaluate(element => ({
+    width: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    lastPhaseWidth: element.lastElementChild!.getBoundingClientRect().width,
+    pageWidth: document.documentElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+  }));
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
+  expect(layout.lastPhaseWidth / layout.width).toBeGreaterThan(0.99);
+  expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewportWidth);
 });

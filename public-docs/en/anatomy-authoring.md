@@ -1,0 +1,64 @@
+# Editing and capturing anatomy authoring sources
+
+[한국어](../ko/anatomy-authoring.md)
+
+This development tool records attachment regions, joint frames, and contact proxies on the 34 bundled right-leg surfaces for editing in Blender. It does not automatically generate a movement rig or reviewed clip, enable playback in the web viewer, or select a runtime engine.
+
+## Start
+
+Use Python 3.11 or newer and a separately installed Blender 4.5 LTS from the repository root. `blender` below denotes that executable. See the [README](../../README.en.md) for dependency installation and [anatomy assets](anatomy-assets.md) for source rights, structure, and conversion.
+
+```sh
+.venv/bin/python -m authoring init .local/authoring/draft.json
+blender --background --factory-startup --disable-autoexec --python-exit-code 9 \
+  --python authoring/blender_scene.py -- build \
+  --project .local/authoring/draft.json --output .local/authoring/source.blend
+```
+
+Open `source.blend` in Blender to edit it. Existing output files are never overwritten. JSON uses mm and Z-up; Blender uses m and Z-up. Quaternions use WXYZ order. Joint axes, ground, contact surfaces, and weights start unassigned. Generated display origins are not anatomical landmarks.
+
+## Editable records
+
+| Record | Editing workflow |
+|---|---|
+| Attachment and joint surface regions | Edit named vertex groups on the relevant structure in `01_SOURCE_STRUCTURES`. Capture includes vertices with group weights greater than 0.5. These memberships are separate from muscle rig weights. |
+| Region evidence | Set `state`, `author`, `evidence`, and `method` in Custom Properties on the matching `region::<id>`. These hidden metadata objects have no meaningful location. |
+| Joint frames | Unhide `frame::<id>::parent/child`, position and orient each locally to its own structure, then enable `frame_defined`. Record motion rules and evidence on `joint::<id>`. |
+| Muscle–bone and muscle–tendon links | Record boundary preservation rules and omissions in `link::<id>.preservationRule`. Edit both regions of each link separately. |
+| Ground and contact | Author the independent `GROUND_FRAME` and `contact::heel/forefoot/toes` meshes. Contact meshes start empty. Use `intervalRule` to describe contact, lift, and slip intervals. Bone minimum height is not skin contact. |
+| Actual deformation | Author armatures, shape keys, or other deformation while preserving source basis vertices and topology. Source corrections require a separately versioned asset and region remapping. |
+| Phases and conditions | Edit the six timeline markers, fps, and start/end frames. Record conditions, omissions, and clip provenance in the `ANATOMY_DRAFT.json` text block. |
+
+Default contact records attach only to the heel, first metatarsal, and proximal hallux phalanx. They do not represent all five toes. Add records to JSON `contacts` before `build` for independently moving rays/toes. Copy an existing record with a unique `id` (lowercase letters, digits, underscores; starts with a letter; at most 40 characters) and a source bone `structure`, such as `forefoot5` / `FJ3359`. Start with empty points/triangles and author the evidence and contact surface separately.
+
+States are `unassigned`, `candidate`, `authored`, `blocked`, and `stale`. `authored` means written, not approved. Review records belong in the separate `reviews` array in the **external captured `draft.json`** and reference its current `contentHash`. Reinserting them into the `.blend` text block changes the file fingerprint and prevents review reuse. Content changes preserve old reviews as stale. Document whether reviewers are AI or human, independence from the author, scope, date, and findings in the evidence.
+
+Joint frames support static rigid transforms only; scale/shear, animation, and constraints are rejected. Contact annotations cannot use modifiers, shape keys, animation, or constraints. Author dynamic surfaces in the actual anatomy rig. The current contract supports integer fps only.
+
+## Save and capture review material
+
+Save the edited `.blend`, then use a separate background process. Capture reloads the saved disk file; it does not include unsaved changes in another editing window. Sources using external linked libraries or cache files are rejected.
+
+```sh
+blender --background --factory-startup --disable-autoexec \
+  .local/authoring/source.blend --python-exit-code 9 \
+  --python authoring/blender_scene.py -- capture --output .local/authoring/capture-01
+.venv/bin/python -m authoring check .local/authoring/capture-01/draft.json
+```
+
+After adding review records to a captured draft, pass `--review-draft .local/authoring/capture-01/draft.json` on the next capture and choose a new output path. Records remain current only when the saved source, annotations, and sampled six-pose fingerprints match; otherwise they become stale. This mechanism does not determine review approval.
+
+A new output directory contains `draft.json`, `inspection.json`, and `keyposes.json`: source hashes, saved `.blend` hash, annotations, and evaluated world-space vertices in mm at six phases. Capture rejects changed source geometry/topology and invalid references. The 0.001 mm Blender conversion check measures interchange precision, not anatomical acceptance.
+
+`check` returns exit code 2 for incomplete annotations. Even with every annotation filled, `releaseAllowed` is always `false`. Detecting differences between six poses does not validate movement accuracy, continuity, contact, or attachments. Full playback, scrubbing, loop boundaries, muscle/tendon deformation, export parity, and quality, interaction, and performance on physical PCs, tablets, and phones require separate validation.
+
+**The `.blend` is the source of the actual rig and animation.** Running `build` on captured JSON restores annotations only, not the rig or shape keys. It clears the previous rig fingerprint and marks affected reviews stale. Preserve the original `.blend`. The tool does not yet export a completed runtime clip.
+
+## Software checks
+
+```sh
+.venv/bin/python -m pytest tests/test_anatomy_authoring.py -q
+BLENDER_BIN=/absolute/path/to/blender .venv/bin/python -m pytest tests/test_anatomy_authoring.py -q
+```
+
+The first command checks the contract and skips the Blender integration test. The second uses actual Blender to test editing, saving, capture, annotation reconstruction, and source corruption rejection. Its shape-key fixture verifies interchange behavior; it is neither exercise content nor anatomical review evidence.

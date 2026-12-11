@@ -1,0 +1,64 @@
+# 해부학 저작본 편집과 추출
+
+[English](../en/anatomy-authoring.md)
+
+이 도구는 배포된 오른쪽 하지 34개 표면에 부착영역·관절 좌표계·접촉 근사면을 기록하고 Blender에서 편집하는 개발용 도구입니다. 운동 리그나 검수된 클립을 자동 생성하지 않습니다. 웹 뷰어의 운동 재생을 활성화하지 않으며 실행 엔진을 결정하지 않습니다.
+
+## 시작
+
+저장소 루트에서 Python 3.11 이상과 별도로 설치한 Blender 4.5 LTS를 사용합니다. 아래 `blender`는 해당 실행 파일입니다. 의존성 설치는 [README](../../README.md)를 참고하세요. 원본의 권리·구조·변환은 [해부 자산 안내](anatomy-assets.md)에 있습니다.
+
+```sh
+.venv/bin/python -m authoring init .local/authoring/draft.json
+blender --background --factory-startup --disable-autoexec --python-exit-code 9 \
+  --python authoring/blender_scene.py -- build \
+  --project .local/authoring/draft.json --output .local/authoring/source.blend
+```
+
+`source.blend`를 Blender에서 열어 편집합니다. 기존 출력 파일은 덮어쓰지 않습니다. JSON 좌표는 mm·Z-up, Blender 좌표는 m·Z-up이며 회전 quaternion 순서는 WXYZ입니다. 초기 관절축·지면·접촉면·가중치는 미작성 상태입니다. 생성된 표시용 원점을 해부학적 위치로 사용하지 마세요.
+
+## 편집 항목
+
+| 항목 | 편집 방법 |
+|---|---|
+| 부착·관절 표면 영역 | `01_SOURCE_STRUCTURES`의 해당 구조에서 이름이 지정된 vertex group을 편집합니다. 가중치가 0.5보다 큰 정점만 membership으로 추출합니다. 이는 근육 리그 가중치가 아닙니다. |
+| 영역 근거 | 대응하는 `region::<id>`의 Custom Properties에서 `state`, `author`, `evidence`, `method`를 기록합니다. 숨겨진 메타데이터 객체이며 위치는 의미가 없습니다. |
+| 관절 좌표계 | `frame::<id>::parent/child`를 표시하고 각각의 구조에 대한 로컬 위치·방향을 편집한 뒤 `frame_defined`를 켭니다. `joint::<id>`에 운동 규칙과 근거를 기록합니다. |
+| 근육–뼈·근육–건 연결 | `link::<id>`의 `preservationRule`에 경계 보존 규칙과 생략을 기록합니다. 각 연결의 두 영역을 따로 편집합니다. |
+| 지면·접촉 | 독립적인 `GROUND_FRAME`과 `contact::heel/forefoot/toes` mesh를 저작합니다. 접촉면은 초기에는 비어 있습니다. `intervalRule`에 접촉·들림·미끄러짐 구간을 기록합니다. 뼈의 최저점을 피부 접촉점으로 간주하지 않습니다. |
+| 실제 변형 | 원본 basis 정점과 topology를 유지하고 armature·shape key 등으로 저작합니다. 원본 교정이 필요하면 자산 버전과 영역 매핑을 별도로 갱신해야 합니다. |
+| 단계·조건 | 6개 timeline marker와 fps·시작/종료 프레임을 편집합니다. 조건·생략·클립 근거는 `ANATOMY_DRAFT.json` text block에서 기록합니다. |
+
+기본 접촉 record는 뒤꿈치, 제1 중족골, 엄지 근위지골에만 연결됩니다. 다섯 발가락 전체의 접촉을 대표하지 않습니다. 독립적으로 움직이는 다른 발가락·중족골에는 JSON `contacts`에 record를 추가한 뒤 `build`하세요. 기존 record를 복사하되 고유 `id`(영문 소문자로 시작하는 소문자·숫자·밑줄, 최대 40자)와 실제 원본 뼈 `structure`를 지정합니다. 예: `forefoot5` / `FJ3359`. 초기 points/triangles는 비우고 근거와 접촉면을 따로 저작합니다.
+
+상태는 `unassigned`, `candidate`, `authored`, `blocked`, `stale`입니다. `authored`는 작성됐다는 뜻이며 검수 통과가 아닙니다. 검토 기록은 **추출된 외부 `draft.json`**의 별도 `reviews` 배열에서 현재 `contentHash`에 연결합니다. 이를 `.blend`의 text block에 다시 넣으면 파일 지문 자체가 바뀌므로 검토를 재사용할 수 없습니다. 수정으로 hash가 바뀌면 기존 기록은 stale로 보존합니다. 검토자의 AI/사람 구분과 작성자와의 독립성·범위·날짜·결과를 근거에 명시하세요.
+
+관절 좌표계는 정적인 강체 변환만 지원합니다. scale/shear·애니메이션·constraint는 거부합니다. 접촉 annotation에는 modifier·shape key·애니메이션·constraint를 적용하지 않습니다. 동적 표면은 실제 해부 mesh의 리그에 작성합니다. 현재 계약은 정수 fps만 지원합니다.
+
+## 저장과 검토 자료 추출
+
+먼저 편집한 `.blend`를 저장하고 별도 background process로 실행합니다. 추출기는 디스크에 저장된 파일을 다시 읽습니다. 다른 편집 창의 미저장 변경은 포함하지 않습니다. 외부 linked library와 cache file을 사용하는 원본은 거부합니다.
+
+```sh
+blender --background --factory-startup --disable-autoexec \
+  .local/authoring/source.blend --python-exit-code 9 \
+  --python authoring/blender_scene.py -- capture --output .local/authoring/capture-01
+.venv/bin/python -m authoring check .local/authoring/capture-01/draft.json
+```
+
+기존 추출본에 검토 기록을 추가했다면 다음 추출에 `--review-draft .local/authoring/capture-01/draft.json`을 지정하고 새로운 출력 경로를 사용하세요. 저장된 원본·annotation·추출된 6개 pose의 지문이 같을 때만 기록을 유지하며, 바뀌면 stale로 남깁니다. 이 경로는 검토 승인 여부를 판정하지 않습니다.
+
+새 출력 디렉터리에 `draft.json`, `inspection.json`, `keyposes.json`을 만듭니다. 추출물은 원본 hash, 저장된 `.blend` hash, annotations, 6개 단계의 evaluated world-space 정점(mm)을 포함합니다. 원본 변형·topology 변경·잘못된 참조를 거부합니다. Blender 변환 오차 0.001mm 검사는 파일 교환 정밀도 검사이며 해부학적 허용오차가 아닙니다.
+
+`check`는 미작성 annotation이 있으면 종료 코드 2를 반환합니다. 모든 annotation을 채워도 `releaseAllowed`는 항상 `false`입니다. 6개 pose 사이에 변화가 발견됐다는 값은 움직임의 정확성·연속성·접촉·부착 검증이 아닙니다. 전체 재생·스크럽·루프 경계, 근육/건의 변형, 내보내기 일치, 실제 PC·태블릿·휴대폰의 품질·조작·성능 검증은 별도로 필요합니다.
+
+**실제 리그·애니메이션의 원본은 `.blend`입니다.** 추출 JSON으로 `build`를 다시 실행하면 annotation만 복원하며 리그·shape key를 복원하지 않습니다. 이전 rig 지문을 제거하고 관련 검토를 stale로 처리합니다. 원래 `.blend`를 보관하세요. 현재 도구는 실행 엔진용 완성 클립 내보내기를 제공하지 않습니다.
+
+## 소프트웨어 검증
+
+```sh
+.venv/bin/python -m pytest tests/test_anatomy_authoring.py -q
+BLENDER_BIN=/absolute/path/to/blender .venv/bin/python -m pytest tests/test_anatomy_authoring.py -q
+```
+
+첫 명령은 계약 검증을 수행하고 Blender 통합 시험은 건너뜁니다. 두 번째는 실제 Blender에서 편집·저장·추출·annotation 재구성과 원본 손상 거부를 검사합니다. 시험용 shape key는 교환 기능 확인용이며 운동 콘텐츠나 해부학 검수 결과가 아닙니다.

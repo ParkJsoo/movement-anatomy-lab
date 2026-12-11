@@ -25,6 +25,8 @@ Open the [anatomy explorer](http://127.0.0.1:5173/anatomy) and enter through the
 
 After local installation, exploration uses bundled assets without an external network connection. Opening source links requires internet access. The source is BodyParts3D Release 4.0; see [asset rights, conversion, and rebuilding](public-docs/en/anatomy-assets.md). The surfaces and connection explanations have not passed human anatomical or movement review, and no learning or clinical effectiveness is claimed.
 
+The [authoring guide](public-docs/en/anatomy-authoring.md) covers editing attachment regions, joint frames, and contact proxies in Blender and capturing phase surfaces from the saved source. This tool does not automatically generate a reviewed movement clip.
+
 Separate browser checks for anatomy:
 
 ```sh

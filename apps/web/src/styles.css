@@ -540,3 +540,16 @@ table { font-size: 13px; }
 .assistant-feedback .primary-button { width: 100%; }
 .assistant-error { color: #973a2e; }
 .assistant-success { color: #315c49; }
+.mobile-assistant-edit, .mobile-result-actions, .mobile-graph-return { display: none; }
+@media(max-width:650px) {
+  .assistant-panel, .result-heading h2, .result-insights { scroll-margin-top: 12px; }
+  .assistant-panel.reviewing .assistant-compose { display: none; }
+  .assistant-panel.reviewing .assistant-feedback { margin-top: 0; }
+  .mobile-assistant-edit, .mobile-result-actions a, .mobile-result-actions button, .mobile-graph-return { display: inline-flex; min-height: 44px; align-items: center; font-size: 13px; }
+  .mobile-assistant-edit { margin-top: 8px; }
+  .mobile-result-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+  .mobile-graph-return { margin-bottom: 6px; }
+  .assistant-body { padding: 0 13px 12px; }
+  .assistant-body textarea { min-height: 76px; }
+  .assistant-examples { margin: 8px 0; }
+}

@@ -16,7 +16,8 @@ export function ResultInsights({ result, time, activeIndex, activeScenarioId, st
   const active = hasExecutedSelection ? selectResult(result, time, executedIndex) : null;
   const shownDifferences = comparison.differences.slice(0, 2);
   const delta = comparison.delta === null ? null : Math.abs(comparison.delta) < 0.00005 ? 0 : comparison.delta;
-  return <section className="result-insights" aria-label="실행 조건과 선택 표본">
+  return <section id="result-insights" tabIndex={-1} className="result-insights" aria-label="실행 조건과 선택 표본">
+    <a className="mobile-graph-return" href="#result-graph">그래프로 돌아가기 ↑</a>
     <div className="executed-comparison">
       <div className="comparison-heading"><b>{stale ? '이전 실행 조건' : '실행 조건'}</b>{comparison.differences.length > 0 && <span>{comparison.differences.length}개 항목 차이</span>}</div>
       {result.results.length === 2 ? <>

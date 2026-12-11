@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Activity, BookOpen, Check, Download, FlaskConical, Info, Play, Plus, SlidersHorizontal, Square } from 'lucide-react';
 import { Chart, conditionName } from './Chart';
 import { ResultInsights } from './ResultInsights';
@@ -73,12 +73,25 @@ export default function App() {
   const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const [time, setTime] = useState(90);
   const [loadedPresetId, setLoadedPresetId] = useState('baseline');
+  const assistantRef = useRef<HTMLDetailsElement>(null);
+  const resultHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [resultVisit, setResultVisit] = useState(0);
+  useEffect(() => {
+    if (resultVisit === 0) return;
+    resultHeadingRef.current?.focus({ preventScroll: true });
+    resultHeadingRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [resultVisit]);
+  const returnToAssistant = () => {
+    lab.clearAssistant();
+    if (assistantRef.current) assistantRef.current.open = true;
+    requestAnimationFrame(() => {
+      assistantRef.current?.querySelector('textarea')?.focus({ preventScroll: true });
+      assistantRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+  };
   useEffect(() => {
     if (lab.result) setTime(t => Math.min(t, Math.max(...lab.result!.canonical_input.scenarios.map(s => s.duration_s))));
   }, [lab.result]);
-  useEffect(() => {
-    if (mode === 'experiment' && lab.status === 'error') setMobileEditorOpen(true);
-  }, [lab.status, mode]);
   const chooseLesson = (index: number) => {
     setLesson(index);
     if (!lab.result) return;
@@ -100,11 +113,18 @@ export default function App() {
       <div className="lab-layout">
         <aside className={`controls ${mobileEditorOpen ? 'editor-open' : ''}`} aria-label="설명과 실험 조건">
           <nav className="mode-nav" aria-label="보기 모드"><button aria-label="01 설명 보기" className={mode === 'explain' ? 'active' : ''} aria-pressed={mode === 'explain'} onClick={() => setMode('explain')}><BookOpen size={15} aria-hidden="true" />설명 보기</button><button aria-label="02 직접 실험" className={mode === 'experiment' ? 'active' : ''} aria-pressed={mode === 'experiment'} onClick={() => setMode('experiment')}><SlidersHorizontal size={15} aria-hidden="true" />직접 실험</button></nav>
-          <AssistantPanel lab={lab} onApplied={index => { setActiveCondition(index); setMode('experiment'); setMobileEditorOpen(false); }} />
+          <AssistantPanel lab={lab} panelRef={assistantRef} onApplied={index => {
+            setActiveCondition(index); setMode('experiment'); setMobileEditorOpen(false);
+            if (window.matchMedia('(max-width: 650px)').matches) {
+              if (assistantRef.current) assistantRef.current.open = false;
+              setResultVisit(visit => visit + 1);
+            }
+          }} />
           {mode === 'explain' ? <section className="lesson-panel"><div className="panel-heading"><h2>곡선 읽는 순서</h2><p>단계를 선택하면 그래프의 시점이 이동합니다.</p></div><nav aria-label="설명 단계" className="lesson-nav">{lessons.map((item, i) => <button key={item.label} className={lesson === i ? 'active' : ''} aria-pressed={lesson === i} onClick={() => chooseLesson(i)}><span className="step-number">{i + 1}</span><span><b><span className="desktop-lesson-label">{item.label}</span><span className="mobile-lesson-label">{item.compact}</span></b><small>{item.short}</small></span></button>)}</nav>{lab.result && <ConceptExplanation result={lab.result} scenarioId={currentScenario.id} lesson={lesson} time={time} onTime={setTime} />}<button className="primary-button" onClick={() => { setMode('experiment'); setMobileEditorOpen(true); }}><SlidersHorizontal size={15} aria-hidden="true" /> 이 조건으로 직접 바꿔보기</button></section>  : <><button className="mobile-editor-toggle" aria-expanded={mobileEditorOpen} aria-controls="experiment-editor" onClick={() => setMobileEditorOpen(open => !open)}><SlidersHorizontal size={15} aria-hidden="true" />{mobileEditorOpen ? '조건 편집 닫기' : '조건 편집 열기'}<span>{lab.scenarios.length}개 조건</span></button><form id="experiment-editor" className="experiment-form" onSubmit={e => { e.preventDefault(); setMobileEditorOpen(false); void lab.run(); }}><div className="run-controls"><button className="primary-button" aria-label="시뮬레이션 실행" type="submit"><Play size={15} fill="currentColor" aria-hidden="true" />{lab.status === 'running' ? '새 조건으로 다시 계산' : '시뮬레이션 실행'}</button><p>입력을 바꾼 후 실행하세요.</p></div><div className="condition-tabs" role="tablist" aria-label="편집할 조건">{lab.scenarios.map((scenario, i) => <button key={scenario.id} type="button" role="tab" aria-selected={visibleCondition === i} aria-controls="scenario-editor" id={`condition-tab-${i}`} className={`condition-${i} ${visibleCondition === i ? 'active' : ''}`} onClick={() => setActiveCondition(i)}><span className="condition-dot" />{conditionName(i)}</button>)}{lab.scenarios.length === 1 && <button type="button" className="add-condition" aria-label="비교 조건 추가" onClick={addComparison}><Plus size={14} aria-hidden="true" /> 비교 추가</button>}</div><div id="scenario-editor" role="tabpanel" aria-labelledby={`condition-tab-${visibleCondition}`}><ScenarioForm key={currentScenario.id} scenario={currentScenario} index={visibleCondition} onChange={next => lab.edit(lab.scenarios.map((s, n) => n === visibleCondition ? next : s))} onRemove={visibleCondition === 1 ? () => { lab.edit(lab.scenarios.slice(0, 1)); setActiveCondition(0); } : undefined} /></div><p className="scope-note">수치 범위는 소프트웨어 지원 범위입니다.<br />인체의 정상 범위를 뜻하지 않습니다.</p></form></>}
         </aside>
         <section className="results" aria-label="시뮬레이션 결과">
-          <div className="result-heading"><div><h2>계산 결과</h2></div><button className="export-button" aria-label="실험 기록 저장" disabled={!lab.result} onClick={() => { if (lab.result) download(lab.result, time, lab.stale); }}><Download size={16} aria-hidden="true" /><span>실험 기록 저장</span></button></div>
+          <div className="result-heading"><div><h2 id="result-graph" ref={resultHeadingRef} tabIndex={-1}>계산 결과</h2></div><button className="export-button" aria-label="실험 기록 저장" disabled={!lab.result} onClick={() => { if (lab.result) download(lab.result, time, lab.stale); }}><Download size={16} aria-hidden="true" /><span>실험 기록 저장</span></button></div>
+          <nav className="mobile-result-actions" aria-label="결과 탐색">{lab.result && <a href="#result-insights">수치·해석 보기 ↓</a>}<button className="text-button" disabled={lab.status === 'running'} onClick={returnToAssistant}>조수로 조건 바꾸기</button></nav>
           <div className={`run-status ${lab.stale ? 'stale' : ''}`} role="status">{lab.status === 'running' ? <><span className="status-dot" />계산 중…</> : lab.stale ? <><Info size={14} aria-hidden="true" />이전 실행 결과 · 현재 설정의 새 계산은 완료되지 않았습니다.</> : lab.result ? <><Check size={14} aria-hidden="true" />현재 설정의 계산 결과</> : '계산 결과를 준비합니다.'}{lab.status === 'running' && <button className="text-button" onClick={lab.cancel}><Square size={12} aria-hidden="true" />계산 취소</button>}</div>
           {lab.error && <div className="error" role="alert"><p>{lab.error}</p><button onClick={() => void lab.run()}>다시 실행</button></div>}
           {lab.result ? <><Chart result={lab.result} time={time} onTime={setTime} stale={lab.stale} activeScenarioId={currentScenario.id} insights={<ResultInsights result={lab.result} time={time} activeIndex={visibleCondition} activeScenarioId={currentScenario.id} stale={lab.stale} />} />{mode === 'experiment' && <button className="explain-link text-button" aria-label="이 결과가 나온 이유" onClick={() => setMode('explain')}><BookOpen size={14} aria-hidden="true" />이 결과가 나온 이유</button>}

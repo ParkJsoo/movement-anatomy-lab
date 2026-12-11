@@ -1,0 +1,84 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import App from './App';
+import type { SimulationRequest } from './types';
+import { resultFixture } from './test-fixtures';
+
+afterEach(() => vi.unstubAllGlobals());
+function successfulFetch() {
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_, init) => ({ ok: true, json: async () => resultFixture(JSON.parse(init!.body as string) as SimulationRequest) }) as Response);
+  vi.stubGlobal('fetch', fetcher);
+  return fetcher;
+}
+describe('explanation and experiment views', () => {
+  it('preserves selected time, draft, result ID and request count when switching modes', async () => {
+    const fetcher = successfulFetch(); const user = userEvent.setup();
+    render(<App />);
+    await screen.findByTestId('result-id');
+    const id = screen.getByTestId('result-id').textContent;
+    fireEvent.change(screen.getByLabelText('살펴볼 시점'), { target: { value: '120' } });
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    fireEvent.change(screen.getByLabelText('조건 A 상승 시간상수'), { target: { value: '60' } });
+    expect(screen.getByRole('status')).toHaveTextContent('이전 실행 결과');
+    await user.click(screen.getByRole('button', { name: '01 설명 보기' }));
+    expect(screen.getByTestId('result-id')).toHaveTextContent(id!);
+    expect(screen.getByLabelText('살펴볼 시점')).toHaveValue('120');
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    expect(screen.getByLabelText('조건 A 상승 시간상수')).toHaveValue(60);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it('runs both explicit comparison inputs, provides accessible table and theoretical metrics', async () => {
+    const fetcher = successfulFetch(); const user = userEvent.setup();
+    render(<App />); await screen.findByTestId('result-id');
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    await user.click(screen.getByRole('button', { name: /비교 조건 추가/ }));
+    expect(screen.getByLabelText('조건 B 상승 시간상수')).toHaveValue(60);
+    await user.click(screen.getByRole('button', { name: '시뮬레이션 실행 →' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    const request = JSON.parse(fetcher.mock.calls[1][1]!.body as string) as SimulationRequest;
+    expect(request.scenarios).toHaveLength(2);
+    expect(request.scenarios[0].tau_on_s).toBe(30);
+    expect(request.scenarios[1].tau_on_s).toBe(60);
+    expect(request.units).toEqual({ time: 's', vo2: 'L/min', load: 'dimensionless' });
+    await user.click(screen.getByText('전체 수치 표'));
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: '계산값 (L/min)' })).toBeVisible();
+    expect(screen.getAllByText('구간 내 도달').length).toBeGreaterThan(0);
+    expect(screen.getByRole('img', { name: '시간에 따른 산소섭취 목표값과 계산값' })).toBeVisible();
+  });
+  it('keeps failed conditions visible alongside the previous successful result', async () => {
+    const fetcher = successfulFetch(); const user = userEvent.setup();
+    render(<App />); await screen.findByTestId('result-id');
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    fireEvent.change(screen.getByLabelText('조건 A 하강 시간상수'), { target: { value: '80' } });
+    fetcher.mockRejectedValueOnce(new TypeError('offline'));
+    await user.click(screen.getByRole('button', { name: '시뮬레이션 실행 →' }));
+    await screen.findByRole('alert');
+    expect(screen.getByLabelText('조건 A 하강 시간상수')).toHaveValue(80);
+    expect(screen.getByTestId('result-id')).toHaveTextContent('test-result');
+    expect(screen.getByRole('status')).toHaveTextContent('이전 실행 결과');
+    await user.click(screen.getByRole('button', { name: '다시 실행' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('현재 설정의 계산 결과');
+  });
+  it('exports the last successful canonical settings rather than unrun edits', async () => {
+    successfulFetch(); const user = userEvent.setup();
+    let exported = '';
+    vi.stubGlobal('Blob', class { constructor(parts: string[]) { exported = parts.join(''); } });
+    const OriginalURL = URL;
+    vi.stubGlobal('URL', class extends OriginalURL { static createObjectURL = vi.fn(() => 'blob:test'); static revokeObjectURL = vi.fn(); });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<App />); await screen.findByTestId('result-id');
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    fireEvent.change(screen.getByLabelText('조건 A 상승 시간상수'), { target: { value: '70' } });
+    await user.click(screen.getByRole('button', { name: '실행 결과·설정 JSON 저장 ↓' }));
+    const saved = JSON.parse(exported);
+    expect(saved.canonical_input.scenarios[0].tau_on_s).toBe(30);
+    expect(saved.result_id).toBe('test-result');
+    expect(saved.canonical_input.units.time).toBe('s');
+    expect(screen.getByLabelText('조건 A 상승 시간상수')).toHaveValue(70);
+    click.mockRestore();
+  });
+
+});

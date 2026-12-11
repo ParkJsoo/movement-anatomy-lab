@@ -1,0 +1,86 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLab } from './useLab';
+import type { SimulationRequest } from './types';
+import { resultFixture } from './test-fixtures';
+
+const response = (body: unknown, status = 200) => ({ ok: status === 200, status, json: async () => body }) as Response;
+const requestOf = (init?: RequestInit) => JSON.parse(init!.body as string) as SimulationRequest;
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+describe('shared simulation lifecycle', () => {
+  it('retains last result on edit and failure, retries with the same request ID', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_, init) => response(resultFixture(requestOf(init))));
+    vi.stubGlobal('fetch', fetcher);
+    const { result } = renderHook(useLab);
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    act(() => result.current.edit([{ ...result.current.scenarios[0], tau_on_s: 60 }]));
+    expect(result.current.stale).toBe(true);
+    fetcher.mockRejectedValueOnce(new TypeError('offline'));
+    await act(async () => result.current.run());
+    expect(result.current.status).toBe('error');
+    expect(result.current.result?.result_id).toBe('test-result');
+    expect(result.current.scenarios[0].tau_on_s).toBe(60);
+    const failed = requestOf(fetcher.mock.calls[1][1]);
+    await act(async () => result.current.run());
+    const retry = requestOf(fetcher.mock.calls[2][1]);
+    expect(retry).toEqual(failed);
+    expect(result.current.stale).toBe(false);
+  });
+  it('ignores cancelled and superseded responses even if transport ignores abort', async () => {
+    const pending: { resolve: (value: Response) => void; request: SimulationRequest; signal: AbortSignal }[] = [];
+    vi.stubGlobal('fetch', vi.fn((_: unknown, init: RequestInit) => new Promise<Response>(resolve => pending.push({ resolve, request: requestOf(init), signal: init.signal as AbortSignal }))));
+    const { result } = renderHook(useLab);
+    act(() => result.current.cancel());
+    expect(pending[0].signal.aborted).toBe(true);
+    await act(async () => pending[0].resolve(response(resultFixture(pending[0].request, 'cancelled'))));
+    expect(result.current.result).toBeNull();
+    expect(result.current.status).toBe('cancelled');
+    act(() => { void result.current.run(); });
+    act(() => result.current.edit([{ ...result.current.scenarios[0], tau_on_s: 60 }]));
+    act(() => { void result.current.run(); });
+    await act(async () => pending[2].resolve(response(resultFixture(pending[2].request, 'new'))));
+    await act(async () => pending[1].resolve(response(resultFixture(pending[1].request, 'old'))));
+    expect(result.current.result?.result_id).toBe('new');
+    expect(result.current.result?.canonical_input.scenarios[0].tau_on_s).toBe(60);
+  });
+  it('rejects empty numeric inputs without sending a replacement request', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_, init) => response(resultFixture(requestOf(init))));
+    vi.stubGlobal('fetch', fetcher);
+    const { result } = renderHook(useLab);
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    act(() => result.current.edit([{ ...result.current.scenarios[0], tau_on_s: NaN }]));
+    await act(async () => result.current.run());
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('error');
+    expect(result.current.stale).toBe(true);
+  });
+  it('exposes a timeout, preserves a successful result, and ignores the late response', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_, init) => response(resultFixture(requestOf(init), 'saved')));
+    vi.stubGlobal('fetch', fetcher);
+    const { result } = renderHook(useLab);
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    let resolve!: (value: Response) => void;
+    let request!: SimulationRequest;
+    fetcher.mockImplementationOnce((_, init) => new Promise<Response>(done => { resolve = done; request = requestOf(init); }));
+    vi.useFakeTimers();
+    act(() => { void result.current.run(); });
+    act(() => vi.advanceTimersByTime(15000));
+    expect(result.current.status).toBe('error');
+    expect(result.current.error).toContain('초과');
+    expect(result.current.result?.result_id).toBe('saved');
+    await act(async () => resolve(response(resultFixture(request, 'late'))));
+    expect(result.current.result?.result_id).toBe('saved');
+  });
+  it('reports a server field error and rejects mismatched response identity', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ detail: [{ loc: ['body', 'scenarios', 0, 'tau_on_s'], msg: 'must be at least 5', type: 'range' }] }, 422));
+    vi.stubGlobal('fetch', fetcher);
+    const { result } = renderHook(useLab);
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.error).toContain('scenarios.0.tau_on_s');
+    fetcher.mockImplementationOnce(async (_, init) => response({ ...resultFixture(requestOf(init)), request_id: 'wrong' }));
+    await act(async () => result.current.run());
+    expect(result.current.error).toContain('일치하지');
+    expect(result.current.result).toBeNull();
+  });
+});

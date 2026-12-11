@@ -15,6 +15,48 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
+
+## 화면과 API
+
+웹 화면에는 Node.js 22.12 이상이 추가로 필요합니다. 저장소 루트에서 의존성을 설치하고 API와 웹을 각각 다른 터미널에서 실행합니다.
+
+```sh
+npm --prefix apps/web ci
+# 터미널 1: 저장소 루트
+.venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001
+# 터미널 2: 저장소 루트
+npm --prefix apps/web run dev
+```
+
+[로컬 화면](http://127.0.0.1:5173)을 엽니다. 두 서버가 실행되어 있으면 인터넷 없이 새 계산을 실행할 수 있습니다. 브라우저 단독 실행은 지원하지 않습니다. 포트가 이미 사용 중이면 해당 프로세스를 종료하지 말고 API에는 `--port`, 웹에는 `API_TARGET=http://127.0.0.1:8002 npm --prefix apps/web run dev -- --port 5174`처럼 다른 포트를 지정합니다.
+
+- 기본 예제로 시작해 설명 단계와 선택 시점을 살펴봅니다. ‘직접 실험’으로 전환해도 같은 설정·시점·결과 ID를 유지합니다.
+- 가상 파라미터·부하 전환을 편집하고 실행합니다. 두 번째 조건은 첫 조건을 복제하고 상승 τ만 60 s로 설정합니다.
+- 목표선과 계산선, 시점별 값, 구간 지표와 전체 수치 표를 확인합니다. 범례는 색과 선 모양을 함께 사용합니다.
+- 변경 후 미실행·취소·API 실패 시 이전 결과를 명시합니다. 초안과 이전 성공 결과를 보존하며 재실행할 수 있습니다.
+- JSON 저장은 **마지막 성공 실행**의 정규화 입력·결과·버전을 저장합니다. 아직 실행하지 않은 초안은 저장 결과에 포함하지 않습니다. 새로고침하면 세션은 기본값으로 돌아갑니다.
+
+`POST /v1/simulations`는 fixture와 같은 요청을 받습니다. 422는 필드별 입력 오류, 413은 65,536바이트 초과 요청입니다. 임의 코드 실행이나 외부 LLM 엔드포인트는 없습니다. 로컬 API 문서는 [API 계약](http://127.0.0.1:8001/api-docs), 상태 확인은 `/health`입니다.
+
+```sh
+curl -sS http://127.0.0.1:8001/v1/simulations \
+  -H 'Content-Type: application/json' \
+  --data-binary @fixtures/scenarios/baseline.json
+npm --prefix apps/web test
+npm --prefix apps/web run build
+.venv/bin/python experiments/benchmark.py
+```
+
+브라우저 종단 검증은 위의 두 서버가 실행 중인 상태에서 수행합니다. 최초 Chromium 설치만 인터넷이 필요합니다.
+
+```sh
+cd apps/web
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npx playwright install chromium
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
+```
+
+Python 엔진은 `packages/physiology`, HTTP 어댑터는 `services/api`, React 화면은 `apps/web`에 있습니다. 화면은 계산식을 복제하지 않습니다. 웹 의존성은 `apps/web/package-lock.json`으로 고정합니다. 빌드는 정적 번들을 만들며 공개 배포나 서비스 운영 설정은 제공하지 않습니다.
+
 ## 모형과 입력
 
 `vo2-lag-v1` / model version `1.0.0` / schema `1.0`.

@@ -15,6 +15,48 @@ python3 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
+
+## Web interface and API
+
+The web interface additionally requires Node.js 22.12 or newer. Install dependencies from the repository root, then run the API and web server in separate terminals.
+
+```sh
+npm --prefix apps/web ci
+# Terminal 1: repository root
+.venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001
+# Terminal 2: repository root
+npm --prefix apps/web run dev
+```
+
+Open the [local interface](http://127.0.0.1:5173). With both servers running, new calculations work without internet access. Browser-only execution is not supported. If a port is occupied, leave that process running and choose another port: use `--port` for the API and, for example, `API_TARGET=http://127.0.0.1:8002 npm --prefix apps/web run dev -- --port 5174` for the web server.
+
+- Start with the baseline, explore explanation steps and select a time. Switching to experiment mode preserves settings, selection and result ID.
+- Edit virtual parameters and load events, then run. The second condition copies the first and changes only the on time constant to 60 s.
+- Inspect target and response curves, point values, segment metrics and the complete data table. Legends use both color and line patterns.
+- Unexecuted edits, cancellation and API failure explicitly label prior results. Drafts and the last successful result remain available for retry.
+- JSON export saves the canonical inputs, results and versions of the **last successful execution**. Unexecuted drafts are excluded. Reloading the page resets the session to defaults.
+
+`POST /v1/simulations` accepts requests in the fixture format. Status 422 reports field errors; 413 rejects requests larger than 65,536 bytes. No arbitrary-code or external LLM endpoints are provided. Local API documentation is at [API contract](http://127.0.0.1:8001/api-docs); health status is at `/health`.
+
+```sh
+curl -sS http://127.0.0.1:8001/v1/simulations \
+  -H 'Content-Type: application/json' \
+  --data-binary @fixtures/scenarios/baseline.json
+npm --prefix apps/web test
+npm --prefix apps/web run build
+.venv/bin/python experiments/benchmark.py
+```
+
+Run browser end-to-end checks with both servers above running. Only the initial Chromium installation requires internet access.
+
+```sh
+cd apps/web
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npx playwright install chromium
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
+```
+
+The Python engine lives in `packages/physiology`, the HTTP adapter in `services/api`, and the React interface in `apps/web`. The interface does not duplicate model equations. Web dependencies are pinned by `apps/web/package-lock.json`. Building produces a static bundle; public deployment and production service configuration are not provided.
+
 ## Model and inputs
 
 `vo2-lag-v1` / model version `1.0.0` / schema `1.0`.

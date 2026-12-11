@@ -5,5 +5,10 @@ export default defineConfig({
   testDir: './e2e', fullyParallel: false,
   use: { baseURL: process.env.WEB_URL ?? 'http://127.0.0.1:5173', trace: 'retain-on-failure' },
   outputDir: '.cache/playwright-results',
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }, { name: 'mobile', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
+    { name: 'webkit-mobile', use: { ...devices['iPhone 13'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+  ],
 });

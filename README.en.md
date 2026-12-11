@@ -57,13 +57,15 @@ npm --prefix apps/web run build
 .venv/bin/python experiments/benchmark.py
 ```
 
-Run browser end-to-end checks with both servers above running. Only the initial Chromium installation requires internet access.
+Run browser end-to-end checks with both servers above running. Only the initial Chromium, WebKit, and Firefox installation requires internet access.
 
 ```sh
 cd apps/web
-PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npx playwright install chromium
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npx playwright install chromium webkit firefox
 PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
 ```
+
+Automated checks cover desktop Chromium/Firefox and mobile Chromium/WebKit. Viewport changes and the assistant→calculation→result flow do not replace checks of a phone’s real keyboard, rotation, or Safari. On a physical device, enter a request, choose “변경안 확인” and “적용하고 계산”, and verify that closing the keyboard leads to the graph, values, and interpretation. Rotating between portrait and landscape should preserve the request and selected time without horizontal clipping.
 
 The Python engine lives in `packages/physiology`, the HTTP adapter in `services/api`, and the React interface in `apps/web`. The interface does not duplicate model equations. Web dependencies are pinned by `apps/web/package-lock.json`. Building produces a static bundle; public deployment and production service configuration are not provided.
 

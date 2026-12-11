@@ -57,13 +57,15 @@ npm --prefix apps/web run build
 .venv/bin/python experiments/benchmark.py
 ```
 
-브라우저 종단 검증은 위의 두 서버가 실행 중인 상태에서 수행합니다. 최초 Chromium 설치만 인터넷이 필요합니다.
+브라우저 종단 검증은 위의 두 서버가 실행 중인 상태에서 수행합니다. 최초 Chromium·WebKit·Firefox 설치만 인터넷이 필요합니다.
 
 ```sh
 cd apps/web
-PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npx playwright install chromium
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npx playwright install chromium webkit firefox
 PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
 ```
+
+자동 검증은 데스크톱 Chromium·Firefox와 모바일 Chromium·WebKit에서 수행합니다. 화면 크기 변경과 조수→계산→결과 흐름을 확인하지만, 휴대폰의 실제 키보드·회전·Safari 검증을 대신하지 않습니다. 실기기에서는 요청 입력 후 ‘변경안 확인’과 ‘적용하고 계산’을 누르고, 키보드가 닫힌 뒤 그래프·수치·해석으로 이동하는지 확인하세요. 세로·가로 전환 후에도 요청·선택 시점이 보존되고 가로로 잘리지 않아야 합니다.
 
 Python 엔진은 `packages/physiology`, HTTP 어댑터는 `services/api`, React 화면은 `apps/web`에 있습니다. 화면은 계산식을 복제하지 않습니다. 웹 의존성은 `apps/web/package-lock.json`으로 고정합니다. 빌드는 정적 번들을 만들며 공개 배포나 서비스 운영 설정은 제공하지 않습니다.
 

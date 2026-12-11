@@ -47,7 +47,7 @@ test('offline request previews exact comparison then uses shared result and expl
   const pendingDownload = page.waitForEvent('download');
   await save.click();
   const download = await pendingDownload;
-  expect(download.suggestedFilename()).toBe('산소섭취-실험기록.txt');
+  expect(download.suggestedFilename().normalize('NFC')).toBe('산소섭취-실험기록.txt');
   const record = await readFile((await download.path())!, 'utf8');
   expect(record).toContain('선택한 시점: 90초');
   expect(record).toContain('산소섭취량: 1.0585 L/min');
@@ -207,11 +207,38 @@ test('a delayed proposal does not pull focus back from the result', async ({ pag
   await page.getByRole('button', { name: '변경안 확인', exact: true }).click();
   await expect(page.locator('.assistant-feedback')).toContainText('확인하고 있습니다');
   const time = page.getByLabel('시점 직접 입력', { exact: true });
+  await time.click();
   await time.fill('120');
   await expect(time).toBeFocused();
+  await expect(time).toBeInViewport();
+  const before = (await time.boundingBox())!.y;
   release();
   await expect(page.getByRole('list', { name: '제안된 조건 변경' })).toContainText('30초 → 60초');
   await expect(time).toBeFocused();
   await expect(time).toBeInViewport();
+  await expect.poll(async () => Math.abs((await time.boundingBox())!.y - before)).toBeLessThan(2);
   await expect(time).toHaveValue('120');
+});
+
+test('a delayed proposal does not restore a focused control after scrolling away', async ({ page }) => {
+  // A short mobile viewport separates the result control from the footer.
+  await page.setViewportSize({ width: 390, height: 600 });
+  await openAssistant(page);
+  await page.getByRole('button', { name: '반응 속도 비교', exact: true }).click();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/v1/assistant/plan', async route => { const response = await route.fetch(); await gate; await route.fulfill({ response }); });
+  await page.getByRole('button', { name: '변경안 확인', exact: true }).click();
+  await expect(page.locator('.assistant-feedback')).toContainText('확인하고 있습니다');
+  const time = page.getByLabel('시점 직접 입력', { exact: true });
+  await time.click();
+  await expect(time).toBeInViewport();
+  await time.fill('120');
+  await page.locator('footer').scrollIntoViewIfNeeded();
+  await expect(time).not.toBeInViewport();
+  release();
+  await expect(page.getByRole('list', { name: '제안된 조건 변경' })).toContainText('30초 → 60초');
+  await expect(time).toBeFocused();
+  await expect(time).not.toBeInViewport();
+  await expect(page.locator('footer')).toBeInViewport();
 });

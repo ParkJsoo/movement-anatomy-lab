@@ -30,7 +30,7 @@ jobs:
         working-directory: apps/web
       - run: npm run build
         working-directory: apps/web
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit firefox
         working-directory: apps/web
         env:
           PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright

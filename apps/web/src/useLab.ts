@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { planExperiment, simulate } from './api';
+import { requestId } from './requestId';
 import { baseline, makeInput, type AssistantPlan, type AssistantRequest, type Scenario, type SimulationRequest, type SimulationResult } from './types';
 
 interface AssistantState {
@@ -54,7 +55,7 @@ export function useLab() {
     }
     const input = makeInput(structuredClone(values));
     const sentFingerprint = JSON.stringify(input);
-    const request = lastRequest.current?.fingerprint === sentFingerprint ? lastRequest.current.request : { ...input, request_id: crypto.randomUUID() };
+    const request = lastRequest.current?.fingerprint === sentFingerprint ? lastRequest.current.request : { ...input, request_id: requestId() };
     lastRequest.current = { fingerprint: sentFingerprint, request };
     const token = sequence.current;
     const controller = new AbortController();
@@ -92,7 +93,7 @@ export function useLab() {
     }
     const input = { prompt: prompt.trim(), revision: revision.current, current: makeInput(structuredClone(scenarios)) };
     const key = JSON.stringify(input);
-    const request = lastPlanRequest.current?.fingerprint === key ? lastPlanRequest.current.request : { ...input, request_id: crypto.randomUUID() };
+    const request = lastPlanRequest.current?.fingerprint === key ? lastPlanRequest.current.request : { ...input, request_id: requestId() };
     lastPlanRequest.current = { fingerprint: key, request };
     const token = assistantSequence.current;
     const controller = new AbortController();

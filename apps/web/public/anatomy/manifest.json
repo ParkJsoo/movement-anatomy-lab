@@ -1,0 +1,1108 @@
+{
+  "schemaVersion": 1,
+  "assetVersion": "bp3d-4.0-right-leg-v1",
+  "source": {
+    "url": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_BP3D_4.0_obj_99.zip",
+    "archive": "isa_BP3D_4.0_obj_99.zip",
+    "sha256": "ac7d9ab0b3d75b4c75445f0f39e3782f309bbb321d2191f449773107ae504793",
+    "release": "BodyParts3D 4.0 (2013)",
+    "retrievedOn": "2026-12-11",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "licenseEvidenceUrl": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+    "licenseNoticeUrl": "https://dbarchive.biosciencedbc.jp/update_histories/181",
+    "credit": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+    "mappingTables": [
+      {
+        "file": "isa_parts_list_e.txt",
+        "url": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_parts_list_e.txt",
+        "sha256": "ab7796deedd49205e77f3609a1cb8c53e2bbee14ecb5c9a6ca05227469780513"
+      },
+      {
+        "file": "isa_element_parts.txt",
+        "url": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_element_parts.txt",
+        "sha256": "a3de74423f943b0d724ae8f59b3a817f87c423a544f8db98113b1980817cbeaf"
+      }
+    ]
+  },
+  "coordinates": {
+    "units": "mm",
+    "unitEvidence": "Bounds(mm) declaration in every selected source OBJ header",
+    "upAxis": "Z",
+    "transform": "identity",
+    "orientationBasis": "Source mesh extents and named right-leg structures; no coordinate normalization"
+  },
+  "conversion": {
+    "version": "obj-triangles-json-v1",
+    "script": "scripts/build-anatomy-assets.py",
+    "changes": [
+      "Selected 34 right-leg source structures",
+      "Encoded vertex positions and triangle indices as JSON",
+      "Omitted source normals; viewer recomputes normals",
+      "No coordinate, topology, or winding changes"
+    ]
+  },
+  "limitations": [
+    "Static source geometry only: no source rig, skin weights, joint axes, or animation.",
+    "Source geometry is already the provider's 99% polygon-reduced release; detail cannot be recovered by conversion.",
+    "No cartilage, skin, plantar soft tissue, ligaments, or full-body support model in this subset.",
+    "Structure mapping and file integrity do not establish anatomical or movement accuracy.",
+    "Right leg is a reference anatomy, not an individual patient model or a muscle activation measurement."
+  ],
+  "structures": [
+    {
+      "id": "FJ3365",
+      "conceptId": "FMA24474",
+      "representationId": "BP8920",
+      "name": {
+        "ko": "오른쪽 넙다리뼈(대퇴골)",
+        "en": "right femur"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3365.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3365.obj",
+      "sourceSha256": "fdb4ca8433fbc2c528e2b5e6ed68d659f787febd46401a564920f947f9f76356",
+      "sha256": "b4f20ddb983c27e3fc683a98cb81bcaf954044955a9e213dfd89d9fe82a599e9",
+      "bounds": [
+        [
+          -150.134,
+          -112.192,
+          368.15
+        ],
+        [
+          -31.8943,
+          -49.5302,
+          834.252
+        ]
+      ],
+      "vertexCount": 1574,
+      "triangleCount": 3102,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3381",
+      "conceptId": "FMA24486",
+      "representationId": "BP8390",
+      "name": {
+        "ko": "오른쪽 무릎뼈(슬개골)",
+        "en": "right patella"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3381.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3381.obj",
+      "sourceSha256": "e07c666107a37756b5ab9d521c54e17a3b6e465304f72468af311fd869b0af95",
+      "sha256": "95aff9493da17a604964be6311a879d807d9162e993d9e347c515f73b09d0a43",
+      "bounds": [
+        [
+          -102.288,
+          -122.727,
+          361.486
+        ],
+        [
+          -60.6208,
+          -100.992,
+          400.796
+        ]
+      ],
+      "vertexCount": 178,
+      "triangleCount": 306,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3387",
+      "conceptId": "FMA24477",
+      "representationId": "BP8031",
+      "name": {
+        "ko": "오른쪽 정강뼈(경골)",
+        "en": "right tibia"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3387.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3387.obj",
+      "sourceSha256": "4f206c177346e599d4d832d4fafc4b2994d2390b4eeefa9a0bc1009685cf2f86",
+      "sha256": "2a0f50e080280d2382a6bb3dd41df4a8e1f1a4f318697d8ebffd14f7e19aa6e2",
+      "bounds": [
+        [
+          -109.353,
+          -114.835,
+          -6.03716
+        ],
+        [
+          -35.216,
+          -52.0729,
+          373.92
+        ]
+      ],
+      "vertexCount": 857,
+      "triangleCount": 1664,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3366",
+      "conceptId": "FMA24480",
+      "representationId": "BP8009",
+      "name": {
+        "ko": "오른쪽 종아리뼈(비골)",
+        "en": "right fibula"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3366.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3366.obj",
+      "sourceSha256": "83beeabb5376ad6ac6dcd3c94da33c64e01117f3f248e09b593bf7b1328c5294",
+      "sha256": "b030b76754c921de91120ca9f74026139c168db1e8cdafe7229e86bdadd7cb80",
+      "bounds": [
+        [
+          -120.165,
+          -78.1688,
+          -25.2799
+        ],
+        [
+          -84.3445,
+          -48.4874,
+          359.15
+        ]
+      ],
+      "vertexCount": 593,
+      "triangleCount": 1142,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3385",
+      "conceptId": "FMA24482",
+      "representationId": "BP8033",
+      "name": {
+        "ko": "오른쪽 목말뼈(거골)",
+        "en": "right talus"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3385.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3385.obj",
+      "sourceSha256": "e6abb00bcb2dabd8057d59e2d643e232d719bcf5c6a45d3ed31486ec2d4089c0",
+      "sha256": "b02d4e183339a4b590ec2ae9e5cfd4f54b2d541f21fd3e85495f06087b4a0678",
+      "bounds": [
+        [
+          -90.1136,
+          -105.569,
+          -31.1561
+        ],
+        [
+          -49.6273,
+          -48.754,
+          3.11093
+        ]
+      ],
+      "vertexCount": 812,
+      "triangleCount": 1380,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3360",
+      "conceptId": "FMA24497",
+      "representationId": "BP9040",
+      "name": {
+        "ko": "오른쪽 발꿈치뼈(종골)",
+        "en": "right calcaneus"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3360.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3360.obj",
+      "sourceSha256": "907ad52a08977b560a5f4e1cbfa76b558a40cf7812e8f86d3eb268344691e43d",
+      "sha256": "be519b7ade771c9c4f9435c71f57a4e3b0f20dc3d8104202ee850c3b300fdf80",
+      "bounds": [
+        [
+          -100.781,
+          -94.1485,
+          -68.4907
+        ],
+        [
+          -44.8758,
+          -24.0051,
+          -19.1547
+        ]
+      ],
+      "vertexCount": 739,
+      "triangleCount": 1262,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3308",
+      "conceptId": "FMA24500",
+      "representationId": "BP9133",
+      "name": {
+        "ko": "오른쪽 발배뼈(주상골)",
+        "en": "navicular bone of right foot"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3308.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3308.obj",
+      "sourceSha256": "9b544dea80ebc5d16ba04b8e79cc605d45e21de72ba69b87bd2609c9ff9964fd",
+      "sha256": "06e7088372f9bf62d9c9694ddcefab9d454759f7ff61e2a2c16169759dc0348d",
+      "bounds": [
+        [
+          -96.754,
+          -120.993,
+          -30.7763
+        ],
+        [
+          -58.1896,
+          -94.329,
+          -6.1558
+        ]
+      ],
+      "vertexCount": 455,
+      "triangleCount": 716,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3377",
+      "conceptId": "FMA24521",
+      "representationId": "BP8830",
+      "name": {
+        "ko": "오른쪽 안쪽쐐기뼈",
+        "en": "right medial cuneiform bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3377.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3377.obj",
+      "sourceSha256": "66134f5f7465d484db48783a649cf26123e8f4defa4f97183f0fc8e14b44799a",
+      "sha256": "0eac9ba827b302a7b74921cd5889b5cd8bb3720f5b2ebd1770af020e38c248a3",
+      "bounds": [
+        [
+          -94.1276,
+          -140.507,
+          -45.2732
+        ],
+        [
+          -66.0044,
+          -111.982,
+          -14.2296
+        ]
+      ],
+      "vertexCount": 615,
+      "triangleCount": 952,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3370",
+      "conceptId": "FMA24523",
+      "representationId": "BP9110",
+      "name": {
+        "ko": "오른쪽 중간쐐기뼈",
+        "en": "right intermediate cuneiform bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3370.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3370.obj",
+      "sourceSha256": "908719783b038cab31792beed0d45e36f45a8d32c9efeaca9a17d482392cf2c2",
+      "sha256": "20e48fc27ee2d4ca6ccba6406f727aa8bfa72313626b2333d8f40f9b43977851",
+      "bounds": [
+        [
+          -102.007,
+          -130.534,
+          -34.4366
+        ],
+        [
+          -81.8595,
+          -109.585,
+          -11.3854
+        ]
+      ],
+      "vertexCount": 288,
+      "triangleCount": 450,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3373",
+      "conceptId": "FMA24525",
+      "representationId": "BP8730",
+      "name": {
+        "ko": "오른쪽 가쪽쐐기뼈",
+        "en": "right lateral cuneiform bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3373.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3373.obj",
+      "sourceSha256": "8556490856b9f2d9a49f3f2d2e9ff1345962627781901447ee410a24a315c6f3",
+      "sha256": "7623599998fb9c139d04b82eba167143c840c72555e8c6b5f6430ecc6e5dc2b4",
+      "bounds": [
+        [
+          -112.875,
+          -125.232,
+          -40.5644
+        ],
+        [
+          -87.1983,
+          -100.838,
+          -14.8562
+        ]
+      ],
+      "vertexCount": 395,
+      "triangleCount": 626,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3364",
+      "conceptId": "FMA24528",
+      "representationId": "BP8873",
+      "name": {
+        "ko": "오른쪽 입방뼈",
+        "en": "right cuboid bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3364.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3364.obj",
+      "sourceSha256": "e1cf0f5c94e416afa98429a347a41eb83e929286c9bad512c98e6193b344d76b",
+      "sha256": "e9c3971f464575dc0663ace0293eff1fb427d0eac71fd01999d4bbd69bbbea21",
+      "bounds": [
+        [
+          -115.085,
+          -116.768,
+          -51.1216
+        ],
+        [
+          -82.3665,
+          -83.7327,
+          -22.0883
+        ]
+      ],
+      "vertexCount": 543,
+      "triangleCount": 932,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3351",
+      "conceptId": "FMA24507",
+      "representationId": "BP8230",
+      "name": {
+        "ko": "오른쪽 첫째 발허리뼈",
+        "en": "right first metatarsal bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3351.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3351.obj",
+      "sourceSha256": "09e28d10b82466dbb48636fd78bba411849079a17a3e3e764d03eb3aaa2988b0",
+      "sha256": "06e2d2d70ec0edfcc688ef8cc830879ea6ad48ceab2416f6ac60f7e9d22f9935",
+      "bounds": [
+        [
+          -104.365,
+          -192.182,
+          -65.3292
+        ],
+        [
+          -74.8137,
+          -129.944,
+          -22.1202
+        ]
+      ],
+      "vertexCount": 602,
+      "triangleCount": 1122,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3353",
+      "conceptId": "FMA24509",
+      "representationId": "BP8627",
+      "name": {
+        "ko": "오른쪽 둘째 발허리뼈",
+        "en": "right second metatarsal bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3353.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3353.obj",
+      "sourceSha256": "533241ae747e3189ad0a9f1025b6e0ca435953204f6607a03aedf2288d5b0002",
+      "sha256": "2d36164dbd071a0a5c2a91d1598c9bd79c735f305bb2ea54458b56fdad361e6e",
+      "bounds": [
+        [
+          -121.273,
+          -187.406,
+          -66.3178
+        ],
+        [
+          -90.6566,
+          -122.448,
+          -18.3247
+        ]
+      ],
+      "vertexCount": 515,
+      "triangleCount": 752,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3355",
+      "conceptId": "FMA24511",
+      "representationId": "BP8802",
+      "name": {
+        "ko": "오른쪽 셋째 발허리뼈",
+        "en": "right third metatarsal bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3355.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3355.obj",
+      "sourceSha256": "f396f0373c00c6717fe8e80b17dbe286d5cd7e0792d9e2ed63868f84d8dfb8bd",
+      "sha256": "9aa319adc78883441e962dc3c24aa3e05c730f4d7c20d2c6620289bf1b65ffa6",
+      "bounds": [
+        [
+          -133.596,
+          -180.857,
+          -66.3774
+        ],
+        [
+          -98.3222,
+          -118.361,
+          -23.6725
+        ]
+      ],
+      "vertexCount": 423,
+      "triangleCount": 700,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3357",
+      "conceptId": "FMA24513",
+      "representationId": "BP9130",
+      "name": {
+        "ko": "오른쪽 넷째 발허리뼈",
+        "en": "right fourth metatarsal bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3357.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3357.obj",
+      "sourceSha256": "a6c267a9f394049b6f6254e7013d45dc46171a9fa0e771a0b87f8484876d0eb0",
+      "sha256": "5c9fd258ff24dd68cef3020b2c9b5e050f33b746f11cb371be41701b11652778",
+      "bounds": [
+        [
+          -142.67,
+          -169.684,
+          -67.3439
+        ],
+        [
+          -101.867,
+          -106.976,
+          -31.9585
+        ]
+      ],
+      "vertexCount": 397,
+      "triangleCount": 674,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3359",
+      "conceptId": "FMA24515",
+      "representationId": "BP7912",
+      "name": {
+        "ko": "오른쪽 다섯째 발허리뼈",
+        "en": "right fifth metatarsal bone"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3359.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3359.obj",
+      "sourceSha256": "92cc9757f7af23db447229aa915ebbf8469bc6a0dd6e79040260fc5cf30ef5a3",
+      "sha256": "246b2faed63af73a2d83d3425298188ef6811cb35971e9bf233df7e0e2909bdf",
+      "bounds": [
+        [
+          -152.331,
+          -155.078,
+          -69.8196
+        ],
+        [
+          -106.458,
+          -89.3821,
+          -39.8794
+        ]
+      ],
+      "vertexCount": 436,
+      "triangleCount": 794,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3310",
+      "conceptId": "FMA43253",
+      "representationId": "BP8785",
+      "name": {
+        "ko": "오른쪽 엄지발가락 첫마디뼈",
+        "en": "proximal phalanx of right big toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3310.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3310.obj",
+      "sourceSha256": "c51c39a9bc6de7a64d3975034acd0b8b5b13be8721ccbfb9e050b7e3a9db20dc",
+      "sha256": "e7ab5a638dad0d663d85ac9f6251660b098c8db51302acaaceb1f7d951c250f8",
+      "bounds": [
+        [
+          -117.196,
+          -219.289,
+          -68.6391
+        ],
+        [
+          -86.6596,
+          -186.07,
+          -51.4087
+        ]
+      ],
+      "vertexCount": 281,
+      "triangleCount": 486,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3319",
+      "conceptId": "FMA32634",
+      "representationId": "BP9196",
+      "name": {
+        "ko": "오른쪽 둘째 발가락 첫마디뼈",
+        "en": "proximal phalanx of right second toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3319.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3319.obj",
+      "sourceSha256": "5231e3422a3d687be9bc2b20bfcf5b416ec133675ecc9c3c3220bdad4bdaa649",
+      "sha256": "dd7a5e8a7d3bf88e4180c325c1d8a23dd12abea2fe798cb7c07f67d044ce2902",
+      "bounds": [
+        [
+          -133.565,
+          -211.68,
+          -66.8736
+        ],
+        [
+          -111.346,
+          -183.555,
+          -54.5464
+        ]
+      ],
+      "vertexCount": 236,
+      "triangleCount": 414,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3320",
+      "conceptId": "FMA32636",
+      "representationId": "BP8762",
+      "name": {
+        "ko": "오른쪽 셋째 발가락 첫마디뼈",
+        "en": "proximal phalanx of right third toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3320.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3320.obj",
+      "sourceSha256": "81d2ad02704389e43185b6f9f12d3898eea6d58d080fecbc8d95dd06098c4f09",
+      "sha256": "31370758884486ef2e5c74334466d090b1231870df1d22f27a779b1977962ab6",
+      "bounds": [
+        [
+          -145.902,
+          -202.841,
+          -67.645
+        ],
+        [
+          -125.076,
+          -174.436,
+          -56.2044
+        ]
+      ],
+      "vertexCount": 276,
+      "triangleCount": 422,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3321",
+      "conceptId": "FMA32638",
+      "representationId": "BP8281",
+      "name": {
+        "ko": "오른쪽 넷째 발가락 첫마디뼈",
+        "en": "proximal phalanx of right fourth toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3321.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3321.obj",
+      "sourceSha256": "0fb13429d5c9c77bbbe7afe986ac0ae665506eb21bad2379e40818fb9d2ebf68",
+      "sha256": "5014c44f5fd5930d120da315977d5b92e92376c47a526e00e9f7d4a02d394626",
+      "bounds": [
+        [
+          -155.93,
+          -188.428,
+          -69.741
+        ],
+        [
+          -134.339,
+          -164.379,
+          -56.4986
+        ]
+      ],
+      "vertexCount": 254,
+      "triangleCount": 438,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3324",
+      "conceptId": "FMA32640",
+      "representationId": "BP8417",
+      "name": {
+        "ko": "오른쪽 새끼발가락 첫마디뼈",
+        "en": "proximal phalanx of right little toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3324.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3324.obj",
+      "sourceSha256": "95d10f3341ec1ce25ebe3a85e1320e7f819d2a13f61dfa8c9b020b592487e7cc",
+      "sha256": "01b7511592820c4a5b91813efcb1386824fee5f6c3858c85e4de543f1d908d80",
+      "bounds": [
+        [
+          -164.837,
+          -174.084,
+          -69.8932
+        ],
+        [
+          -142.885,
+          -148.711,
+          -60.0473
+        ]
+      ],
+      "vertexCount": 238,
+      "triangleCount": 406,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3300",
+      "conceptId": "FMA32642",
+      "representationId": "BP8488",
+      "name": {
+        "ko": "오른쪽 둘째 발가락 중간마디뼈",
+        "en": "middle phalanx of right second toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3300.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3300.obj",
+      "sourceSha256": "461b404830114d801ddb80ec63c5c02e60ed8acabd156a7545b92d061a386ebe",
+      "sha256": "07e1b0b8eec2157a6a56ba79ef5adc5ff2e5aad6db1670615f95b24970f748c2",
+      "bounds": [
+        [
+          -139.355,
+          -224.688,
+          -68.0103
+        ],
+        [
+          -125.237,
+          -207.648,
+          -59.4039
+        ]
+      ],
+      "vertexCount": 192,
+      "triangleCount": 264,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3301",
+      "conceptId": "FMA32644",
+      "representationId": "BP9047",
+      "name": {
+        "ko": "오른쪽 셋째 발가락 중간마디뼈",
+        "en": "middle phalanx of right third toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3301.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3301.obj",
+      "sourceSha256": "8415d62f01f8c8321b2bc05743b6aba6bede09030c4c43fb6c62ef8d30c0c31d",
+      "sha256": "83aa6e23aa3707bd4d86c38f53694efa5881439d6c7133bcec4c45332145928b",
+      "bounds": [
+        [
+          -151.726,
+          -215.745,
+          -68.8311
+        ],
+        [
+          -138.889,
+          -198.867,
+          -60.9144
+        ]
+      ],
+      "vertexCount": 190,
+      "triangleCount": 292,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3302",
+      "conceptId": "FMA32646",
+      "representationId": "BP8576",
+      "name": {
+        "ko": "오른쪽 넷째 발가락 중간마디뼈",
+        "en": "middle phalanx of right fourth toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3302.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3302.obj",
+      "sourceSha256": "5ddeb59d6f36b4fcb99882df49f52817865adf180e8548c6dd74cb2c098c3b74",
+      "sha256": "230c143cfafc2c96d761e69c84b682fa47323c2638c18f74137cac6944de6e4e",
+      "bounds": [
+        [
+          -161.342,
+          -198.806,
+          -69.8888
+        ],
+        [
+          -149.071,
+          -185.435,
+          -61.9355
+        ]
+      ],
+      "vertexCount": 220,
+      "triangleCount": 350,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3305",
+      "conceptId": "FMA230986",
+      "representationId": "BP9234",
+      "name": {
+        "ko": "오른쪽 새끼발가락 중간마디뼈",
+        "en": "middle phalanx of right little toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3305.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3305.obj",
+      "sourceSha256": "750e0d8f32eae9eacbfe79925bc7dc816d85b34c2a0a3434f769eed07412d71e",
+      "sha256": "04770d3ccf784dc62f1b7a579b9c1b64519d99eff73eddc7abde7addfeafcb91",
+      "bounds": [
+        [
+          -166.69,
+          -178.818,
+          -70.0904
+        ],
+        [
+          -158.08,
+          -171.45,
+          -63.7391
+        ]
+      ],
+      "vertexCount": 102,
+      "triangleCount": 136,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3192",
+      "conceptId": "FMA32650",
+      "representationId": "BP9282",
+      "name": {
+        "ko": "오른쪽 엄지발가락 끝마디뼈",
+        "en": "distal phalanx of right big toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3192.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3192.obj",
+      "sourceSha256": "f50e48844b2c47fd5826d294c727a9b6e2abdd05eb32e96e877c17e289c09241",
+      "sha256": "a9de600b04f326c3d4c4a765d90104e179427e5f76cca1afeee82db056661d64",
+      "bounds": [
+        [
+          -125.119,
+          -236.044,
+          -69.8979
+        ],
+        [
+          -102.398,
+          -210.782,
+          -59.0054
+        ]
+      ],
+      "vertexCount": 289,
+      "triangleCount": 440,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3189",
+      "conceptId": "FMA32652",
+      "representationId": "BP8472",
+      "name": {
+        "ko": "오른쪽 둘째 발가락 끝마디뼈",
+        "en": "distal phalanx of right second toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3189.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3189.obj",
+      "sourceSha256": "09a498f2776cbac83d83139fbe0a7bb3b09eeadaf4a4812087f43cc75d5afcc3",
+      "sha256": "725e4afd07695f43c84a020c5f92443cd81428fd6fea50269fc115156a040061",
+      "bounds": [
+        [
+          -143.346,
+          -234.096,
+          -70.2885
+        ],
+        [
+          -132.348,
+          -221.012,
+          -63.0534
+        ]
+      ],
+      "vertexCount": 170,
+      "triangleCount": 200,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3190",
+      "conceptId": "FMA32654",
+      "representationId": "BP9005",
+      "name": {
+        "ko": "오른쪽 셋째 발가락 끝마디뼈",
+        "en": "distal phalanx of right third toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3190.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3190.obj",
+      "sourceSha256": "329f869e0b660ca42df523b586e71a22d9e1035e5bd608ec25a2f181c5c80612",
+      "sha256": "e79dcce1c04d2965bbbee0f37fa39f42ec924777abbddca704c657cc118df673",
+      "bounds": [
+        [
+          -154.825,
+          -223.666,
+          -70.1976
+        ],
+        [
+          -145.891,
+          -212.259,
+          -64.3866
+        ]
+      ],
+      "vertexCount": 162,
+      "triangleCount": 260,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3191",
+      "conceptId": "FMA32656",
+      "representationId": "BP9261",
+      "name": {
+        "ko": "오른쪽 넷째 발가락 끝마디뼈",
+        "en": "distal phalanx of right fourth toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3191.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3191.obj",
+      "sourceSha256": "1ccfd43854c779078cf1f498aca4b3272a5c031b63cc7df85573e551a1a09bb0",
+      "sha256": "15cdf3251c77a6c201b8a0c750deb7eb9c8c873ac122fbb66c9b18299272ff87",
+      "bounds": [
+        [
+          -164.127,
+          -206.535,
+          -70.3923
+        ],
+        [
+          -155.335,
+          -195.368,
+          -63.396
+        ]
+      ],
+      "vertexCount": 144,
+      "triangleCount": 244,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ3195",
+      "conceptId": "FMA32658",
+      "representationId": "BP8695",
+      "name": {
+        "ko": "오른쪽 새끼발가락 끝마디뼈",
+        "en": "distal phalanx of right little toe"
+      },
+      "side": "right",
+      "kind": "bone",
+      "layer": "bones",
+      "mesh": "meshes/FJ3195.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ3195.obj",
+      "sourceSha256": "82603177beb84d70ad0862e44826265829de324e3f6214911dddca3f9ac12978",
+      "sha256": "f08433c0604d74319b66ad38416571bab50441209b5bddaf26ff4f20ec2a45f2",
+      "bounds": [
+        [
+          -169.327,
+          -186.579,
+          -70.3538
+        ],
+        [
+          -161.169,
+          -176.2,
+          -65.1419
+        ]
+      ],
+      "vertexCount": 178,
+      "triangleCount": 210,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ1397",
+      "conceptId": "FMA45957",
+      "representationId": "BP5539",
+      "name": {
+        "ko": "오른쪽 장딴지근(비복근) 안쪽갈래",
+        "en": "medial head of right gastrocnemius"
+      },
+      "side": "right",
+      "kind": "muscle",
+      "layer": "superficial",
+      "mesh": "meshes/FJ1397.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ1397.obj",
+      "sourceSha256": "37c288a07483428b4595fea6501e49596950c7c0b4c8e1154f5c591adf541957",
+      "sha256": "af2876d197525971241dd39a7760c4867c621fe0a5621c3de9b6c4e9de0faaf5",
+      "bounds": [
+        [
+          -74.2357,
+          -92.6934,
+          122.833
+        ],
+        [
+          -21.7597,
+          -13.6614,
+          432.102
+        ]
+      ],
+      "vertexCount": 2263,
+      "triangleCount": 3842,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ1394",
+      "conceptId": "FMA45960",
+      "representationId": "BP5541",
+      "name": {
+        "ko": "오른쪽 장딴지근(비복근) 가쪽갈래",
+        "en": "lateral head of right gastrocnemius"
+      },
+      "side": "right",
+      "kind": "muscle",
+      "layer": "superficial",
+      "mesh": "meshes/FJ1394.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ1394.obj",
+      "sourceSha256": "5601928fae85667b7ee9c04a2264955cbc55be1f0541adc4793110110a22ee16",
+      "sha256": "294c0795aa61216f79c5b095f6bbb73ebe430db8e30238c825406f4edee1456d",
+      "bounds": [
+        [
+          -116.992,
+          -80.6506,
+          132.801
+        ],
+        [
+          -61.167,
+          -5.80911,
+          423.261
+        ]
+      ],
+      "vertexCount": 1748,
+      "triangleCount": 3052,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ1437",
+      "conceptId": "FMA22558",
+      "representationId": "BP4999",
+      "name": {
+        "ko": "오른쪽 가자미근",
+        "en": "right soleus"
+      },
+      "side": "right",
+      "kind": "muscle",
+      "layer": "deep",
+      "mesh": "meshes/FJ1437.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ1437.obj",
+      "sourceSha256": "feecae3222d088f7b90dd6550c896b5c46572f3f36fceee3a25167ce8c92ddf7",
+      "sha256": "05e790ce9100ddeba9b203e403668a306529c3879b02d4c558353affdd062ff0",
+      "bounds": [
+        [
+          -115.785,
+          -91.1189,
+          32.464
+        ],
+        [
+          -35.6001,
+          -32.1986,
+          358.617
+        ]
+      ],
+      "vertexCount": 2674,
+      "triangleCount": 4418,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    },
+    {
+      "id": "FJ1405",
+      "conceptId": "FMA258847",
+      "representationId": "BP5098",
+      "name": {
+        "ko": "오른쪽 발꿈치힘줄(아킬레스건)",
+        "en": "right calcaneal tendon"
+      },
+      "side": "right",
+      "kind": "tendon",
+      "layer": "tendons",
+      "mesh": "meshes/FJ1405.json",
+      "sourceFile": "isa_BP3D_4.0_obj_99/FJ1405.obj",
+      "sourceSha256": "1500743846a1aac45be8ad6655a5c5d046dc5d3a02c9fb0df4662f4589af72e5",
+      "sha256": "a55c9a58886b3c23aa12a24a364c2dc43ff9df48d55e1cd219786e7e97faa036",
+      "bounds": [
+        [
+          -97.7132,
+          -55.2824,
+          -56.1546
+        ],
+        [
+          -40.8228,
+          -24.6621,
+          157.823
+        ]
+      ],
+      "vertexCount": 3663,
+      "triangleCount": 3882,
+      "reviewStatus": "source-mapped; anatomical and motion review pending"
+    }
+  ]
+}

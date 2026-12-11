@@ -46,6 +46,8 @@ Open the [local interface](http://127.0.0.1:5173). With both servers running, ne
 
 Supported examples: `다른 조건은 유지하고 운동 종료를 90초로 바꿔줘` (change exercise stop to 90 s), `조건 B의 상승 시간상수를 1분으로 바꿔줘` (change condition B's on time constant to 1 min), and `상승 시간상수를 60초로 바꿔서 비교해줘` (clone a condition with a 60 s on time constant for comparison). Specify one item at a time in seconds or minutes: on/off time constant, exercise start/stop, observation duration, or sample interval. With two conditions, specify A/B; adding a comparison requires a single condition. Start/stop edits require a rest→single exercise→stop schedule. Ambiguous, compound, negative, or out-of-range commands return a clarification or unsupported message without executing. Other inputs are preserved. General conversation and actual LLM performance are outside the supported and evaluated scope.
 
+Grammar version `1.1.0` also supports polite settings (`상승 시간상수를 60초로 설정해 주세요`), mixed units (`하강 시간상수를 1분 30초로 바꿔줘`), sampling periods (`0.2초마다 표본을 찍어줘`), stop times (`운동을 90초에 끝내줘. 나머지는 그대로 둬`), and relative changes (`운동 시작을 30초 앞당겨줘`, `관찰 시간을 2분 더 늘려줘`). Preserve a specified condition with `A는 그대로 두고 B의 상승 시간상수만 70초로 설정해줘`, or add a comparison from a single condition with `기준 조건을 복사해서 상승 시간상수가 60초인 조건 B를 만들어줘`. Relative changes use the current target value. Out-of-range changes request clarification instead of being clamped.
+
 ```sh
 curl -sS http://127.0.0.1:8001/v1/simulations \
   -H 'Content-Type: application/json' \

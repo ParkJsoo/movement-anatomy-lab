@@ -22,8 +22,8 @@ jobs:
       - run: python -m venv .venv
       - run: .venv/bin/python -m pip install -r requirements.lock
       - run: .venv/bin/python -m pytest
-      - name: 조수 계약 평가와 표현 탐색 실패 집계
-        run: .venv/bin/python -m evals --fail-on contract --output results/reports/assistant-evaluation/ci
+      - name: 조수 계약과 자연어 표현 전체 평가
+        run: .venv/bin/python -m evals --fail-on all --output results/reports/assistant-evaluation/ci
       - run: npm ci
         working-directory: apps/web
       - run: npm test

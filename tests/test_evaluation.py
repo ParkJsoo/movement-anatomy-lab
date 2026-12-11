@@ -120,8 +120,14 @@ def test_errors_stay_in_denominator_and_cannot_be_waived(case):
     assert 'private diagnostic' not in json.dumps(report)
 
 
-def test_capability_gap_and_contract_gate_remain_separate(case):
+def test_capability_gap_and_contract_gate_remain_separate(case, monkeypatch):
     gap = case.model_copy(update={'id': 'polite-request', 'suite': 'capability', 'prompt': '상승 시간상수를 1분으로 바꿔 주세요'})
+    def unresolved(request):
+        if request.request_id == gap.id:
+            return dict(request_id=request.request_id, revision=request.revision, provider='offline-rules-v1',
+                        action='clarify', message='확인이 필요합니다.', proposed_input=None, changes=[])
+        return plan(request)
+    monkeypatch.setattr(api_module, 'plan', unresolved)
     dataset = Dataset(dataset_version='assistant-eval-v1', cases=[case, gap])
     with TestClient(app) as client:
         report = evaluate(dataset, client)

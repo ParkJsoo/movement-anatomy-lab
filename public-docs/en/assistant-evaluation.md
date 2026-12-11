@@ -12,7 +12,7 @@ Complete the README's Python setup, then run from the repository root:
 # Regression checks for the supported contract
 .venv/bin/python -m evals --suite contract --output results/reports/assistant-evaluation/contract
 
-# Include natural wording that the current grammar may not understand
+# Include the natural wording cases
 .venv/bin/python -m evals --output results/reports/assistant-evaluation/all
 ```
 
@@ -25,7 +25,7 @@ Exit code `0` means the selected gate passed, `1` means evaluation failure, and 
 - `--fail-on all|contract`: defaults to `all`. Explicitly selecting `contract` reports unfulfilled capability requests without making them gating failures. API/execution errors fail either gate, regardless of suite. Selecting the contract gate without any contract cases is a configuration error.
 - `--dataset PATH`: another dataset with the same strict format. Empty datasets, duplicate IDs, and families crossing splits are rejected.
 
-GitHub Actions runs all cases on every push/PR with explicit `--fail-on contract`. A contract failure or API/execution error fails CI. Capability pass/fail counts also appear in the logs, but an unfulfilled capability request alone does not block CI. **Passing CI does not mean all natural-language requests succeed.** Per-case reports are not uploaded as public artifacts.
+GitHub Actions runs all cases on every push/PR with `--fail-on all`. Any contract or capability failure, or an API/execution error, fails CI. **Passing CI means passing this fixed corpus, not general natural-language understanding.** Per-case reports are not uploaded as public artifacts.
 
 ## Cases and success criteria
 
@@ -48,6 +48,6 @@ Scoring checks the plan's request ID, revision, provider, and schema, then its e
 
 Malformed responses and errors remain in the denominator. Action agreement, complete input agreement, expected runs, and successful runs are separate metrics. Statistics are grouped by suite, split, and request category; the overall score is not a claim of general natural-language ability. p50/p95 timing includes failed cases and the local planning/calculation path. It is not external model latency, usage, or cost.
 
-Reports record dataset version/hash, evaluator and implementation code hashes, Git commit and dirty state, Python/dependency/platform details, and schema/model versions. Timing means report files need not be byte-identical across runs. Compare judgments, conditions, numbers, and result IDs. Bump the version when changing cases, oracles, or scoring rules, and preserve earlier reports.
+Reports record dataset version/hash, evaluator and implementation code hashes, Git commit and dirty state, Python/dependency/platform details, and schema/model/assistant grammar versions. Timing means report files need not be byte-identical across runs. Compare judgments, conditions, numbers, and result IDs. Bump the version when changing cases, oracles, or scoring rules, and preserve earlier reports.
 
-The evaluated provider is the rule-based `offline-rules-v1`. This tool does not automatically evaluate real LLM performance, explanation fluency or unsupported physiological claims, learning outcomes, or human physiological prediction. Graphs, displayed explanations, cancellation/retry, and mobile flows are covered by separate web unit/browser regression tests. The product grammar and model are not expanded to improve evaluation scores.
+The evaluated provider is the rule-based `offline-rules-v1`. This tool does not automatically evaluate real LLM performance, explanation fluency or unsupported physiological claims, learning outcomes, or human physiological prediction. Graphs, displayed explanations, cancellation/retry, and mobile flows are covered by separate web unit/browser regression tests. Grammar `1.1.0` supports polite wording, mixed units, and bounded relative time changes. Evaluation oracles and the numeric model remain independent of the grammar implementation.

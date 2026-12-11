@@ -19,12 +19,12 @@ from pydantic import ValidationError
 
 from physiology.schema import MODEL_ID, MODEL_VERSION, SCHEMA_VERSION
 from services.api.app import app
-from services.api.assistant import AssistantPlanResponse, PROVIDER
+from services.api.assistant import AssistantPlanResponse, GRAMMAR_VERSION, PROVIDER
 from evals.contracts import Case, Dataset, SimulationEvidence
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET = ROOT / 'evals/cases/assistant-v1.json'
-EVALUATOR_VERSION = '1.0.0'
+EVALUATOR_VERSION = '1.1.0'
 
 
 def load_dataset(path: Path) -> Dataset:
@@ -139,7 +139,7 @@ def provenance(path: Path) -> dict:
         except (OSError, subprocess.CalledProcessError):
             return None
     status = git('status', '--porcelain')
-    return dict(evaluator_version=EVALUATOR_VERSION, provider=PROVIDER, external_calls=0,
+    return dict(evaluator_version=EVALUATOR_VERSION, provider=PROVIDER, grammar_version=GRAMMAR_VERSION, external_calls=0,
                 dataset_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                 evaluator_sha256=fingerprint(list((ROOT / 'evals').glob('*.py'))),
                 implementation_sha256=fingerprint(list((ROOT / 'services').rglob('*.py')) + list((ROOT / 'packages').rglob('*.py'))),

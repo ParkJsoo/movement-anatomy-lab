@@ -4,6 +4,8 @@ The planner never simulates, executes code, accesses URLs, or calls an LLM.
 Its output is a validated proposal; the simulation endpoint remains the engine.
 """
 
+from dataclasses import dataclass
+import math
 import re
 from typing import Annotated, Literal
 
@@ -12,6 +14,7 @@ from pydantic import Field, ValidationError, model_validator
 from physiology.schema import Contract, Identifier, Scenario, SimulationRequest, Units
 
 PROVIDER = "offline-rules-v1"
+GRAMMAR_VERSION = "1.1.0"
 MAX_REVISION = 9_007_199_254_740_991  # Largest exact JavaScript integer.
 
 
@@ -61,15 +64,74 @@ class AssistantPlanResponse(Contract):
         return self
 
 
-# The entire normalized prompt must match. No extraction from a larger instruction.
-COMMAND = re.compile(
-    r"(?:다른\s+조건은\s+유지하고\s+)?"
-    r"(?:조건\s*(?P<condition>[AB])(?:의)?\s*)?"
-    r"(?P<field>상승\s*시간상수|하강\s*시간상수|회복\s*시간상수|"
-    r"운동\s*시작|운동\s*종료|운동\s*중단|전체\s*관찰\s*시간|관찰\s*시간|표본\s*간격)"
-    r"[을를]\s*(?P<value>-?[0-9]+(?:\.[0-9]+)?)\s*(?P<unit>초|분)"
-    r"(?:으로|로)\s*(?P<operation>바꿔줘|변경해줘|바꿔서\s*비교해줘)[.!?]?"
+# Each grammar matches the entire normalized prompt. Shared fragments describe
+# syntax only; no prefix extraction or ignored trailing instruction is allowed.
+NUMBER = r"-?[0-9]+(?:\.[0-9]+)?"
+QUANTITY = rf"(?P<quantity>{NUMBER}\s*분(?:\s*{NUMBER}\s*초)?|{NUMBER}\s*초)"
+PREFIX = (r"(?:(?:다른\s+조건은\s+유지하고|나머지는\s+그대로\s+두고)|"
+          r"(?:조건\s*)?(?P<preserved>[AB])는\s*그대로\s*두고)\s+")
+PREFIX = rf"(?:{PREFIX})?"
+TARGET = r"(?:(?:조건\s*)?(?P<condition>[AB])(?:의)?\s*)?"
+FIELD = (r"(?P<field>상승\s*시간상수|하강\s*시간상수|회복\s*시간상수|"
+         r"운동\s*시작|운동\s*종료|운동\s*중단|전체\s*관찰\s*시간|관찰\s*시간|표본\s*간격)")
+PLEASE = r"\s*(?:줘|주세요)"
+# An explicit preservation sentence is the only permitted second clause.
+SUFFIX = (r"(?:[.]?\s*나머지는\s*그대로\s*(?:둬|두세요))?[.!?]?")
+SET_OPERATION = rf"(?P<operation>(?:바꿔|변경해|설정해){PLEASE}|바꿔서\s*비교해{PLEASE})"
+GRAMMARS = (
+    ("set", re.compile(rf"{PREFIX}{TARGET}{FIELD}(?:[을를]|만)\s*{QUANTITY}(?:으로|로)\s*{SET_OPERATION}{SUFFIX}")),
+    ("sample", re.compile(rf"{PREFIX}{TARGET}{QUANTITY}마다\s*표본을\s*찍어{PLEASE}{SUFFIX}")),
+    ("stop", re.compile(rf"{PREFIX}{TARGET}운동을\s*{QUANTITY}에\s*(?:끝내|종료해|중단해){PLEASE}{SUFFIX}")),
+    ("advance", re.compile(rf"{PREFIX}{TARGET}운동\s*시작을\s*{QUANTITY}\s*(?:만큼\s*)?앞당겨{PLEASE}{SUFFIX}")),
+    ("extend", re.compile(rf"{PREFIX}{TARGET}(?:전체\s*)?관찰\s*시간을\s*{QUANTITY}\s*(?:만큼\s*)?(?:더\s*)?늘려{PLEASE}{SUFFIX}")),
+    ("clone", re.compile(rf"{PREFIX}(?:기준\s*조건|조건\s*(?P<condition>[AB]))[을를]\s*(?:복사해서|복제해서)\s*{FIELD}[이가]\s*{QUANTITY}인\s*조건\s*(?P<clone_target>[AB])를\s*만들어{PLEASE}{SUFFIX}")),
 )
+DURATION = re.compile(rf"(?:(?P<minutes>{NUMBER})\s*분(?:\s*(?P<mixed_seconds>{NUMBER})\s*초)?|(?P<seconds>{NUMBER})\s*초)")
+
+
+@dataclass(frozen=True)
+class ParsedCommand:
+    field_name: str
+    quantity_s: float
+    condition: str | None
+    preserved: str | None
+    operation: str  # set, advance, or extend
+    compare: bool
+    clone_target: str | None
+
+
+def _parse(prompt: str) -> ParsedCommand | None:
+    for grammar, pattern in GRAMMARS:
+        match = pattern.fullmatch(prompt)
+        if match is None:
+            continue
+        parts = match.groupdict()
+        duration = DURATION.fullmatch(parts["quantity"])
+        assert duration is not None  # The same quantity grammar has already matched.
+        components = duration.groupdict()
+        # Inspect lexical signs before float conversion: a negative decimal can
+        # underflow to -0.0, which would incorrectly pass a numeric >= 0 check.
+        negative = any(value is not None and value.startswith("-") for value in components.values())
+        if negative:
+            quantity = math.nan
+        else:
+            minutes = float(components["minutes"] or 0)
+            seconds = float(components["seconds"] or components["mixed_seconds"] or 0)
+            quantity = minutes * 60 + seconds
+        default_field = {"sample": "표본간격", "stop": "운동종료", "advance": "운동시작", "extend": "관찰시간"}
+        field_name = re.sub(r"\s", "", parts.get("field") or default_field.get(grammar, ""))
+        return ParsedCommand(
+            field_name=field_name,
+            quantity_s=quantity,
+            condition=parts.get("condition"),
+            preserved=parts.get("preserved"),
+            operation=grammar if grammar in ("advance", "extend") else "set",
+            compare=grammar == "clone" or (parts.get("operation") or "").startswith("바꿔서"),
+            clone_target=parts.get("clone_target"),
+        )
+    return None
+
+
 FIELD_MAP = {
     "상승시간상수": ("tau_on_s", "상승 시간상수"),
     "하강시간상수": ("tau_off_s", "하강 시간상수"),
@@ -117,8 +179,8 @@ def _range_message(field: str, label: str, original: dict) -> str:
 def plan(request: AssistantPlanRequest) -> AssistantPlanResponse:
     """Return a reviewable proposal without changing the caller's input."""
     prompt = " ".join(request.prompt.split())
-    match = COMMAND.fullmatch(prompt)
-    if match is None:
+    command = _parse(prompt)
+    if command is None:
         # Recognizing a field only chooses a helpful error; it never produces a plan.
         recognizable = any(name in re.sub(r"\s", "", prompt) for name in FIELD_MAP)
         if not prompt:
@@ -127,9 +189,11 @@ def plan(request: AssistantPlanRequest) -> AssistantPlanResponse:
             return _response(request, "clarify", f"요청 전체를 한 개의 지원 문장으로 확인할 수 없습니다. 부정문·여러 명령·추가 지시를 함께 해석하지 않습니다. {EXAMPLE}")
         return _response(request, "unsupported", "지원 항목은 상승·하강 시간상수, 운동 시작·종료, 관찰 시간, 표본 간격입니다. 코드 실행이나 임의 도구 호출은 지원하지 않습니다.")
 
-    condition = match["condition"]
-    compare = match["operation"].startswith("바꿔서")
+    condition = command.condition
+    compare = command.compare
     count = len(request.current.scenarios)
+    if command.clone_target == "A":
+        return _response(request, "clarify", "기존 조건 A는 덮어쓰지 않습니다. 조건 A를 복제해 새 조건 B를 만들지 확인해 주세요.")
     if compare and count != 1:
         return _response(request, "clarify", "이미 두 조건이 있습니다. 새 비교 조건을 추가하지 않았습니다. 조건 A 또는 B를 지정해 한 항목을 변경해 주세요.")
     if condition is None and count == 2:
@@ -138,8 +202,18 @@ def plan(request: AssistantPlanRequest) -> AssistantPlanResponse:
     if index >= count:
         return _response(request, "clarify", "조건 B가 아직 없습니다. 조건 A를 바꿀지, 조건 A를 복제해 비교할지 명시해 주세요.")
 
-    field, label = FIELD_MAP[re.sub(r"\s", "", match["field"])]
-    value = float(match["value"]) * (60 if match["unit"] == "분" else 1)
+    if command.preserved is not None:
+        preserved_index = 1 if command.preserved == "B" else 0
+        if preserved_index >= count:
+            return _response(request, "clarify", f"보존할 조건 {command.preserved}가 아직 없습니다. 변경 대상과 보존할 대상을 확인해 주세요.")
+        if preserved_index == (1 if compare else index):
+            return _response(request, "clarify", f"조건 {command.preserved}를 보존하면서 동시에 변경할 수 없습니다. 한 대상을 명확히 지정해 주세요.")
+
+    field, label = FIELD_MAP[command.field_name]
+    if not math.isfinite(command.quantity_s):
+        return _response(request, "clarify", "시간은 음수가 아닌 유한한 초/분 값이어야 합니다. 혼합 단위의 각 값도 음수일 수 없습니다.")
+    if command.operation != "set" and command.quantity_s <= 0:
+        return _response(request, "clarify", "앞당기거나 늘릴 시간은 0보다 큰 유한한 값으로 지정해 주세요.")
     # model_dump creates independent lists/dicts; frozen input models are never mutated.
     proposed_data = request.current.model_dump()
     original = request.current.scenarios[index].model_dump()
@@ -160,12 +234,20 @@ def plan(request: AssistantPlanRequest) -> AssistantPlanResponse:
             return _response(request, "clarify", "운동 시작·종료 변경은 0초 휴식 → 한 번의 양의 부하 → 0부하 중단의 세 전환에서만 지원합니다. 복잡한 부하 일정은 직접 편집해 주세요.")
         event_index = 1 if field == "start" else 2
         before = target["events"][event_index]["at_s"]
-        target["events"][event_index]["at_s"] = value
         changed_field = f"events[{event_index}].at_s"
     else:
         before = target[field]
-        target[field] = value
         changed_field = field
+
+    value = command.quantity_s
+    if command.operation == "advance":
+        value = before - value
+    elif command.operation == "extend":
+        value = before + value
+    if field in ("start", "stop"):
+        target["events"][event_index]["at_s"] = value
+    else:
+        target[field] = value
 
     try:
         proposed = SimulationInput.model_validate(proposed_data)

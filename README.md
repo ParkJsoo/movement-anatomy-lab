@@ -65,6 +65,8 @@ PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
 
 Python 엔진은 `packages/physiology`, HTTP 어댑터는 `services/api`, React 화면은 `apps/web`에 있습니다. 화면은 계산식을 복제하지 않습니다. 웹 의존성은 `apps/web/package-lock.json`으로 고정합니다. 빌드는 정적 번들을 만들며 공개 배포나 서비스 운영 설정은 제공하지 않습니다.
 
+오프라인 조수의 고정 요청·조건 보존·계산 결과 평가 방법은 [조수 평가 안내](public-docs/ko/assistant-evaluation.md)를 참고하세요. 외부 API 없이 실행하며, 미지원 자연어 표현의 실패를 별도로 보고합니다.
+
 ## 모형과 입력
 
 `vo2-lag-v1` / model version `1.0.0` / schema `1.0`.

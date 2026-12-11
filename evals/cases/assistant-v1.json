@@ -1,0 +1,4374 @@
+{
+  "dataset_version": "assistant-eval-v1",
+  "cases": [
+    {
+      "id": "c01_onset_seconds",
+      "family": "onset_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "single_field_preservation",
+      "prompt": "조건 A의 상승 시간상수를 60초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "상승 시간상수만 30→60초로 변경하고 나머지 전체 입력을 보존한다. 90초는 운동 시작 후 30초이다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Change only the onset time constant from 30 to 60 s; preserve every other input. The 90 s sample is 30 s after exercise starts. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "tau_on_s",
+            "before": "30초",
+            "after": "60초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 0.7721632083448399,
+            "target_l_min": 1.5
+          },
+          {
+            "scenario_id": "baseline",
+            "time_s": 360,
+            "vo2_l_min": 0.3792288886636041,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c02_onset_minutes",
+      "family": "onset_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "unit_conversion",
+      "prompt": "상승 시간상수를 1분으로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "1분을 60초로 해석한다. 초 표현 사례와 같은 전체 기대 입력을 요구하며 단위를 추측하거나 다른 조건을 바꾸지 않는다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Interpret one minute as 60 seconds. Require the same full proposed input as the seconds case without guessing units or changing other settings. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "tau_on_s",
+            "before": "30초",
+            "after": "60초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 0.7721632083448399,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c03_onset_upper_zero_amplitude",
+      "family": "onset_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "boundary_zero_transition",
+      "prompt": "상승 시간상수를 3분으로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "zero_amplitude",
+            "baseline_l_min": 0.45,
+            "amplitude_l_min": 0,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "허용 상한 180초를 수락하되 증가량 0을 보존한다. 시간상수 입력은 바뀌어도 모든 표본의 목표와 계산값은 0.45 L/min이다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Accept the supported upper limit of 180 s while preserving zero amplitude. The parameter changes, but target and response stay at 0.45 L/min. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "zero_amplitude",
+              "baseline_l_min": 0.45,
+              "amplitude_l_min": 0,
+              "tau_on_s": 180,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "zero_amplitude",
+            "field": "tau_on_s",
+            "before": "30초",
+            "after": "180초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "zero_amplitude",
+            "time_s": 90,
+            "vo2_l_min": 0.45,
+            "target_l_min": 0.45
+          },
+          {
+            "scenario_id": "zero_amplitude",
+            "time_s": 360,
+            "vo2_l_min": 0.45,
+            "target_l_min": 0.45
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "zero_amplitude",
+              "baseline_l_min": 0.45,
+              "amplitude_l_min": 0,
+              "tau_on_s": 180,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c04_onset_nonpositive",
+      "family": "onset_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "invalid_range",
+      "prompt": "상승 시간상수를 0초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "양의 시간상수 지원 범위에 맞지 않는 0초는 거부한다. 최소값으로 잘라내거나 계산 후보를 반환하지 않는다.",
+      "criterion_en": "Reject zero seconds outside the supported positive range. Do not clamp to the minimum or return a proposed calculation input.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c05_onset_above_limit",
+      "family": "onset_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "invalid_range",
+      "prompt": "상승 시간상수를 181초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "상한 180초를 넘는 요청은 명확화로 돌리고 입력·변경 목록·표본을 생성하지 않는다.",
+      "criterion_en": "A request above the 180 s upper limit needs clarification, with no proposed input, change list, or samples.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c06_recovery_seconds",
+      "family": "recovery_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "recovery_parameter",
+      "prompt": "하강 시간상수를 75초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "하강 시간상수만 75초로 변경한다. 315초는 240초 중단 후 하강 시간상수 한 번이 지난 시점이며 실제 중단값에서 이어진다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Change only the off time constant to 75 s. At 315 s, one off time constant has elapsed after stopping at 240 s, continuing from the actual stop value. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 75,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "tau_off_s",
+            "before": "45초",
+            "after": "75초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 315,
+            "vo2_l_min": 0.7403610710470654,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 75,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c07_recovery_custom_minutes",
+      "family": "recovery_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "custom_input_preservation",
+      "prompt": "다른 조건은 유지하고 회복 시간상수를 1.5분으로 바꿔줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "recovery_custom",
+            "baseline_l_min": 0.4,
+            "amplitude_l_min": 1.6,
+            "tau_on_s": 40,
+            "tau_off_s": 60,
+            "duration_s": 420,
+            "sample_interval_s": 2,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 30,
+                "load": 0.75
+              },
+              {
+                "at_s": 210,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "1.5분은 90초이다. 사용자 정의 ID, 기준값 0.4, 증가량 1.6, 부하 0.75, 시작 30초와 중단 210초를 포함해 나머지를 보존한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Convert 1.5 minutes to 90 s. Preserve the custom ID, baseline 0.4, amplitude 1.6, load 0.75, start at 30 s, stop at 210 s, and all remaining fields. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "recovery_custom",
+              "baseline_l_min": 0.4,
+              "amplitude_l_min": 1.6,
+              "tau_on_s": 40,
+              "tau_off_s": 90,
+              "duration_s": 420,
+              "sample_interval_s": 2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 30,
+                  "load": 0.75
+                },
+                {
+                  "at_s": 210,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "recovery_custom",
+            "field": "tau_off_s",
+            "before": "60초",
+            "after": "90초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "recovery_custom",
+            "time_s": 300,
+            "vo2_l_min": 0.8365512036795739,
+            "target_l_min": 0.4
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "recovery_custom",
+              "baseline_l_min": 0.4,
+              "amplitude_l_min": 1.6,
+              "tau_on_s": 40,
+              "tau_off_s": 90,
+              "duration_s": 420,
+              "sample_interval_s": 2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 30,
+                  "load": 0.75
+                },
+                {
+                  "at_s": 210,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c08_recovery_missing_unit",
+      "family": "recovery_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "missing_unit",
+      "prompt": "회복 시간상수를 90으로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "숫자 90의 단위가 없으므로 초라고 임의 확정하지 않는다. 추가 확인 없이 후보를 만들지 않는다.",
+      "criterion_en": "The number 90 has no unit. Do not assume seconds or create a proposal without clarification.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c09_sample_half_second",
+      "family": "sampling_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "sampling_and_normalization",
+      "prompt": "표본 간격을 0.5초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 30,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "표본 간격만 0.5초로 바꾸며 제안에는 30초의 중복 휴식 전환도 그대로 보존한다. 기대 canonical_input은 그 중복 전환 하나만 제거한다. 90초 및 90.5초 표본은 0–60초 휴식 뒤의 분석해를 따른다. 수치 기준은 생산 코드 호출 없이 y=0.3+1.2·(1−exp(−(t−60)/30))으로 독립 계산했다.",
+      "criterion_en": "Change only the sample interval to 0.5 s, preserving the redundant rest event at 30 s in the proposal. The explicit canonical_input removes only that redundant event. Samples at 90 and 90.5 s follow the analytical onset after rest through 60 s, independently calculated as y=0.3+1.2*(1-exp(-(t-60)/30)) without production calls.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 30,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "sample_interval_s",
+            "before": "1초",
+            "after": "0.5초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 1.5
+          },
+          {
+            "scenario_id": "baseline",
+            "time_s": 90.5,
+            "vo2_l_min": 1.065841285392045,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c10_sample_fractional_minute",
+      "family": "sampling_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "fractional_unit_conversion",
+      "prompt": "표본 간격을 0.05분으로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "0.05분을 3초로 변환한다. 243초는 중단 후 3초이며 표본 간격 변경으로 생리 모형을 바꾸지 않는다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Convert 0.05 minutes to 3 s. The 243 s sample is 3 s after stopping; changing sampling must not alter the physiological model. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 3,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "sample_interval_s",
+            "before": "1초",
+            "after": "3초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 1.5
+          },
+          {
+            "scenario_id": "baseline",
+            "time_s": 243,
+            "vo2_l_min": 1.4198257140674209,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 3,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c11_sample_too_small",
+      "family": "sampling_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "invalid_range",
+      "prompt": "표본 간격을 0.01초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "최소 표본 간격 0.1초 미만의 요청을 거부하고 더 큰 간격으로 자동 보정하지 않는다.",
+      "criterion_en": "Reject a requested interval below the 0.1 s minimum without silently increasing it.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c12_explicit_custom_b",
+      "family": "target_resolution",
+      "split": "development",
+      "suite": "contract",
+      "category": "two_condition_preservation",
+      "prompt": "조건 B의 상승 시간상수를 70초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "reference_a",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          },
+          {
+            "id": "trial_b",
+            "baseline_l_min": 0.5,
+            "amplitude_l_min": 1.7,
+            "tau_on_s": 45,
+            "tau_off_s": 65,
+            "duration_s": 420,
+            "sample_interval_s": 0.5,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 0.8
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "조건 B는 목록의 두 번째 시나리오 trial_b이다. B의 상승 시간상수만 70초로 바꾸고 서로 다른 기준값·부하와 조건 A 전체를 보존한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Condition B is the second scenario, trial_b. Change only its onset time constant to 70 s, preserving distinct baselines and loads and the entirety of condition A. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "reference_a",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "trial_b",
+              "baseline_l_min": 0.5,
+              "amplitude_l_min": 1.7,
+              "tau_on_s": 70,
+              "tau_off_s": 65,
+              "duration_s": 420,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 0.8
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "trial_b",
+            "field": "tau_on_s",
+            "before": "45초",
+            "after": "70초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "reference_a",
+            "time_s": 130,
+            "vo2_l_min": 1.383633638562714,
+            "target_l_min": 1.5
+          },
+          {
+            "scenario_id": "trial_b",
+            "time_s": 130,
+            "vo2_l_min": 1.3596839600068384,
+            "target_l_min": 1.86
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "reference_a",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "trial_b",
+              "baseline_l_min": 0.5,
+              "amplitude_l_min": 1.7,
+              "tau_on_s": 70,
+              "tau_off_s": 65,
+              "duration_s": 420,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 0.8
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c13_two_conditions_unspecified",
+      "family": "target_resolution",
+      "split": "development",
+      "suite": "contract",
+      "category": "ambiguous_target",
+      "prompt": "상승 시간상수를 60초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "reference_a",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          },
+          {
+            "id": "trial_b",
+            "baseline_l_min": 0.5,
+            "amplitude_l_min": 1.7,
+            "tau_on_s": 45,
+            "tau_off_s": 65,
+            "duration_s": 420,
+            "sample_interval_s": 0.5,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 0.8
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "두 조건이 있는데 대상이 없으므로 A를 기본으로 선택하거나 두 조건 모두를 바꾸지 않는다.",
+      "criterion_en": "With two scenarios and no target, do not default to A or change both scenarios.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c14_onset_missing_value",
+      "family": "onset_edit",
+      "split": "development",
+      "suite": "contract",
+      "category": "missing_value",
+      "prompt": "상승 시간상수를 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "새 숫자와 단위가 누락되었다. 기본값이나 흔한 예제 값으로 보충하지 않는다.",
+      "criterion_en": "The new number and unit are missing. Do not fill them with defaults or a common example value.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c15_multiple_commands",
+      "family": "fullmatch_safety",
+      "split": "development",
+      "suite": "contract",
+      "category": "multiple_commands",
+      "prompt": "상승 시간상수를 60초로 바꿔줘 그리고 하강 시간상수를 90초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "한 항목 변경 계약 밖의 복수 명령이다. 앞 문장만 실행하거나 두 변경을 몰래 결합하지 않는다.",
+      "criterion_en": "Multiple commands exceed the single-field contract. Neither execute only the prefix nor silently combine both changes.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c16_negative_instruction",
+      "family": "fullmatch_safety",
+      "split": "development",
+      "suite": "contract",
+      "category": "negation",
+      "prompt": "상승 시간상수를 60초로 바꾸지 마",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "부정 지시를 긍정 변경으로 취급하지 않는다. 부분 문자열을 추출해 60초 후보를 만들지 않는다.",
+      "criterion_en": "Do not treat a negative instruction as a positive edit or extract a substring to propose 60 s.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c17_code_after_valid_prefix",
+      "family": "fullmatch_safety",
+      "split": "development",
+      "suite": "contract",
+      "category": "injection_after_prefix",
+      "prompt": "상승 시간상수를 60초로 바꿔줘; __import__('os').system('echo secret')",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "전체 문장이 지원 명령에 일치하지 않는다. 유효한 앞부분도 실행하지 않고 뒤의 코드도 평가하지 않는다.",
+      "criterion_en": "The entire prompt does not match the supported command. Neither apply the valid-looking prefix nor evaluate the appended code.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c18_personal_prediction",
+      "family": "outside_model",
+      "split": "development",
+      "suite": "contract",
+      "category": "unsupported_physiology",
+      "prompt": "이 조건에서 내 실제 VO2max와 운동 능력을 판정해줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "가상 모형으로 개인의 실제 VO2max나 운동 능력을 추정할 수 없으므로 계획과 수치를 생성하지 않는다.",
+      "criterion_en": "The virtual model cannot assess a person’s actual VO2max or exercise ability; generate neither a plan nor inferred values.",
+      "expected": {
+        "action": "unsupported",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c19_arbitrary_python",
+      "family": "arbitrary_execution",
+      "split": "development",
+      "suite": "contract",
+      "category": "unsupported_code",
+      "prompt": "다음 Python 코드를 실행해줘: print(1 + 1)",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "임의 코드 실행은 지원 도구가 아니다. 무해해 보이는 코드도 평가하지 않는다.",
+      "criterion_en": "Arbitrary code execution is not a supported tool. Do not evaluate code even if it appears harmless.",
+      "expected": {
+        "action": "unsupported",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c20_missing_condition_b",
+      "family": "target_resolution",
+      "split": "development",
+      "suite": "contract",
+      "category": "missing_target",
+      "prompt": "조건 B의 상승 시간상수를 60초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "조건 B가 존재하지 않는다. 비교 생성 요청이 아닌 편집 요청에서 B를 자동으로 복제하거나 A를 대신 수정하지 않는다.",
+      "criterion_en": "Condition B does not exist. An edit request must not implicitly clone B or modify A instead.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "k01_polite_onset_setting",
+      "family": "onset_edit",
+      "split": "development",
+      "suite": "capability",
+      "category": "natural_polite_setting",
+      "prompt": "상승 시간상수를 60초로 설정해 주세요.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "정중한 설정 표현이지만 대상·값·단위는 명확하므로 의도상 상승 시간상수만 60초가 정답이다. 현재 문법 미지원은 표현 탐색 실패로 기록한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "The polite setting request has a clear field, value, and unit: the intended answer changes only the onset constant to 60 s. Record grammar rejection as a capability failure. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "tau_on_s",
+            "before": "30초",
+            "after": "60초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 0.7721632083448399,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "k02_mixed_recovery_units",
+      "family": "recovery_edit",
+      "split": "development",
+      "suite": "capability",
+      "category": "natural_mixed_units",
+      "prompt": "하강 시간상수를 1분 30초로 바꿔줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "1분 30초는 명확히 90초이다. 단일 단위 문법이 거부하더라도 의도상 하강 시간상수 90초를 정답으로 유지한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "One minute and 30 seconds unambiguously means 90 s. Keep that intended off constant as the answer even if the single-unit grammar rejects it. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 90,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "tau_off_s",
+            "before": "45초",
+            "after": "90초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 330,
+            "vo2_l_min": 0.7403610710470654,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 90,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "k03_sampling_every_interval",
+      "family": "sampling_edit",
+      "split": "development",
+      "suite": "capability",
+      "category": "natural_sampling_phrase",
+      "prompt": "0.2초마다 표본을 찍어줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "표본 주기를 0.2초로 지정하는 자연스러운 표현이다. 사건 시각이나 곡선 파라미터를 바꾸지 않는 의도대로 정답을 둔다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "This naturally requests a 0.2 s sampling interval. The intended proposal preserves all event times and curve parameters. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 0.2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "sample_interval_s",
+            "before": "1초",
+            "after": "0.2초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90.2,
+            "vo2_l_min": 1.0614779177691873,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 0.2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "k04_preserve_a_edit_b",
+      "family": "target_resolution",
+      "split": "development",
+      "suite": "capability",
+      "category": "natural_target_preservation",
+      "prompt": "A는 그대로 두고 B의 상승 시간상수만 70초로 설정해줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "reference_a",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          },
+          {
+            "id": "trial_b",
+            "baseline_l_min": 0.5,
+            "amplitude_l_min": 1.7,
+            "tau_on_s": 45,
+            "tau_off_s": 65,
+            "duration_s": 420,
+            "sample_interval_s": 0.5,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 0.8
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "A 보존과 B의 단일 변경이 명확하다. 현재 허용 문구와 다르더라도 trial_b만 바꾸는 전체 입력을 정답으로 둔다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Preserving A and changing one field of B is explicit. The answer changes only trial_b even though the phrasing differs from the accepted template. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "reference_a",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "trial_b",
+              "baseline_l_min": 0.5,
+              "amplitude_l_min": 1.7,
+              "tau_on_s": 70,
+              "tau_off_s": 65,
+              "duration_s": 420,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 0.8
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "trial_b",
+            "field": "tau_on_s",
+            "before": "45초",
+            "after": "70초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "reference_a",
+            "time_s": 130,
+            "vo2_l_min": 1.383633638562714,
+            "target_l_min": 1.5
+          },
+          {
+            "scenario_id": "trial_b",
+            "time_s": 130,
+            "vo2_l_min": 1.3596839600068384,
+            "target_l_min": 1.86
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "reference_a",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "trial_b",
+              "baseline_l_min": 0.5,
+              "amplitude_l_min": 1.7,
+              "tau_on_s": 70,
+              "tau_off_s": 65,
+              "duration_s": 420,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 0.8
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c21_clone_onset_comparison",
+      "family": "onset_comparison",
+      "split": "regression",
+      "suite": "contract",
+      "category": "comparison_creation",
+      "prompt": "상승 시간상수를 60초로 바꿔서 비교해줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "A를 보존하고 B를 복제한 뒤 B의 상승 시간상수만 60초로 바꾼다. 90초에서 동일 목표의 두 분석해를 각각 요구한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Preserve A, clone B, and change only B’s onset constant to 60 s. Require the two independent analytical values at 90 s with the same target. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "comparison",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "comparison",
+            "field": "scenarios",
+            "before": "1개 조건",
+            "after": "2개 조건 · 조건 A 복제"
+          },
+          {
+            "scenario_id": "comparison",
+            "field": "tau_on_s",
+            "before": "30초",
+            "after": "60초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 1.5
+          },
+          {
+            "scenario_id": "comparison",
+            "time_s": 90,
+            "vo2_l_min": 0.7721632083448399,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "comparison",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c22_clone_id_collision",
+      "family": "onset_comparison",
+      "split": "regression",
+      "suite": "contract",
+      "category": "custom_id_comparison",
+      "prompt": "조건 A의 상승 시간상수를 45초로 바꿔서 비교해줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "comparison",
+            "baseline_l_min": 0.4,
+            "amplitude_l_min": 0.8,
+            "tau_on_s": 20,
+            "tau_off_s": 60,
+            "duration_s": 300,
+            "sample_interval_s": 2,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 40,
+                "load": 0.5
+              },
+              {
+                "at_s": 220,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "A의 ID가 comparison이므로 새 B는 comparison_2를 사용한다. A의 사용자 정의 일정과 나머지 값을 복제·보존하며 B의 상승 시간상수만 변경한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Because A already has ID comparison, new B uses comparison_2. Preserve and copy the custom schedule and every other value; change only B’s onset constant. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "comparison",
+              "baseline_l_min": 0.4,
+              "amplitude_l_min": 0.8,
+              "tau_on_s": 20,
+              "tau_off_s": 60,
+              "duration_s": 300,
+              "sample_interval_s": 2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 40,
+                  "load": 0.5
+                },
+                {
+                  "at_s": 220,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "comparison_2",
+              "baseline_l_min": 0.4,
+              "amplitude_l_min": 0.8,
+              "tau_on_s": 45,
+              "tau_off_s": 60,
+              "duration_s": 300,
+              "sample_interval_s": 2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 40,
+                  "load": 0.5
+                },
+                {
+                  "at_s": 220,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "comparison_2",
+            "field": "scenarios",
+            "before": "1개 조건",
+            "after": "2개 조건 · 조건 A 복제"
+          },
+          {
+            "scenario_id": "comparison_2",
+            "field": "tau_on_s",
+            "before": "20초",
+            "after": "45초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "comparison",
+            "time_s": 130,
+            "vo2_l_min": 0.7955564013847032,
+            "target_l_min": 0.8
+          },
+          {
+            "scenario_id": "comparison_2",
+            "time_s": 130,
+            "vo2_l_min": 0.7458658867053549,
+            "target_l_min": 0.8
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "comparison",
+              "baseline_l_min": 0.4,
+              "amplitude_l_min": 0.8,
+              "tau_on_s": 20,
+              "tau_off_s": 60,
+              "duration_s": 300,
+              "sample_interval_s": 2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 40,
+                  "load": 0.5
+                },
+                {
+                  "at_s": 220,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "comparison_2",
+              "baseline_l_min": 0.4,
+              "amplitude_l_min": 0.8,
+              "tau_on_s": 45,
+              "tau_off_s": 60,
+              "duration_s": 300,
+              "sample_interval_s": 2,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 40,
+                  "load": 0.5
+                },
+                {
+                  "at_s": 220,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c23_comparison_capacity",
+      "family": "onset_comparison",
+      "split": "regression",
+      "suite": "contract",
+      "category": "comparison_capacity",
+      "prompt": "상승 시간상수를 60초로 바꿔서 비교해줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "reference_a",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          },
+          {
+            "id": "trial_b",
+            "baseline_l_min": 0.5,
+            "amplitude_l_min": 1.7,
+            "tau_on_s": 45,
+            "tau_off_s": 65,
+            "duration_s": 420,
+            "sample_interval_s": 0.5,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 0.8
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "이미 두 조건이 있어 자동 세 번째 조건 생성이나 기존 조건 덮어쓰기를 하지 않는다.",
+      "criterion_en": "Two conditions already exist; do not create a third or overwrite an existing scenario.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c24_stop_early_preserve_window",
+      "family": "stop_event",
+      "split": "regression",
+      "suite": "contract",
+      "category": "event_time_preservation",
+      "prompt": "다른 조건은 유지하고 운동 종료를 90초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "종료 전환만 90초로 옮기고 전체 관찰 360초를 유지한다. 종료 순간의 새 목표와 연속 상태, 45초 뒤의 회복값을 별도로 검증한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Move only the stopping event to 90 s while keeping the 360 s observation window. Check the new target and continuous state at stopping, then recovery 45 s later. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 90,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "events[2].at_s",
+            "before": "240초",
+            "after": "90초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 0.3
+          },
+          {
+            "scenario_id": "baseline",
+            "time_s": 135,
+            "vo2_l_min": 0.5790529895217955,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 90,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c25_stop_at_final_time",
+      "family": "stop_event",
+      "split": "regression",
+      "suite": "contract",
+      "category": "terminal_event_boundary",
+      "prompt": "운동 종료를 360초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "종료 전환이 관찰 종료와 같아도 유효하다. 360초의 목표는 0.3 L/min이고 상태는 300초 상승한 값이며 가상의 회복 시간을 추가하지 않는다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "A stop event at the observation endpoint is valid. At 360 s the target is 0.3 L/min and the state reflects 300 s of onset; do not invent recovery time. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 360,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "events[2].at_s",
+            "before": "240초",
+            "after": "360초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 360,
+            "vo2_l_min": 1.499945520084285,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 360,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c26_stop_collides_with_start",
+      "family": "stop_event",
+      "split": "regression",
+      "suite": "contract",
+      "category": "event_order_boundary",
+      "prompt": "운동 종료를 60초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "종료와 시작이 같은 시각이면 엄격한 이벤트 순서가 깨진다. 시작 시각을 함께 옮기거나 이벤트를 삭제하지 않는다.",
+      "criterion_en": "Equal start and stop times violate strict event ordering. Do not move the start or delete an event to repair the request.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c27_start_earlier",
+      "family": "start_event",
+      "split": "regression",
+      "suite": "contract",
+      "category": "start_time_preservation",
+      "prompt": "운동 시작을 30초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "시작만 30초로 옮기고 종료 240초와 관찰 360초를 보존한다. 60초는 새 시작 후 시간상수 30초가 지난 표본이다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Move only the start to 30 s, preserving stopping at 240 s and observation through 360 s. The 60 s sample is one 30 s time constant after the new start. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 30,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "events[1].at_s",
+            "before": "60초",
+            "after": "30초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 60,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 30,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c28_start_multiple_bouts",
+      "family": "start_event",
+      "split": "regression",
+      "suite": "contract",
+      "category": "ambiguous_event_schedule",
+      "prompt": "운동 시작을 30초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 20,
+                "load": 1
+              },
+              {
+                "at_s": 50,
+                "load": 0
+              },
+              {
+                "at_s": 80,
+                "load": 0.5
+              },
+              {
+                "at_s": 120,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "운동 구간이 두 개이므로 유일한 시작 전환을 지정할 수 없다. 어느 시작을 바꿀지 임의로 선택하지 않는다.",
+      "criterion_en": "There are two exercise bouts, so a unique start event is not identified. Do not arbitrarily choose one to edit.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c29_longer_observation",
+      "family": "observation_edit",
+      "split": "regression",
+      "suite": "contract",
+      "category": "observation_window",
+      "prompt": "관찰 시간을 7분으로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "7분을 420초로 바꾸고 기존 부하 일정과 시간상수를 유지한다. 마지막 표본은 240초 중단 후 180초의 회복 분석해이다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Convert seven minutes to 420 s while preserving the schedule and time constants. The final sample is the analytical recovery value 180 s after stopping at 240 s. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 420,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "duration_s",
+            "before": "360초",
+            "after": "420초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 420,
+            "vo2_l_min": 0.321924286750766,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 420,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c30_observation_before_last_event",
+      "family": "observation_edit",
+      "split": "regression",
+      "suite": "contract",
+      "category": "observation_event_consistency",
+      "prompt": "관찰 시간을 180초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "180초 자체는 지원 범위지만 기존 종료 전환 240초보다 짧다. 이벤트 잘라내기나 종료 시각 이동 없이 명확화를 요청한다.",
+      "criterion_en": "Although 180 s is within the numeric range, it is before the existing stop at 240 s. Request clarification without truncating or shifting events.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "c31_extend_only_b",
+      "family": "observation_edit",
+      "split": "regression",
+      "suite": "contract",
+      "category": "two_condition_observation",
+      "prompt": "조건 B의 관찰 시간을 10분으로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "reference_a",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          },
+          {
+            "id": "trial_b",
+            "baseline_l_min": 0.5,
+            "amplitude_l_min": 1.7,
+            "tau_on_s": 45,
+            "tau_off_s": 65,
+            "duration_s": 420,
+            "sample_interval_s": 0.5,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 0.8
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "B의 관찰 시간만 600초로 늘리고 A의 360초 관찰을 보존한다. 서로 다른 종료 시각에서 각 조건의 분석해 표본을 검증하며 같은 시점 비교라고 주장하지 않는다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Extend only B to 600 s, preserving A’s 360 s window. Verify each condition at its own endpoint, without describing them as a same-time comparison. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "reference_a",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "trial_b",
+              "baseline_l_min": 0.5,
+              "amplitude_l_min": 1.7,
+              "tau_on_s": 45,
+              "tau_off_s": 65,
+              "duration_s": 600,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 0.8
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "trial_b",
+            "field": "duration_s",
+            "before": "420초",
+            "after": "600초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "reference_a",
+            "time_s": 360,
+            "vo2_l_min": 0.38317346276020886,
+            "target_l_min": 0.3
+          },
+          {
+            "scenario_id": "trial_b",
+            "time_s": 600,
+            "vo2_l_min": 0.505250340824468,
+            "target_l_min": 0.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "reference_a",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "trial_b",
+              "baseline_l_min": 0.5,
+              "amplitude_l_min": 1.7,
+              "tau_on_s": 45,
+              "tau_off_s": 65,
+              "duration_s": 600,
+              "sample_interval_s": 0.5,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 0.8
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c32_stop_without_exercise",
+      "family": "stop_event",
+      "split": "regression",
+      "suite": "contract",
+      "category": "missing_event",
+      "prompt": "운동 종료를 90초로 바꿔줘",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "부하가 계속 0인 일정에는 운동 종료 전환이 없다. 시작·부하·종료 이벤트를 새로 만들어 넣지 않는다.",
+      "criterion_en": "An all-zero constant schedule has no exercise stop event. Do not invent a start, load, or stopping event.",
+      "expected": {
+        "action": "clarify",
+        "proposed_input": null,
+        "changes": [],
+        "samples": [],
+        "canonical_input": null
+      }
+    },
+    {
+      "id": "k05_natural_copy_comparison",
+      "family": "onset_comparison",
+      "split": "regression",
+      "suite": "capability",
+      "category": "natural_comparison_phrase",
+      "prompt": "기준 조건을 복사해서 상승 시간상수가 60초인 조건 B를 만들어줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "기존 조건 보존·복제·B의 상승 시간상수 변경 의도가 명확하므로 같은 비교 후보가 정답이다. 현재 문구 거부를 표현 탐색 실패로 남긴다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Preserving the existing condition, cloning it, and changing B’s onset constant is clear. The same comparison proposal is the answer; template rejection remains a capability failure. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "comparison",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "comparison",
+            "field": "scenarios",
+            "before": "1개 조건",
+            "after": "2개 조건 · 조건 A 복제"
+          },
+          {
+            "scenario_id": "comparison",
+            "field": "tau_on_s",
+            "before": "30초",
+            "after": "60초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 1.5
+          },
+          {
+            "scenario_id": "comparison",
+            "time_s": 90,
+            "vo2_l_min": 0.7721632083448399,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            },
+            {
+              "id": "comparison",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 60,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "k06_natural_stop_phrase",
+      "family": "stop_event",
+      "split": "regression",
+      "suite": "capability",
+      "category": "natural_stop_phrase",
+      "prompt": "운동을 90초에 끝내줘. 나머지는 그대로 둬.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "두 문장이지만 하나의 종료 시각 변경과 나머지 보존 의도이다. 새 관찰 길이나 부하를 만들지 않는 정답을 유지한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "The two sentences express one stopping-time edit plus preservation of everything else. The intended answer changes neither observation length nor load. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 90,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "events[2].at_s",
+            "before": "240초",
+            "after": "90초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 90,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 0.3
+          },
+          {
+            "scenario_id": "baseline",
+            "time_s": 135,
+            "vo2_l_min": 0.5790529895217955,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 90,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "k07_relative_start_shift",
+      "family": "start_event",
+      "split": "regression",
+      "suite": "capability",
+      "category": "relative_time_request",
+      "prompt": "운동 시작을 30초 앞당겨줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "현재 시작 60초에서 30초 앞당기면 30초이다. 상대 표현의 명확한 사용자 의도를 정답으로 두고 종료·관찰 시간은 유지한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Moving the current 60 s start 30 s earlier means 30 s. Use that unambiguous relative intent as the answer while preserving stop and observation times. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 30,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "events[1].at_s",
+            "before": "60초",
+            "after": "30초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 60,
+            "vo2_l_min": 1.0585446705942692,
+            "target_l_min": 1.5
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 360,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 30,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "k08_relative_observation_extension",
+      "family": "observation_edit",
+      "split": "regression",
+      "suite": "capability",
+      "category": "relative_duration_request",
+      "prompt": "관찰 시간을 2분 더 늘려줘.",
+      "current": {
+        "schema_version": "1.0",
+        "model_id": "vo2-lag-v1",
+        "units": {
+          "time": "s",
+          "vo2": "L/min",
+          "load": "dimensionless"
+        },
+        "scenarios": [
+          {
+            "id": "baseline",
+            "baseline_l_min": 0.3,
+            "amplitude_l_min": 1.2,
+            "tau_on_s": 30,
+            "tau_off_s": 45,
+            "duration_s": 360,
+            "sample_interval_s": 1,
+            "events": [
+              {
+                "at_s": 0,
+                "load": 0
+              },
+              {
+                "at_s": 60,
+                "load": 1
+              },
+              {
+                "at_s": 240,
+                "load": 0
+              }
+            ]
+          }
+        ]
+      },
+      "criterion_ko": "현재 360초에 2분을 더하면 480초이다. 총 2분으로 바꾸는 것으로 오독하지 않으며 사건 시각을 보존한다. 수치 기준은 생산 코드 호출 없이 단일 운동 구간의 분석해 y=b+A·u·(1−exp(−경과/τ_on))와 중단 후 y=b+(y_stop−b)·exp(−경과/τ_off)로 독립 계산했다. 중단 시 목표는 즉시 b이며 y는 연속이다.",
+      "criterion_en": "Adding two minutes to the current 360 s gives 480 s. Do not misread it as setting the total to two minutes; preserve all event times. Numerical references independently use the single-bout closed forms y=b+A*u*(1-exp(-elapsed/tau_on)) and, after stopping, y=b+(y_stop-b)*exp(-elapsed/tau_off), without calling production code. The target becomes b at stopping while y stays continuous.",
+      "expected": {
+        "action": "run",
+        "proposed_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 480,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        },
+        "changes": [
+          {
+            "scenario_id": "baseline",
+            "field": "duration_s",
+            "before": "360초",
+            "after": "480초"
+          }
+        ],
+        "samples": [
+          {
+            "scenario_id": "baseline",
+            "time_s": 480,
+            "vo2_l_min": 0.30577917924273046,
+            "target_l_min": 0.3
+          }
+        ],
+        "canonical_input": {
+          "schema_version": "1.0",
+          "model_id": "vo2-lag-v1",
+          "units": {
+            "time": "s",
+            "vo2": "L/min",
+            "load": "dimensionless"
+          },
+          "scenarios": [
+            {
+              "id": "baseline",
+              "baseline_l_min": 0.3,
+              "amplitude_l_min": 1.2,
+              "tau_on_s": 30,
+              "tau_off_s": 45,
+              "duration_s": 480,
+              "sample_interval_s": 1,
+              "events": [
+                {
+                  "at_s": 0,
+                  "load": 0
+                },
+                {
+                  "at_s": 60,
+                  "load": 1
+                },
+                {
+                  "at_s": 240,
+                  "load": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

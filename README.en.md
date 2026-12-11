@@ -65,6 +65,8 @@ PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
 
 The Python engine lives in `packages/physiology`, the HTTP adapter in `services/api`, and the React interface in `apps/web`. The interface does not duplicate model equations. Web dependencies are pinned by `apps/web/package-lock.json`. Building produces a static bundle; public deployment and production service configuration are not provided.
 
+See [assistant evaluation](public-docs/en/assistant-evaluation.md) for fixed requests, input preservation, and calculation checks. It runs without external APIs and reports unsupported natural wording separately.
+
 ## Model and inputs
 
 `vo2-lag-v1` / model version `1.0.0` / schema `1.0`.

@@ -518,3 +518,29 @@ table { font-size: 13px; }
 /* Keep the condition, sample time, and interpretation labels single-use. */
 .condition-differences p>span { width: auto; }
 .sample-difference>span { display: inline; margin-left: 7px; }
+
+.assistant-panel { border-bottom: 1px solid #dce3ef; }
+.assistant-panel>summary { display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 13px 18px; color: #344564; font-size: 14px; }
+.assistant-panel>summary::after { content: '+'; margin-left: auto; }
+.assistant-panel[open]>summary::after { content: '−'; }
+.assistant-panel>summary span { font-size: 11px; color: #53647b; }
+.assistant-body { padding: 0 18px 16px; font-size: 14px; line-height: 1.7; }
+.assistant-intro, .assistant-help { color: #526078; font-size: 12px; line-height: 1.7; margin: 5px 0 10px; }
+.assistant-examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 14px; }
+.assistant-examples button { display: flex; align-items: center; gap: 4px; border: 1px solid #b6c3d9; background: white; color: #355181; font-size: 12px; padding: 5px 8px; border-radius: 4px; }
+.assistant-body label { display: block; font-weight: 600; margin-bottom: 6px; }
+.assistant-body textarea { display: block; width: 100%; resize: vertical; min-height: 96px; padding: 9px; border: 1px solid #9aaac2; border-radius: 4px; font: inherit; font-size: 16px; line-height: 1.6; color: #263850; background: white; }
+.assistant-body textarea:focus-visible { outline: 2px solid #3555d9; outline-offset: 2px; }
+.assistant-request-button { border: 1px solid #7e92b4; border-radius: 4px; background: white; color: #304a76; padding: 7px 10px; font-size: 14px; }
+.assistant-body button:disabled { opacity: .55; cursor: default; }
+.assistant-feedback:empty { display: none; }
+.assistant-feedback { margin-top: 12px; overflow-wrap: anywhere; }
+.assistant-feedback ul { list-style: none; padding: 0; margin: 9px 0; border-block: 1px solid #dce3ef; }
+.assistant-feedback li { padding: 8px 0; }
+.assistant-feedback li+li { border-top: 1px solid #e4e8ef; }
+.assistant-feedback li b, .assistant-feedback li span { display: block; }
+.assistant-feedback li span { color: #435a7a; font-family: var(--mono); font-size: 13px; }
+.assistant-feedback .primary-button { width: 100%; }
+.assistant-error { color: #973a2e; }
+.assistant-success { color: #315c49; }
+.assistant-success span { display: block; font-family: var(--mono); font-size: 11px; margin-top: 6px; color: #53647b; }

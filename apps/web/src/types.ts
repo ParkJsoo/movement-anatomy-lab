@@ -15,6 +15,21 @@ export interface SimulationInput {
   scenarios: Scenario[];
 }
 export interface SimulationRequest extends SimulationInput { request_id: string }
+export interface AssistantRequest {
+  request_id: string;
+  revision: number;
+  prompt: string;
+  current: SimulationInput;
+}
+export interface AssistantPlan {
+  request_id: string;
+  revision: number;
+  provider: 'offline-rules-v1';
+  action: 'run' | 'clarify' | 'unsupported';
+  message: string;
+  changes: { scenario_id: string; field: string; label: string; before: string; after: string }[];
+  proposed_input: SimulationInput | null;
+}
 export interface Point { time_s: number; load: number; target_l_min: number; vo2_l_min: number }
 export interface Segment {
   start_s: number; end_s: number; initial_l_min: number; target_l_min: number; final_l_min: number;

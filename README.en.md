@@ -36,6 +36,7 @@ Open the [local interface](http://127.0.0.1:5173). With both servers running, ne
 - Click or drag the plot, use the numeric time input, or move the slider to read the nearest API sample. Inspect target and response curves, segment metrics and the complete data table. Legends use both color and line patterns.
 - Read **executed A/B condition differences, sample values, and interpretation** beside the plot. A numerical difference is shown only when both samples have the same time and lie within their observation windows; samples at different times are not interpolated for comparison. Changes to multiple model variables are not attributed to a single cause.
 - The selected phase name, start/end times, and load are available as complete text on mobile. Concept explanations are separate from current-sample interpretation, with a control to jump to the explanation's focus time.
+- Open “말로 조건 바꾸기”, enter a supported Korean request, and choose “변경안 확인” to preview it. Review the target condition and before/after values, then choose “적용하고 계산” to update the shared plot, values, and interpretation. Editing a draft or loading a preset discards the old proposal. Manual simulations remain available if the assistant is unavailable.
 - Unexecuted edits, cancellation and API failure explicitly label prior results. Drafts and the last successful result remain available for retry.
 - JSON export saves the canonical inputs, results and versions of the **last successful execution**. Unexecuted drafts are excluded. Reloading the page resets the session to defaults.
 

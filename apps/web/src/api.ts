@@ -1,4 +1,24 @@
-import type { SimulationRequest, SimulationResult } from './types';
+import type { AssistantPlan, AssistantRequest, SimulationRequest, SimulationResult } from './types';
+
+export async function planExperiment(request: AssistantRequest, signal: AbortSignal): Promise<AssistantPlan> {
+  const response = await fetch('/v1/assistant/plan', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal,
+  });
+  if (!response.ok) throw new Error(response.status === 422
+    ? '요청과 현재 조건을 확인해 주세요. 비어 있는 값이나 지원 범위 밖의 입력이 있습니다.'
+    : `실험 조수 오류 (${response.status}). 조건은 변경하지 않았습니다.`);
+  const plan = await response.json() as AssistantPlan;
+  if (plan.request_id !== request.request_id || plan.revision !== request.revision || plan.provider !== 'offline-rules-v1'
+    || !['run', 'clarify', 'unsupported'].includes(plan.action) || typeof plan.message !== 'string'
+    || !Array.isArray(plan.changes) || plan.changes.some(change => !change || ['scenario_id', 'field', 'label', 'before', 'after'].some(key => typeof change[key as keyof typeof change] !== 'string'))
+    || (plan.action === 'run' ? !plan.proposed_input || plan.proposed_input.schema_version !== request.current.schema_version
+      || plan.proposed_input.model_id !== request.current.model_id || JSON.stringify(plan.proposed_input.units) !== JSON.stringify(request.current.units)
+      || !Array.isArray(plan.proposed_input.scenarios) || plan.proposed_input.scenarios.length < 1 || plan.proposed_input.scenarios.length > 2
+      : plan.proposed_input !== null || plan.changes.length > 0)) {
+    throw new Error('변경안의 요청·버전이 일치하지 않습니다. 조건은 변경하지 않았습니다.');
+  }
+  return plan;
+}
 
 export async function simulate(request: SimulationRequest, signal: AbortSignal): Promise<SimulationResult> {
   const response = await fetch('/v1/simulations', {

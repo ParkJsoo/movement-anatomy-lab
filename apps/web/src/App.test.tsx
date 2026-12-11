@@ -18,7 +18,7 @@ describe('explanation and experiment views', () => {
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     fireEvent.change(screen.getByLabelText('시점 직접 입력'), { target: { value: '59.9' } });
     const explanation = screen.getByRole('region', { name: '현재 결과 해석' });
-    expect(within(explanation).getByRole('heading')).toHaveTextContent('60');
+    expect(within(screen.getByRole('table', { name: '선택 시점에 가장 가까운 실제 계산 표본' })).getByRole('cell', { name: '60' })).toBeVisible();
     expect(explanation).toHaveTextContent('목표 1.500 L/min');
     expect(explanation).toHaveTextContent('올라갑니다');
     expect(explanation).not.toHaveTextContent('변화가 없으므로');
@@ -57,6 +57,15 @@ describe('explanation and experiment views', () => {
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     expect(screen.getByLabelText('조건 A 상승 시간상수')).toHaveValue(60);
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it('does not assign an unexecuted comparison condition the existing interpretation', async () => {
+    successfulFetch(); const user = userEvent.setup();
+    render(<App />); await screen.findByTestId('result-id');
+    await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
+    await user.click(screen.getByRole('button', { name: /비교 조건 추가/ }));
+    expect(screen.getByRole('region', { name: '현재 결과 해석' })).toHaveTextContent('조건 B는 아직 실행하지 않았습니다');
+    expect(within(screen.getByRole('table', { name: '선택 시점에 가장 가까운 실제 계산 표본' })).queryByRole('rowheader', { name: 'B' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('선택 구간 정보')).toHaveTextContent('아직 실행하지 않았습니다');
   });
   it('runs both explicit comparison inputs, provides accessible table and theoretical metrics', async () => {
     const fetcher = successfulFetch(); const user = userEvent.setup();

@@ -34,6 +34,8 @@ Open the [local interface](http://127.0.0.1:5173). With both servers running, ne
 - Explore explanation steps and select a time. Switching to experiment mode preserves settings, selection and result ID.
 - Use the A/B condition tabs to edit virtual parameters and load events, then run. On mobile, open the form with the condition-editor toggle. Adding the second condition copies the first and changes only the on time constant to 60 s.
 - Click or drag the plot, use the numeric time input, or move the slider to read the nearest API sample. Inspect target and response curves, segment metrics and the complete data table. Legends use both color and line patterns.
+- Read **executed A/B condition differences, sample values, and interpretation** beside the plot. A numerical difference is shown only when both samples have the same time and lie within their observation windows; samples at different times are not interpolated for comparison. Changes to multiple model variables are not attributed to a single cause.
+- The selected phase name, start/end times, and load are available as complete text on mobile. Concept explanations are separate from current-sample interpretation, with a control to jump to the explanation's focus time.
 - Unexecuted edits, cancellation and API failure explicitly label prior results. Drafts and the last successful result remain available for retry.
 - JSON export saves the canonical inputs, results and versions of the **last successful execution**. Unexecuted drafts are excluded. Reloading the page resets the session to defaults.
 

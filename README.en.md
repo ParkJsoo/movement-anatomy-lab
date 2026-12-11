@@ -1,10 +1,41 @@
-# Exercise Physiology Interactive Lab
+# Movement Anatomy Lab
 
 [한국어](README.md)
 
-An educational model of virtual oxygen uptake responses to exercise onset and cessation. The Python engine uses exact segment solutions and requires no external API key or measured data.
+An educational tool in development for exploring movement anatomy and physiology concepts. It currently provides **static exploration of real right-leg anatomical surfaces**. The movement production and review gate (A0) for heel raises remains incomplete. Movement playback, exercise comparison, and the complete A1 product are not available.
 
-## Run
+The existing oxygen uptake (VO₂) experiment lab is preserved. Its Python engine uses exact segment solutions and requires no external API key or measured data.
+
+## Explore anatomical structures
+
+With Node.js 22.12 or newer, run these commands from the repository root. Anatomy exploration does not require the Python API.
+
+```sh
+npm --prefix apps/web ci
+npm --prefix apps/web run dev
+```
+
+Open the [anatomy explorer](http://127.0.0.1:5173/anatomy) and enter through the body-region or exercise card. The application interface is in Korean.
+
+- Search 34 real structures by Korean or English name and select them from the list or surface. Toggle bones, superficial muscles, deep muscles, and tendons, or isolate the selected structure.
+- Drag and scroll to change the view; restore front, back, side, or full framing with buttons. Selection color identifies a structure, not muscle activation or force.
+- Read **text** about target movement phases and physiology concepts. Phase selection does not animate the static model. Returning from the concept diagram preserves the selection, camera, and layers.
+- Save one static scene in this browser and reopen it. Asset or explanation version mismatches prevent restoration and preserve the original saved content. This is not file export or sharing.
+- Playback and comparison explicitly remain unavailable. If WebGL2 is unavailable, the application reports the 3D failure and provides structure lists and text explanations. A reviewed static image fallback is not yet available.
+
+After local installation, exploration uses bundled assets without an external network connection. Opening source links requires internet access. The source is BodyParts3D Release 4.0; see [asset rights, conversion, and rebuilding](public-docs/en/anatomy-assets.md). The surfaces and connection explanations have not passed human anatomical or movement review, and no learning or clinical effectiveness is claimed.
+
+Separate browser checks for anatomy:
+
+```sh
+cd apps/web
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npx playwright install chromium
+PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:anatomy
+```
+
+Start the web server first. For a different port, set `WEB_URL=http://127.0.0.1:5181`. These checks use software rendering to exercise real meshes, restoration, and failure paths; they do not establish GPU performance or replace physical-device checks.
+
+## Run the existing VO₂ lab
 
 Requires Python 3.11 or newer. Initial dependency installation needs internet access; calculations then run locally.
 

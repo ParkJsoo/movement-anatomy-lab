@@ -1,0 +1,161 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { AnatomyAsset, Layer, Vec3 } from './content';
+import type { CameraState } from './scene';
+
+export type ViewPreset = 'front' | 'back' | 'side' | 'fit';
+export interface ViewerHandle { camera: () => CameraState | null; view: (preset: ViewPreset | CameraState) => void }
+interface Props {
+  asset: AnatomyAsset; selected: string | null; layers: Layer[]; isolated: boolean;
+  onPick: (id: string) => void;
+}
+const colors: Record<Layer, number> = { bones: 0xe3ddca, superficial: 0xae625b, deep: 0x895d62, tendons: 0xe8cf91 };
+// Display transform only: retain source vertex positions and topology in the asset.
+export function sourceToWorld([x, y, z]: Vec3): Vec3 { return [x, z, -y]; }
+
+export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyViewer(props, ref) {
+  const host = useRef<HTMLDivElement>(null);
+  const latest = useRef(props); latest.current = props;
+  const runtime = useRef<{ meshes: Map<string, THREE.Mesh>; render: () => void; camera: THREE.PerspectiveCamera; controls: OrbitControls; view: ViewerHandle['view'] } | null>(null);
+  const lastCamera = useRef<CameraState | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
+  useImperativeHandle(ref, () => ({
+    camera: () => runtime.current ? { position: runtime.current.camera.position.toArray() as Vec3, target: runtime.current.controls.target.toArray() as Vec3 } : lastCamera.current,
+    view: preset => {
+      if (typeof preset !== 'string') lastCamera.current = structuredClone(preset);
+      runtime.current?.view(preset);
+    },
+  }), []);
+
+  useEffect(() => {
+    const container = host.current!;
+    let renderer: THREE.WebGLRenderer | undefined;
+    let controls: OrbitControls | undefined;
+    let resize: ResizeObserver | undefined;
+    let frame = 0;
+    let disposed = false;
+    const geometries: THREE.BufferGeometry[] = [];
+    const materials: THREE.Material[] = [];
+    const cleanups: (() => void)[] = [];
+    setReady(false); setError('');
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setClearColor(0xeff2ed);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      const canvas = renderer.domElement;
+      canvas.setAttribute('aria-label', '오른쪽 다리의 해부 표면. 드래그로 회전하고 스크롤로 확대합니다. 구조는 목록에서도 선택할 수 있습니다.');
+      canvas.setAttribute('role', 'img');
+      container.appendChild(canvas);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, 1, 1, 20000);
+      controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = false;
+      controls.minDistance = 30;
+      controls.maxDistance = 6000;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x687675, 2.4));
+      const light = new THREE.DirectionalLight(0xffffff, 3);
+      light.position.set(700, 1100, 1000); scene.add(light);
+      const rim = new THREE.DirectionalLight(0xe1e9ff, 1.8);
+      rim.position.set(-500, 400, -700); scene.add(rim);
+      const meshes = new Map<string, THREE.Mesh>();
+      const bounds = new THREE.Box3();
+      for (const structure of props.asset.manifest.structures) {
+        const data = props.asset.meshes.get(structure.id)!;
+        const positions = new Float32Array(data.positions.length);
+        for (let i = 0; i < positions.length; i += 3) positions.set(sourceToWorld(data.positions.slice(i, i + 3) as Vec3), i);
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setIndex(data.indices); geometry.computeVertexNormals(); geometry.computeBoundingBox();
+        geometries.push(geometry);
+        const material = new THREE.MeshStandardMaterial({ color: colors[structure.layer], roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
+        materials.push(material);
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.userData.structureId = structure.id;
+        meshes.set(structure.id, mesh); scene.add(mesh);
+        bounds.union(geometry.boundingBox!);
+      }
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const render = () => {
+        if (disposed || frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          for (const structure of latest.current.asset.manifest.structures) {
+            const mesh = meshes.get(structure.id)!;
+            mesh.visible = latest.current.layers.includes(structure.layer) && (!latest.current.isolated || latest.current.selected === structure.id);
+            const selected = latest.current.selected === structure.id;
+            const material = mesh.material as THREE.MeshStandardMaterial;
+            material.color.setHex(selected ? 0x218b85 : colors[structure.layer]);
+            material.emissive.setHex(selected ? 0x07332d : 0x000000);
+          }
+          renderer!.render(scene, camera);
+          canvas.dataset.triangles = String(renderer!.info.render.triangles);
+        });
+      };
+      const view: ViewerHandle['view'] = preset => {
+        if (typeof preset !== 'string') {
+          camera.position.fromArray(preset.position); controls!.target.fromArray(preset.target);
+        } else {
+          // Focus on calf and ankle; the complete femur remains available with Fit.
+          const focus = center.clone();
+          let height = size.y;
+          if (preset !== 'fit') { height *= 0.62; focus.y = bounds.min.y + height / 2; }
+          const distance = Math.max(height / (2 * Math.tan(THREE.MathUtils.degToRad(17.5))), size.x / (2 * camera.aspect * Math.tan(THREE.MathUtils.degToRad(17.5)))) * 1.25;
+          const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1) : preset === 'side' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-0.25, 0.12, -1).normalize();
+          controls!.target.copy(focus); camera.position.copy(focus).addScaledVector(direction, distance);
+        }
+        controls!.update(); render();
+      };
+      const remember = () => {
+        lastCamera.current = { position: camera.position.toArray() as Vec3, target: controls!.target.toArray() as Vec3 }; render();
+      };
+      controls.addEventListener('change', remember);
+      let pointer: { x: number; y: number } | null = null;
+      const down = (e: PointerEvent) => { pointer = { x: e.clientX, y: e.clientY }; };
+      const up = (e: PointerEvent) => {
+        if (!pointer || Math.hypot(pointer.x - e.clientX, pointer.y - e.clientY) > 5) return;
+        pointer = null;
+        const rect = canvas.getBoundingClientRect();
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1), camera);
+        const hit = ray.intersectObjects([...meshes.values()].filter(m => m.visible))[0];
+        if (hit) latest.current.onPick(hit.object.userData.structureId);
+      };
+      const lost = (e: Event) => { e.preventDefault(); setReady(false); setError('3D 연결이 중단되었습니다. 선택과 카메라를 보존했습니다. 다시 시도하거나 구조 목록과 설명을 이용하세요.'); };
+      canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointerup', up); canvas.addEventListener('webglcontextlost', lost);
+      cleanups.push(() => { canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('webglcontextlost', lost); });
+      runtime.current = { meshes, render, camera, controls, view };
+      resize = new ResizeObserver(() => {
+        const width = container.clientWidth; const height = container.clientHeight;
+        if (!width || !height) return;
+        renderer!.setSize(width, height); camera.aspect = width / height; camera.updateProjectionMatrix(); render();
+      });
+      resize.observe(container);
+      // On retry React has not yet removed `hidden` from the previous failure.
+      // Use the visible parent width and CSS height until ResizeObserver takes over.
+      const initialWidth = container.clientWidth || container.parentElement?.clientWidth || 640;
+      const initialHeight = container.clientHeight || Number.parseFloat(getComputedStyle(container).height) || 570;
+      camera.aspect = initialWidth / initialHeight;
+      camera.updateProjectionMatrix();
+      view(lastCamera.current ?? 'back');
+      setReady(true);
+    } catch {
+      setError('이 환경에서 3D를 시작하지 못했습니다. 구조 목록과 텍스트 설명을 이용할 수 있습니다. 검수된 정적 대체 그림은 아직 없습니다.');
+    }
+    return () => {
+      disposed = true; cancelAnimationFrame(frame); resize?.disconnect(); cleanups.forEach(fn => fn());
+      controls?.dispose(); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());
+      renderer?.dispose(); renderer?.domElement.remove(); runtime.current = null;
+    };
+  }, [props.asset, attempt]);
+  useEffect(() => { runtime.current?.render(); }, [props.selected, props.layers, props.isolated]);
+  return <div className="anatomy-viewer-shell">
+    <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
+    {error && <div className="anatomy-render-error" role="alert"><p>{error}</p><button onClick={() => setAttempt(n => n + 1)}>3D 다시 시도</button></div>}
+    {!error && <div className="anatomy-viewer-note">오른쪽 · 정적 해부 표면<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
+  </div>;
+});

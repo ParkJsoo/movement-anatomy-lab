@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react';
+import { AnatomyViewer, type ViewerHandle } from './AnatomyViewer';
+import { CLIP_VERSION, EXPLANATION_VERSION, LAYERS, PHASES, REFERENCES, loadAsset, structureExplanation, type AnatomyAsset, type Layer } from './content';
+import { SCENE_KEY, validateScene, type SceneState } from './scene';
+import './anatomy.css';
+
+export default function AnatomyApp() {
+  const [asset, setAsset] = useState<AnatomyAsset | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [entered, setEntered] = useState(false);
+  const [selected, setSelected] = useState<string | null>('FJ1437');
+  const [layers, setLayers] = useState<Layer[]>(Object.keys(LAYERS) as Layer[]);
+  const [isolated, setIsolated] = useState(false);
+  const [filter, setFilter] = useState('');
+  const [concept, setConcept] = useState(false);
+  const [phase, setPhase] = useState(0);
+  const [comparison, setComparison] = useState(false);
+  const [notice, setNotice] = useState('');
+  const viewer = useRef<ViewerHandle>(null);
+  const conceptButton = useRef<HTMLButtonElement>(null);
+  const conceptHeading = useRef<HTMLHeadingElement>(null);
+  const conceptDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadError('');
+    loadAsset(controller.signal).then(value => { if (!controller.signal.aborted) setAsset(value); }).catch(error => { if (!controller.signal.aborted) setLoadError(error instanceof TypeError || error instanceof SyntaxError ? '자산을 불러오지 못했습니다. 연결과 파일을 확인한 뒤 다시 시도하세요.' : error instanceof Error ? error.message : '자산을 불러오지 못했습니다.'); });
+    return () => controller.abort();
+  }, [attempt]);
+  useEffect(() => {
+    if (concept) { conceptDialog.current?.showModal(); conceptHeading.current?.focus(); }
+    else conceptButton.current?.focus();
+  }, [concept]);
+  const structure = asset?.manifest.structures.find(s => s.id === selected);
+  const pick = (id: string) => {
+    const s = asset?.manifest.structures.find(s => s.id === id);
+    if (!s) return;
+    setSelected(id); setLayers(old => old.includes(s.layer) ? old : [...old, s.layer]);
+  };
+  const toggleLayer = (layer: Layer) => {
+    const hiding = layers.includes(layer);
+    setLayers(old => hiding ? old.filter(x => x !== layer) : [...old, layer]);
+    if (hiding && structure?.layer === layer) { setSelected(null); setIsolated(false); setNotice('선택한 구조의 층을 숨겨 선택을 해제했습니다. 목록에서 다시 선택하면 층도 복원됩니다.'); }
+  };
+  const restoreAll = () => { setLayers(Object.keys(LAYERS) as Layer[]); setIsolated(false); };
+  const save = () => {
+    if (!asset) return;
+    const scene: SceneState = { schemaVersion: 1, assetVersion: asset.manifest.assetVersion, clipVersion: CLIP_VERSION, explanationVersion: EXPLANATION_VERSION, time: 0, phase: 'start', selected, layers, isolated, preview: false, camera: viewer.current?.camera() ?? null };
+    try {
+      validateScene(scene, asset.manifest);
+      localStorage.setItem(SCENE_KEY, JSON.stringify(scene));
+      setNotice(scene.camera ? '정적 장면을 이 브라우저에 저장했습니다. 선택·표시층·카메라와 자산 버전을 보존합니다.' : '구조 선택·표시층·자산 버전을 저장했습니다. 3D 미사용 상태이므로 카메라는 저장하지 않았습니다.');
+    } catch { setNotice('장면을 저장하지 못했습니다. 브라우저 저장 공간 설정을 확인하세요.'); }
+  };
+  const reopen = () => {
+    if (!asset) return;
+    try {
+      const stored = localStorage.getItem(SCENE_KEY);
+      if (!stored) { setNotice('이 브라우저에 저장한 장면이 없습니다.'); return; }
+      const scene = validateScene(JSON.parse(stored), asset.manifest);
+      if (scene.preview) throw new Error('이 버전에서는 제작용 동작을 열 수 없습니다. 원래 저장 내용은 보존됩니다.');
+      setSelected(scene.selected); setLayers(scene.layers); setIsolated(scene.isolated);
+      if (scene.camera) viewer.current?.view(scene.camera);
+      setNotice('저장한 버전의 정적 장면을 다시 열었습니다.');
+    } catch (error) { setNotice(error instanceof Error ? error.message : '장면을 열 수 없습니다. 원래 저장 내용은 보존됩니다.'); }
+  };
+  return <div className="anatomy-app">
+    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><span className="anatomy-label">A0 · 제작 가능성 검토 중</span><a href="/">기존 VO₂ 실험실 ↗</a></header>
+    <main className="anatomy-main">
+      <div className="anatomy-heading"><div><p className="anatomy-eyebrow">움직임을 이해하는 구조 탐색</p><h1>{entered ? '종아리와 발목의 연결' : '어디부터 살펴볼까요?'}</h1><p>실제 해부 표면에서 구조를 선택하고, 연결과 설명을 함께 살펴보세요.</p></div><span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span></div>
+      {!entered ? <section className="anatomy-start" aria-label="부위와 운동 선택">
+        <div><h2>부위로 보기</h2><button className="anatomy-region" onClick={() => setEntered(true)}><span>골반·하지</span><strong>종아리 · 발목 · 발</strong><span>뼈 · 비복근 · 가자미근 · 아킬레스건 <b>→</b></span></button><p>대퇴골을 포함해 비복근의 근위 연결을 함께 확인합니다. 전신 지도는 아직 제공하지 않습니다.</p></div>
+        <div><h2>운동으로 보기</h2><button className="anatomy-region secondary" onClick={() => setEntered(true)}><span>제작 중</span><strong>서서 뒤꿈치 들기</strong><span>관련 구조와 설명 보기 <b>→</b></span></button><p>움직임·부착부·접촉 검수가 끝나지 않아 운동 재생은 제공하지 않습니다.</p></div>
+        <div className="anatomy-scope"><h2>현재 지원 범위</h2><p>실제 BodyParts3D mesh의 정적 탐색, 구조 선택, 층 표시, 생리 개념, 정적 장면 저장·복원. A0의 동작 제작·검수와 A1 제품은 아직 완료되지 않았습니다.</p><p>팔꿈치 굽힘·스쿼트·앉아서 뒤꿈치 들기와 운동 간 비교는 준비 중입니다.</p></div>
+      </section> : <>
+        <div className="anatomy-breadcrumb"><button onClick={() => setEntered(false)}>부위·운동 선택</button><span>/ 골반·하지 / 오른쪽 종아리·발목</span></div>
+        <div className="anatomy-workspace">
+          <aside className="anatomy-sidebar" aria-label="구조 탐색">
+            <h2>구조 탐색</h2><label className="anatomy-search">구조 검색<input value={filter} onChange={e => setFilter(e.target.value)} placeholder="가자미근, tibia…" /></label>
+            <fieldset><legend>표시층</legend>{(Object.entries(LAYERS) as [Layer, string][]).map(([id, name]) => <label key={id}><input type="checkbox" checked={layers.includes(id)} onChange={() => toggleLayer(id)} />{name}</label>)}</fieldset>
+            <p className="anatomy-small">피부·연골·인대·신경·혈관은 포함하지 않습니다.</p>
+            <div className="anatomy-structure-list" aria-label="구조 목록">{asset?.manifest.structures.filter(s => `${s.name.ko} ${s.name.en} ${s.id}`.toLowerCase().includes(filter.toLowerCase())).map(s => <button key={s.id} aria-pressed={selected === s.id} onClick={() => pick(s.id)}><span className={`anatomy-dot ${s.layer}`} /><span>{s.name.ko}<small>{s.name.en}</small></span></button>)}</div>
+            {asset && !asset.manifest.structures.some(s => `${s.name.ko} ${s.name.en} ${s.id}`.toLowerCase().includes(filter.toLowerCase())) && <p>일치하는 구조가 없습니다.</p>}
+          </aside>
+          <section className="anatomy-center" aria-label="해부 장면">
+            <div className="anatomy-toolbar"><div>{([['front', '정면'], ['back', '후면'], ['side', '측면'], ['fit', '전체 맞춤']] as const).map(([id, label]) => <button key={id} onClick={() => viewer.current?.view(id)}>{label}</button>)}</div><button disabled={!selected || !asset} aria-pressed={isolated} onClick={() => setIsolated(v => !v)}>선택 구조 격리</button><button onClick={restoreAll}>주변 구조 복원</button></div>
+            {!asset ? <div className="anatomy-loading" role={loadError ? 'alert' : 'status'}><h2>{loadError || '해부 자산을 불러오는 중…'}</h2>{loadError && <button onClick={() => setAttempt(n => n + 1)}>자산 다시 시도</button>}</div> : <AnatomyViewer ref={viewer} asset={asset} selected={selected} layers={layers} isolated={isolated} onPick={pick} />}
+            <div className="anatomy-selection"><span className="anatomy-dot selected" /><strong>{structure?.name.ko ?? '구조를 선택하세요'}</strong><span>강조색 = 선택한 구조 · 근활성도 아님</span></div>
+            <div className="anatomy-motion-gate"><div><strong>서서 뒤꿈치 들기</strong><p>정적 표면은 확보했습니다. 관절축·부착영역·근육 변형·발 접촉 검수가 완료되기 전에는 재생하지 않습니다.</p></div><button disabled>운동 재생 준비 중</button></div>
+            <div className="anatomy-scene-actions"><button disabled={!asset} onClick={save}>정적 장면 저장</button><button disabled={!asset} onClick={reopen}>저장 장면 다시 열기</button><button aria-expanded={comparison} onClick={() => setComparison(v => !v)}>운동 비교 가능 범위</button></div>
+            <p className="anatomy-status" role="status">{notice}</p>
+            {comparison && <section className="anatomy-comparison"><h3>비교할 검수 클립이 아직 없습니다</h3><p>서서·앉아서 뒤꿈치 들기는 무릎 자세뿐 아니라 지지·부하도 다릅니다. 두 조건의 클립을 각각 검수한 뒤 비교할 수 있습니다. 같은 정적 모델을 복제해 두 운동처럼 표시하지 않습니다.</p><p>첫 제품 목표: 뒤꿈치 들기, 팔꿈치 굽힘, 스쿼트의 기본·변형 총 6개 클립. 현재 검수 완료 클립 0개.</p></section>}
+          </section>
+          <aside className="anatomy-explanation" aria-label="구조와 생리 설명">
+            <p className="anatomy-eyebrow">선택한 구조</p><h2>{structure?.name.ko ?? '구조 선택'}</h2><p className="anatomy-english">{structure?.name.en}</p>
+            <p>{structure ? structureExplanation(structure) : '왼쪽 목록 또는 3D 표면에서 구조를 선택하세요.'}</p>
+            {structure && <p className="anatomy-small">원본 {structure.id} · {structure.conceptId}<br />정적 표면 · 해부학 검수 전</p>}
+            <hr /><h3>동작의 단계별 설명</h3><p className="anatomy-small">목표 동작의 일반 설명입니다. 정적 3D 모델은 아래 단계 선택으로 움직이지 않습니다.</p>
+            <div className="anatomy-phases" role="group" aria-label="목표 동작 설명 단계">{PHASES.map((p, i) => <button key={p.id} aria-pressed={phase === i} onClick={() => setPhase(i)}>{p.name}</button>)}</div>
+            <p data-testid="phase-explanation">{PHASES[phase].text}</p>
+            <button ref={conceptButton} className="anatomy-concept-link" onClick={() => setConcept(true)}>왜 내려갈 때도 힘을 쓰나요? ↗</button>
+            <details><summary>근거와 표현의 한계</summary><p>일반적인 구조와 생리 사실을 자체 문장으로 설명합니다. 실제 힘·근활성·근섬유 길이 또는 개인의 운동 적합성을 계산하지 않습니다.</p><ul>{REFERENCES.map(r => <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer">{r.label}</a></li>)}</ul><p>AI 에이전트의 근거 대조를 수행했습니다. 사람 전문가의 해부학·동작 검수와 사용자 연구는 수행하지 않았습니다.</p></details>
+          </aside>
+        </div>
+      </>}
+      <footer className="anatomy-footer"><p>BodyParts3D © ライフサイエンス統合データベースセンター licensed under CC表示 4.0 国際</p><p><a href="https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README.html" target="_blank" rel="noreferrer">원본·권리</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · Release 4.0의 축소 OBJ를 웹용으로 변환. 원본 좌표·삼각형 보존, 표시용 법선·색상 추가. <a href="/anatomy/manifest.json" target="_blank" rel="noreferrer">자산 목록과 버전</a></p></footer>
+    </main>
+    {concept && <dialog ref={conceptDialog} className="anatomy-concept-overlay" aria-labelledby="concept-title" onCancel={e => { e.preventDefault(); setConcept(false); conceptButton.current?.focus(); }}><section className="anatomy-concept">
+      <p className="anatomy-eyebrow">생리 개념 · 독립적인 설명 도식</p><h2 id="concept-title" tabIndex={-1} ref={conceptHeading}>힘을 내는 것과 짧아지는 것은 다릅니다</h2>
+      <p>근육은 짧아지거나, 길이가 거의 유지되거나, 길어지는 조건에서도 힘을 낼 수 있습니다. 천천히 뒤꿈치를 내릴 때도 발바닥굽힘근이 하강을 제어하는 데 관여할 수 있습니다.</p>
+      <svg viewBox="0 0 640 175" role="img" aria-label="힘을 내는 동안 근육 길이가 짧아짐, 유지됨, 길어짐의 세 조건을 나란히 보여주는 개념 도식"><g fill="#e4efea" stroke="#237b6b" strokeWidth="2"><rect x="48" y="45" width="100" height="48" rx="20" /><rect x="242" y="45" width="140" height="48" rx="20" /><rect x="438" y="45" width="180" height="48" rx="20" /></g><g textAnchor="middle" fill="#264d43" fontSize="15"><text x="98" y="127">짧아지는 조건</text><text x="312" y="127">유지되는 조건</text><text x="528" y="127">길어지는 조건</text></g></svg>
+      <p>이 도형은 실제 근육 형태나 특정 운동 프레임을 재현하지 않습니다. 근육–힘줄 단위의 길이와 내부 근섬유 길이는 같지 않을 수 있으며, 실제 건 변형률·칼슘·ATP 상태도 계산하지 않습니다.</p>
+      <p className="anatomy-small">현재 선택한 설명: {PHASES[phase].name}. 3D 장면과 개념 도식은 서로 다른 표현입니다.</p>
+      <button autoFocus onClick={() => { setConcept(false); conceptButton.current?.focus(); }}>같은 해부 장면으로 돌아가기</button>
+    </section></dialog>}
+  </div>;
+}

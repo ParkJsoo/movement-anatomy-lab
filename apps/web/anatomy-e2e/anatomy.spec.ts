@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function enter(page: Page) {
+  await page.goto('/anatomy');
+  await page.getByRole('button', { name: /골반·하지 종아리/ }).click();
+}
+test('real surfaces, layers, concept return, saved view and unavailable motion', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await enter(page);
+  const viewport = page.getByTestId('anatomy-viewer');
+  await expect(viewport).toHaveAttribute('data-ready', 'true');
+  await expect(viewport.locator('canvas')).toHaveAttribute('data-triangles', '36330');
+  await page.getByLabel('구조 검색', { exact: true }).fill('가자미');
+  await page.getByRole('button', { name: '오른쪽 가자미근 right soleus' }).click();
+  await page.getByRole('button', { name: '선택 구조 격리', exact: true }).click();
+  await expect(viewport.locator('canvas')).not.toHaveAttribute('data-triangles', '36330');
+  await page.getByRole('button', { name: '측면', exact: true }).click();
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  const saved = await page.evaluate(() => localStorage.getItem('movement-anatomy.a0.scene.v1'));
+  expect(JSON.parse(saved!).selected).toBe('FJ1437');
+  expect(JSON.parse(saved!).camera).not.toBeNull();
+  await page.getByRole('button', { name: '하강', exact: true }).click();
+  await page.getByRole('button', { name: '왜 내려갈 때도 힘을 쓰나요? ↗' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: '같은 해부 장면으로 돌아가기' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '선택 구조 격리', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('phase-explanation')).toContainText('하강을 제어');
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  const afterConcept = await page.evaluate(() => localStorage.getItem('movement-anatomy.a0.scene.v1'));
+  expect(JSON.parse(afterConcept!).camera).toEqual(JSON.parse(saved!).camera);
+  await page.getByRole('button', { name: '주변 구조 복원', exact: true }).click();
+  await page.getByLabel('심층근', { exact: true }).uncheck();
+  await expect(page.getByRole('button', { name: '선택 구조 격리', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: '저장 장면 다시 열기', exact: true }).click();
+  await expect(page.getByLabel('심층근', { exact: true })).toBeChecked();
+  await expect(page.getByRole('button', { name: '선택 구조 격리', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '운동 재생 준비 중' })).toBeDisabled();
+  await page.getByRole('button', { name: '운동 비교 가능 범위' }).click();
+  await expect(page.getByRole('heading', { name: '비교할 검수 클립이 아직 없습니다' })).toBeVisible();
+  await page.getByRole('button', { name: '주변 구조 복원', exact: true }).click();
+  await page.getByLabel('구조 검색', { exact: true }).fill('');
+  await page.getByRole('button', { name: '후면', exact: true }).click();
+  await page.screenshot({ path: testInfo.outputPath('anatomy.png'), fullPage: true });
+  await testInfo.attach('render-environment', { contentType: 'application/json', body: JSON.stringify(await page.evaluate(() => ({
+    userAgent: navigator.userAgent, viewport: [innerWidth, innerHeight], renderer: 'SwiftShader test configuration',
+    assetResources: performance.getEntriesByType('resource').filter(r => r.name.includes('/anatomy/')).map(r => ({ name: new URL(r.name).pathname, durationMs: r.duration })),
+  })), null, 2) });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test('preserves incompatible saved content and rejects restoration', async ({ page }) => {
+  await enter(page);
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  const changed = await page.evaluate(() => {
+    const key = 'movement-anatomy.a0.scene.v1'; const s = JSON.parse(localStorage.getItem(key)!);
+    s.assetVersion = 'removed-version'; const data = JSON.stringify(s); localStorage.setItem(key, data); return data;
+  });
+  await page.getByRole('button', { name: '저장 장면 다시 열기', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('버전이 달라');
+  expect(await page.evaluate(() => localStorage.getItem('movement-anatomy.a0.scene.v1'))).toBe(changed);
+});
+
+test('partial asset failure retries the complete scene', async ({ page }) => {
+  await page.route('**/anatomy/meshes/FJ1405.json', route => route.abort());
+  await enter(page);
+  await expect(page.getByRole('alert')).toContainText('불러오지 못했습니다');
+  await page.unroute('**/anatomy/meshes/FJ1405.json');
+  await page.getByRole('button', { name: '자산 다시 시도' }).click();
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+});
+
+test('context loss retries without changing structure or camera', async ({ page }) => {
+  await enter(page);
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: '측면', exact: true }).click();
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  const before = await page.evaluate(() => localStorage.getItem('movement-anatomy.a0.scene.v1'));
+  await page.locator('.anatomy-canvas canvas').evaluate(canvas => (canvas as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await expect(page.getByRole('alert')).toContainText('3D 연결이 중단');
+  await page.getByRole('button', { name: '3D 다시 시도' }).click();
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  expect(await page.evaluate(() => localStorage.getItem('movement-anatomy.a0.scene.v1'))).toBe(before);
+});
+
+test('no WebGL still exposes text, keyboard selection and the concept dialog', async ({ page }) => {
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext; });
+  await enter(page);
+  await expect(page.getByRole('alert')).toContainText('3D를 시작하지 못했습니다');
+  await page.getByLabel('구조 검색', { exact: true }).fill('아킬레스');
+  await page.getByRole('button', { name: /오른쪽 발꿈치힘줄/ }).press('Enter');
+  await expect(page.getByRole('heading', { name: '오른쪽 발꿈치힘줄(아킬레스건)' })).toBeVisible();
+  await page.getByRole('button', { name: '왜 내려갈 때도 힘을 쓰나요? ↗' }).press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '왜 내려갈 때도 힘을 쓰나요? ↗' })).toBeFocused();
+});
+
+test('first initialization failure can recover a finite camera and save it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    (window as unknown as { restoreCanvas: () => void }).restoreCanvas = () => { HTMLCanvasElement.prototype.getContext = original; };
+    HTMLCanvasElement.prototype.getContext = (() => null) as typeof original;
+  });
+  await enter(page);
+  await expect(page.getByRole('alert')).toContainText('3D를 시작하지 못했습니다');
+  await page.evaluate(() => (window as unknown as { restoreCanvas: () => void }).restoreCanvas());
+  await page.getByRole('button', { name: '3D 다시 시도' }).click();
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('정적 장면을 이 브라우저에 저장');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('movement-anatomy.a0.scene.v1')!));
+  expect(saved.camera.position.every((x: unknown) => typeof x === 'number' && Number.isFinite(x))).toBeTruthy();
+});
+
+test('restoring while WebGL is unavailable defers the saved camera until recovery', async ({ page }) => {
+  await enter(page);
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: '측면', exact: true }).click();
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  const before = await page.evaluate(() => localStorage.getItem('movement-anatomy.a0.scene.v1'));
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    (window as unknown as { restoreCanvas: () => void }).restoreCanvas = () => { HTMLCanvasElement.prototype.getContext = original; };
+    HTMLCanvasElement.prototype.getContext = (() => null) as typeof original;
+  });
+  await enter(page);
+  await expect(page.getByRole('alert')).toContainText('3D를 시작하지 못했습니다');
+  await page.getByRole('button', { name: '저장 장면 다시 열기', exact: true }).click();
+  await page.evaluate(() => (window as unknown as { restoreCanvas: () => void }).restoreCanvas());
+  await page.getByRole('button', { name: '3D 다시 시도' }).click();
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+  await page.getByRole('button', { name: '정적 장면 저장', exact: true }).click();
+  expect(await page.evaluate(() => localStorage.getItem('movement-anatomy.a0.scene.v1'))).toBe(before);
+});
+
+test('malformed structure names show a recoverable error instead of a blank screen', async ({ page }) => {
+  await page.route('**/anatomy/manifest.json', async route => {
+    const response = await route.fetch(); const manifest = await response.json();
+    delete manifest.structures[0].name;
+    await route.fulfill({ response, json: manifest });
+  });
+  await enter(page);
+  await expect(page.getByRole('alert')).toContainText('구조 참조·이름·표면 정보');
+  await page.unroute('**/anatomy/manifest.json');
+  await page.getByRole('button', { name: '자산 다시 시도' }).click();
+  await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+});

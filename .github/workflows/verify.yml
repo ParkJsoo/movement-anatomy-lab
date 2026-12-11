@@ -50,3 +50,4 @@ jobs:
           curl -fsS http://127.0.0.1:5173 > /dev/null
           cd apps/web
           PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
+          PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:anatomy

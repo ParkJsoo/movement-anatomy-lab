@@ -25,6 +25,8 @@ Exit code `0` means the selected gate passed, `1` means evaluation failure, and 
 - `--fail-on all|contract`: defaults to `all`. Explicitly selecting `contract` reports unfulfilled capability requests without making them gating failures. API/execution errors fail either gate, regardless of suite. Selecting the contract gate without any contract cases is a configuration error.
 - `--dataset PATH`: another dataset with the same strict format. Empty datasets, duplicate IDs, and families crossing splits are rejected.
 
+GitHub Actions runs all cases on every push/PR with explicit `--fail-on contract`. A contract failure or API/execution error fails CI. Capability pass/fail counts also appear in the logs, but an unfulfilled capability request alone does not block CI. **Passing CI does not mean all natural-language requests succeed.** Per-case reports are not uploaded as public artifacts.
+
 ## Cases and success criteria
 
 The corpus is `evals/cases/assistant-v1.json`: 40 authored, hypothetical Korean requests, not requests collected from real users. It separates 32 contract cases from 8 capability cases, with 24 development and 16 fixed regression cases across 11 intent families. Paraphrases and numeric variations of the same intent share a `family` and split. Authors and reviewers can inspect regression cases, so this is **neither a blind evaluation nor evidence of generalization**. Split and family counts are recorded in the report.

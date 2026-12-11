@@ -49,7 +49,7 @@ export function Chart({ result, time, onTime, insights, stale = false, activeSce
   const ticks = width < 500 ? 4 : 6;
   const executedIndex = result.canonical_input.scenarios.findIndex(scenario => scenario.id === (activeScenarioId ?? result.canonical_input.scenarios[0].id));
   const selected = executedIndex >= 0 ? selectResult(result, time, executedIndex) : null;
-  return <div className="chart-content chart-workspace"><div className="plot-column">
+  return <div className="chart-content chart-workspace" data-testid="simulation-result" data-result-id={result.result_id}><div className="plot-column">
     <div className="chart-toolbar"><div className="legend" aria-label="그래프 범례">{result.results.map((r, i) => <span key={r.scenario_id} className={`legend-condition condition-${i}`}><span className="line-key response" /><b>{conditionName(i)}</b> 계산값</span>)}<span className="legend-target"><span className="line-key target" /> 목표값</span></div><span className="pointer-hint"><MousePointer2 size={13} aria-hidden="true" /> 그래프를 눌러 시점 선택</span></div>
     <div className="chart-frame" ref={frame}>
       <svg className="chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="chart-title" aria-describedby="chart-desc"

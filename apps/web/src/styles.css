@@ -203,8 +203,6 @@ td small { display: block; font-family: inherit; font-size: 10px; color: #5f6d82
 .pagination button, .error button { padding: 5px 10px; border: 1px solid #b4bdcb; border-radius: 4px; font-size: 11px; }
 .pagination label { display: flex; align-items: center; gap: 6px; }
 .pagination input { width: 62px; min-height: 30px; padding: 3px 7px; font-size: 11px; }
-.result-id { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--mono); font-size: 10px; color: #657083; margin-top: 16px; overflow-wrap: anywhere; }
-.result-id span { min-width: 0; }
 .error { margin: 8px 0 15px; padding: 11px 12px; background: #fff6f1; border: 1px solid #e2b6a4; border-radius: 4px; font-size: 12px; color: #924b2d; overflow-wrap: anywhere; }
 .error button { margin-top: 7px; color: #7c3f27; border-color: #c29884; background: #fffaf7; }
 .normalization { font-size: 11px; background: #f2f5fc; padding: 9px; color: #52617d; }
@@ -243,7 +241,7 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 18px
   .readout { padding-right: 0; }
   .result-heading div>span { font-size: 10px; }
   .result-heading .export-button { padding: 7px; }
-  .export-button span { display: none; }
+  .export-button span { display: inline; }
   .time-control { gap: 8px; }
 }
 @media(max-width:650px) {
@@ -314,7 +312,6 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 18px
   .explanation p { font-size: 12px; }
   .result-details summary { font-size: 12px; }
   .result-details summary>span { font-size: 10px; margin-left: 5px; }
-  .result-id { font-size: 9px; }
   footer { display: block; padding: 16px 0 22px; font-size: 10px; line-height: 1.8; }
   footer span { display: block; }
 }
@@ -339,7 +336,7 @@ input[type=number], select { font-size: 16px; }
 .readout-values b small, .readout p, .result-details summary>span,
 .result-details details p, .result-details details ul, .result-details li small,
 .result-details .details-note, caption, th, td small, .no-transition,
-.result-id, .normalization, .empty-state>span, footer { font-size: 12px; }
+.normalization, .empty-state>span, footer { font-size: 12px; }
 .explanation p { font-size: 14px; }
 .parameter-grid>label { font-weight: 500; }
 .event-row input, .number-with-unit input { font-size: 16px; }
@@ -364,7 +361,7 @@ table { font-size: 13px; }
   .run-controls p { text-align: center; margin-top: 5px; }
   .result-heading { align-items: flex-start; }
   .result-heading div>span { max-width: 230px; }
-  .export-button span { display: none; }
+  .export-button span { display: inline; }
   .point-readouts { grid-template-columns: 1fr; }
   .legend { row-gap: 7px; }
   .time-control { gap: 7px; }
@@ -543,4 +540,3 @@ table { font-size: 13px; }
 .assistant-feedback .primary-button { width: 100%; }
 .assistant-error { color: #973a2e; }
 .assistant-success { color: #315c49; }
-.assistant-success span { display: block; font-family: var(--mono); font-size: 11px; margin-top: 6px; color: #53647b; }

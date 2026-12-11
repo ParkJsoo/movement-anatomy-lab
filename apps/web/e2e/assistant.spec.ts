@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 async function openAssistant(page: Page) {
   await page.goto('/');
-  await expect(page.getByTestId('result-id')).toBeAttached();
+  await expect(page.getByTestId('simulation-result')).toBeAttached();
   await page.locator('.assistant-panel>summary').click();
 }
 async function editConditions(page: Page) {
@@ -13,19 +14,19 @@ async function editConditions(page: Page) {
 
 test('offline request previews exact comparison then uses shared result and explanation', async ({ page }, testInfo) => {
   await openAssistant(page);
-  const oldId = await page.getByTestId('result-id').textContent();
+  const oldId = await page.getByTestId('simulation-result').getAttribute('data-result-id');
   await page.getByRole('button', { name: '반응 속도 비교', exact: true }).click();
   await page.getByRole('button', { name: '변경안 확인', exact: true }).click();
   await expect(page.getByRole('list', { name: '제안된 조건 변경' })).toContainText('30초 → 60초');
   await expect(page.getByRole('list', { name: '제안된 조건 변경' })).toContainText('조건 B');
-  await expect(page.getByTestId('result-id')).toHaveText(oldId!);
+  await expect(page.getByTestId('simulation-result')).toHaveAttribute('data-result-id', oldId!);
   await expect(page.locator('.selection-table tbody tr')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('assistant-preview.png'), fullPage: true });
   await page.getByRole('button', { name: '적용하고 계산' }).click();
-  await expect(page.locator('.assistant-success')).toContainText('계산을 완료했습니다');
+  await expect(page.locator('.assistant-success')).toContainText('조건을 바꿔 계산했습니다');
   await expect(page.locator('.assistant-feedback')).not.toContainText('아직 계산하지 않았으며');
   await expect(page.getByRole('list', { name: '적용된 조건 변경' })).toContainText('30초 → 60초');
-  await expect(page.getByTestId('result-id')).not.toHaveText(oldId!);
+  await expect(page.getByTestId('simulation-result')).not.toHaveAttribute('data-result-id', oldId!);
   await page.getByLabel('시점 직접 입력', { exact: true }).fill('90');
   const samples = page.getByRole('table', { name: '선택 시점에 가장 가까운 실제 계산 표본' });
   await expect(samples).toContainText('1.0585');
@@ -33,18 +34,33 @@ test('offline request previews exact comparison then uses shared result and expl
   await expect(page.locator('.sample-difference')).toContainText('-0.2864');
   await expect(page.getByRole('region', { name: '현재 결과 해석' })).toContainText('조건 B');
   await expect(page.getByRole('region', { name: '현재 결과 해석' })).toContainText('시간상수는 60초');
-  const actualId = (await page.getByTestId('result-id').textContent())!.replace('결과 ID ', '');
-  await expect(page.locator('.assistant-success')).toContainText(actualId);
+  const actualId = (await page.getByTestId('simulation-result').getAttribute('data-result-id'))!;
+  await expect(page.locator('.assistant-success')).not.toContainText(actualId);
   await page.getByRole('button', { name: '이 결과가 나온 이유' }).click();
   await expect(page.getByLabel('시점 직접 입력', { exact: true })).toHaveValue('90');
-  await expect(page.getByTestId('result-id')).toContainText(actualId);
+  await expect(page.getByTestId('simulation-result')).toHaveAttribute('data-result-id', actualId);
+  await expect(page.locator('body')).not.toContainText(actualId);
+  await expect(page.locator('body')).not.toContainText('JSON');
+  await expect(page.locator('body')).not.toContainText('결과 ID');
+  const save = page.getByRole('button', { name: '실험 기록 저장' });
+  await expect(save.locator('span')).toBeVisible();
+  const pendingDownload = page.waitForEvent('download');
+  await save.click();
+  const download = await pendingDownload;
+  expect(download.suggestedFilename()).toBe('산소섭취-실험기록.txt');
+  const record = await readFile((await download.path())!, 'utf8');
+  expect(record).toContain('선택한 시점: 90초');
+  expect(record).toContain('산소섭취량: 1.0585 L/min');
+  expect(record).toContain('산소섭취량: 0.7722 L/min');
+  expect(record).toContain('같은 90초에서 B − A: -0.2864 L/min');
+  expect(record).not.toContain(actualId);
   await page.screenshot({ path: testInfo.outputPath('assistant-result.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('ambiguous commands and changed drafts never apply a stale plan', async ({ page }) => {
   await openAssistant(page);
-  const oldId = await page.getByTestId('result-id').textContent();
+  const oldId = await page.getByTestId('simulation-result').getAttribute('data-result-id');
   let calculations = 0;
   page.on('request', request => { if (request.url().endsWith('/v1/simulations')) calculations++; });
   await page.getByLabel('어떤 조건을 바꿔볼까요?').fill('상승 시간상수를 바꿔줘');
@@ -55,7 +71,7 @@ test('ambiguous commands and changed drafts never apply a stale plan', async ({ 
   await page.getByRole('button', { name: '변경안 확인', exact: true }).click();
   await expect(page.locator('.assistant-feedback')).toContainText('지원 항목');
   expect(calculations).toBe(0);
-  await expect(page.getByTestId('result-id')).toHaveText(oldId!);
+  await expect(page.getByTestId('simulation-result')).toHaveAttribute('data-result-id', oldId!);
   await page.getByRole('button', { name: '90초에 운동 중단', exact: true }).click();
   await page.getByRole('button', { name: '변경안 확인', exact: true }).click();
   await expect(page.getByRole('list', { name: '제안된 조건 변경' })).toContainText('240초 → 90초');
@@ -76,7 +92,7 @@ test('assistant outage leaves manual calculations usable and failed execution pr
   await page.getByLabel('조건 A 상승 시간상수').fill('45');
   await page.getByRole('button', { name: '시뮬레이션 실행' }).click();
   await expect(page.getByRole('status')).toContainText('현재 설정');
-  const saved = await page.getByTestId('result-id').textContent();
+  const saved = await page.getByTestId('simulation-result').getAttribute('data-result-id');
   await page.unroute('**/v1/assistant/plan');
   await page.getByRole('button', { name: '변경안 확인', exact: true }).click();
   await expect(page.getByRole('list', { name: '제안된 조건 변경' })).toContainText('45초 → 60초');
@@ -84,7 +100,7 @@ test('assistant outage leaves manual calculations usable and failed execution pr
   await page.getByRole('button', { name: '적용하고 계산' }).click();
   await expect(page.locator('.assistant-feedback')).toContainText('계산을 완료하지 못했습니다');
   await expect(page.locator('.assistant-feedback')).not.toContainText('아직 계산하지 않았으며');
-  await expect(page.getByTestId('result-id')).toHaveText(saved!);
+  await expect(page.getByTestId('simulation-result')).toHaveAttribute('data-result-id', saved!);
   await expect(page.getByRole('status')).toContainText('이전 실행 결과');
   await expect(page.locator('.assistant-success')).toHaveCount(0);
   await page.unroute('**/v1/simulations');

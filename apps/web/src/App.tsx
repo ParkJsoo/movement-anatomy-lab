@@ -7,6 +7,7 @@ import { ScenarioForm } from './ScenarioForm';
 import { ResultsTable } from './ResultsTable';
 import { useLab } from './useLab';
 import { PRESETS } from './presets';
+import { experimentRecord } from './experimentRecord';
 import type { SimulationResult } from './types';
 
 const lessons = [
@@ -16,11 +17,11 @@ const lessons = [
   { compact: '모형의 한계', title: '모형이 설명하는 범위', label: '어디까지 해석할 수 있을까?', short: '가상 곡선과 실제 인체 반응을 구분합니다.' },
 ];
 
-function download(result: SimulationResult) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
+function download(result: SimulationResult, time: number, stale: boolean) {
+  const url = URL.createObjectURL(new Blob(['\uFEFF', experimentRecord(result, time, stale)], { type: 'text/plain;charset=utf-8' }));
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `vo2-${result.result_id.slice(0, 16)}.json`;
+  anchor.download = '산소섭취-실험기록.txt';
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
@@ -92,7 +93,7 @@ export default function App() {
     setActiveCondition(1);
   };
   return <>
-    <header className="site-header"><a className="brand" href="#main"><Activity size={22} strokeWidth={2.3} aria-hidden="true" /><span>운동생리학 랩</span></a><span className="header-divider" /><span className="module-name">산소섭취 반응</span><span className="header-note"><span /> 로컬 실험실</span></header>
+    <header className="site-header"><a className="brand" href="#main"><Activity size={22} strokeWidth={2.3} aria-hidden="true" /><span>운동생리학 랩</span></a><span className="header-divider" /><span className="module-name">산소섭취 반응</span><span className="header-note"><span /> 가상 실험실</span></header>
     <main id="main">
       <section className="page-heading"><div><h1>산소섭취 반응</h1><p>부하가 바뀔 때, 목표와 반응 사이의 시간 차이를 살펴보세요.</p></div><span className="model-badge"><FlaskConical size={15} aria-hidden="true" /> 교육용 가상 모델</span></section>
       <section className="preset-bar" aria-label="예제 불러오기"><div className="preset-label"><b>예제 불러오기</b><span>조건을 교체하고 바로 계산합니다.</span></div><div className="preset-options">{PRESETS.map(preset => <button key={preset.id} aria-label={`예제 불러오기: ${preset.title}`} aria-pressed={JSON.stringify(lab.scenarios) === JSON.stringify(preset.scenarios)} onClick={() => { setActiveCondition(0); setLoadedPresetId(preset.id); void lab.applyPreset(preset.scenarios); }}><strong>{preset.title}</strong></button>)}</div><p className="loaded-preset-description"><b>불러온 예제:</b> {PRESETS.find(preset => preset.id === loadedPresetId)?.description}</p></section>
@@ -103,15 +104,15 @@ export default function App() {
           {mode === 'explain' ? <section className="lesson-panel"><div className="panel-heading"><h2>곡선 읽는 순서</h2><p>단계를 선택하면 그래프의 시점이 이동합니다.</p></div><nav aria-label="설명 단계" className="lesson-nav">{lessons.map((item, i) => <button key={item.label} className={lesson === i ? 'active' : ''} aria-pressed={lesson === i} onClick={() => chooseLesson(i)}><span className="step-number">{i + 1}</span><span><b><span className="desktop-lesson-label">{item.label}</span><span className="mobile-lesson-label">{item.compact}</span></b><small>{item.short}</small></span></button>)}</nav>{lab.result && <ConceptExplanation result={lab.result} scenarioId={currentScenario.id} lesson={lesson} time={time} onTime={setTime} />}<button className="primary-button" onClick={() => { setMode('experiment'); setMobileEditorOpen(true); }}><SlidersHorizontal size={15} aria-hidden="true" /> 이 조건으로 직접 바꿔보기</button></section>  : <><button className="mobile-editor-toggle" aria-expanded={mobileEditorOpen} aria-controls="experiment-editor" onClick={() => setMobileEditorOpen(open => !open)}><SlidersHorizontal size={15} aria-hidden="true" />{mobileEditorOpen ? '조건 편집 닫기' : '조건 편집 열기'}<span>{lab.scenarios.length}개 조건</span></button><form id="experiment-editor" className="experiment-form" onSubmit={e => { e.preventDefault(); setMobileEditorOpen(false); void lab.run(); }}><div className="run-controls"><button className="primary-button" aria-label="시뮬레이션 실행" type="submit"><Play size={15} fill="currentColor" aria-hidden="true" />{lab.status === 'running' ? '새 조건으로 다시 계산' : '시뮬레이션 실행'}</button><p>입력을 바꾼 후 실행하세요.</p></div><div className="condition-tabs" role="tablist" aria-label="편집할 조건">{lab.scenarios.map((scenario, i) => <button key={scenario.id} type="button" role="tab" aria-selected={visibleCondition === i} aria-controls="scenario-editor" id={`condition-tab-${i}`} className={`condition-${i} ${visibleCondition === i ? 'active' : ''}`} onClick={() => setActiveCondition(i)}><span className="condition-dot" />{conditionName(i)}</button>)}{lab.scenarios.length === 1 && <button type="button" className="add-condition" aria-label="비교 조건 추가" onClick={addComparison}><Plus size={14} aria-hidden="true" /> 비교 추가</button>}</div><div id="scenario-editor" role="tabpanel" aria-labelledby={`condition-tab-${visibleCondition}`}><ScenarioForm key={currentScenario.id} scenario={currentScenario} index={visibleCondition} onChange={next => lab.edit(lab.scenarios.map((s, n) => n === visibleCondition ? next : s))} onRemove={visibleCondition === 1 ? () => { lab.edit(lab.scenarios.slice(0, 1)); setActiveCondition(0); } : undefined} /></div><p className="scope-note">수치 범위는 소프트웨어 지원 범위입니다.<br />인체의 정상 범위를 뜻하지 않습니다.</p></form></>}
         </aside>
         <section className="results" aria-label="시뮬레이션 결과">
-          <div className="result-heading"><div><h2>계산 결과</h2></div><button className="export-button" aria-label="실행 결과·설정 JSON 저장" disabled={!lab.result} onClick={() => { if (lab.result) download(lab.result); }}><Download size={16} aria-hidden="true" /><span>JSON 저장</span></button></div>
+          <div className="result-heading"><div><h2>계산 결과</h2></div><button className="export-button" aria-label="실험 기록 저장" disabled={!lab.result} onClick={() => { if (lab.result) download(lab.result, time, lab.stale); }}><Download size={16} aria-hidden="true" /><span>실험 기록 저장</span></button></div>
           <div className={`run-status ${lab.stale ? 'stale' : ''}`} role="status">{lab.status === 'running' ? <><span className="status-dot" />계산 중…</> : lab.stale ? <><Info size={14} aria-hidden="true" />이전 실행 결과 · 현재 설정의 새 계산은 완료되지 않았습니다.</> : lab.result ? <><Check size={14} aria-hidden="true" />현재 설정의 계산 결과</> : '계산 결과를 준비합니다.'}{lab.status === 'running' && <button className="text-button" onClick={lab.cancel}><Square size={12} aria-hidden="true" />계산 취소</button>}</div>
           {lab.error && <div className="error" role="alert"><p>{lab.error}</p><button onClick={() => void lab.run()}>다시 실행</button></div>}
           {lab.result ? <><Chart result={lab.result} time={time} onTime={setTime} stale={lab.stale} activeScenarioId={currentScenario.id} insights={<ResultInsights result={lab.result} time={time} activeIndex={visibleCondition} activeScenarioId={currentScenario.id} stale={lab.stale} />} />{mode === 'experiment' && <button className="explain-link text-button" aria-label="이 결과가 나온 이유" onClick={() => setMode('explain')}><BookOpen size={14} aria-hidden="true" />이 결과가 나온 이유</button>}
             <div className="result-details"><Metrics result={lab.result} /><ResultsTable key={lab.result.result_id} result={lab.result} />
               <details className="executed-settings"><summary>실행된 설정 확인 <span>현재 초안과 구분</span></summary>{lab.result.canonical_input.scenarios.map((s, i) => <p key={s.id}><b>{conditionName(i)}</b> · 기준 {s.baseline_l_min} L/min · 증가량 {s.amplitude_l_min} L/min · 상승 τ {s.tau_on_s} s · 하강 τ {s.tau_off_s} s · 관찰 {s.duration_s} s · 표본 {s.sample_interval_s} s<br />전환: {s.events.map(e => `${e.at_s} s → ${e.load}`).join(' / ')}</p>)}</details>
-              {lab.result.normalizations.length > 0 && <p className="normalization" role="note">같은 부하가 연속된 전환 {lab.result.normalizations.length}개를 정규화했습니다. 내보낸 설정에서 확인할 수 있습니다.</p>}
+              {lab.result.normalizations.length > 0 && <p className="normalization" role="note">같은 부하가 이어지는 구간은 하나로 묶었습니다. 계산 결과는 같습니다.</p>}
               <details className="sources-panel"><summary>모형의 가정과 출처 <span>해석할 수 있는 범위</span></summary><ul>{lab.result.model_assumptions.map(note => <li key={note}>{note}</li>)}</ul><p>기본값은 교육 예시의 설계값입니다. 실제 인체 예측력, 학습 효과, 임상적 타당성은 검증하지 않았습니다.</p><ul>{lab.result.sources.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a><small>확인일 {source.accessed} · {source.rights}</small></li>)}</ul></details>
-            </div><p className="result-id">{lab.result.model_id} · v{lab.result.model_version}<span data-testid="result-id">결과 ID {lab.result.result_id}</span></p></> : <div className="empty-state"><Activity size={34} strokeWidth={1.3} aria-hidden="true" /><p>로컬 계산 API의 결과를 기다립니다.</p><span>개인 측정 자료나 외부 LLM API 없이 실행합니다.</span></div>}
+            </div></> : <div className="empty-state"><Activity size={34} strokeWidth={1.3} aria-hidden="true" /><p>기본 실험을 준비하고 있습니다.</p><span>조건을 바꾸며 산소섭취 반응을 비교해 보세요.</span></div>}
         </section>
       </div>
       <footer><span>가상 모형의 성질을 관찰하는 교육용 실험실</span><span>개인의 체력·VO₂max·운동 효과를 추정하지 않습니다.</span></footer>

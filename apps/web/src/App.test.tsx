@@ -14,7 +14,7 @@ function successfulFetch() {
 describe('explanation and experiment views', () => {
   it('explains the displayed API sample when a selected time lies between samples', async () => {
     successfulFetch(); const user = userEvent.setup();
-    render(<App />); await screen.findByTestId('result-id');
+    render(<App />); await screen.findByTestId('simulation-result');
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     fireEvent.change(screen.getByLabelText('시점 직접 입력'), { target: { value: '59.9' } });
     const explanation = screen.getByRole('region', { name: '현재 결과 해석' });
@@ -25,7 +25,7 @@ describe('explanation and experiment views', () => {
   });
   it('runs a named example and preserves separate drafts while switching condition tabs', async () => {
     const fetcher = successfulFetch(); const user = userEvent.setup();
-    render(<App />); await screen.findByTestId('result-id');
+    render(<App />); await screen.findByTestId('simulation-result');
     await user.click(screen.getByRole('button', { name: '예제 불러오기: 짧은 운동 비교' }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
     const request = JSON.parse(fetcher.mock.calls[1][1]!.body as string) as SimulationRequest;
@@ -45,14 +45,14 @@ describe('explanation and experiment views', () => {
   it('preserves selected time, draft, result ID and request count when switching modes', async () => {
     const fetcher = successfulFetch(); const user = userEvent.setup();
     render(<App />);
-    await screen.findByTestId('result-id');
-    const id = screen.getByTestId('result-id').textContent;
+    await screen.findByTestId('simulation-result');
+    const id = screen.getByTestId('simulation-result').getAttribute('data-result-id');
     fireEvent.change(screen.getByLabelText('살펴볼 시점'), { target: { value: '120' } });
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     fireEvent.change(screen.getByLabelText('조건 A 상승 시간상수'), { target: { value: '60' } });
     expect(screen.getByRole('status')).toHaveTextContent('이전 실행 결과');
     await user.click(screen.getByRole('button', { name: '01 설명 보기' }));
-    expect(screen.getByTestId('result-id')).toHaveTextContent(id!);
+    expect(screen.getByTestId('simulation-result')).toHaveAttribute('data-result-id', id!);
     expect(screen.getByLabelText('살펴볼 시점')).toHaveValue('120');
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     expect(screen.getByLabelText('조건 A 상승 시간상수')).toHaveValue(60);
@@ -60,7 +60,7 @@ describe('explanation and experiment views', () => {
   });
   it('does not assign an unexecuted comparison condition the existing interpretation', async () => {
     successfulFetch(); const user = userEvent.setup();
-    render(<App />); await screen.findByTestId('result-id');
+    render(<App />); await screen.findByTestId('simulation-result');
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     await user.click(screen.getByRole('button', { name: /비교 조건 추가/ }));
     expect(screen.getByRole('region', { name: '현재 결과 해석' })).toHaveTextContent('조건 B는 아직 실행하지 않았습니다');
@@ -69,7 +69,7 @@ describe('explanation and experiment views', () => {
   });
   it('runs both explicit comparison inputs, provides accessible table and theoretical metrics', async () => {
     const fetcher = successfulFetch(); const user = userEvent.setup();
-    render(<App />); await screen.findByTestId('result-id');
+    render(<App />); await screen.findByTestId('simulation-result');
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     await user.click(screen.getByRole('button', { name: /비교 조건 추가/ }));
     expect(screen.getByLabelText('조건 B 상승 시간상수')).toHaveValue(60);
@@ -89,14 +89,14 @@ describe('explanation and experiment views', () => {
   });
   it('keeps failed conditions visible alongside the previous successful result', async () => {
     const fetcher = successfulFetch(); const user = userEvent.setup();
-    render(<App />); await screen.findByTestId('result-id');
+    render(<App />); await screen.findByTestId('simulation-result');
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     fireEvent.change(screen.getByLabelText('조건 A 하강 시간상수'), { target: { value: '80' } });
     fetcher.mockRejectedValueOnce(new TypeError('offline'));
     await user.click(screen.getByRole('button', { name: '시뮬레이션 실행' }));
     await screen.findByRole('alert');
     expect(screen.getByLabelText('조건 A 하강 시간상수')).toHaveValue(80);
-    expect(screen.getByTestId('result-id')).toHaveTextContent('test-result');
+    expect(screen.getByTestId('simulation-result')).toHaveAttribute('data-result-id', 'test-result');
     expect(screen.getByRole('status')).toHaveTextContent('이전 실행 결과');
     await user.click(screen.getByRole('button', { name: '다시 실행' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
@@ -109,14 +109,14 @@ describe('explanation and experiment views', () => {
     const OriginalURL = URL;
     vi.stubGlobal('URL', class extends OriginalURL { static createObjectURL = vi.fn(() => 'blob:test'); static revokeObjectURL = vi.fn(); });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    render(<App />); await screen.findByTestId('result-id');
+    render(<App />); await screen.findByTestId('simulation-result');
     await user.click(screen.getByRole('button', { name: '02 직접 실험' }));
     fireEvent.change(screen.getByLabelText('조건 A 상승 시간상수'), { target: { value: '70' } });
-    await user.click(screen.getByRole('button', { name: '실행 결과·설정 JSON 저장' }));
-    const saved = JSON.parse(exported);
-    expect(saved.canonical_input.scenarios[0].tau_on_s).toBe(30);
-    expect(saved.result_id).toBe('test-result');
-    expect(saved.canonical_input.units.time).toBe('s');
+    await user.click(screen.getByRole('button', { name: '실험 기록 저장' }));
+    expect(exported).toContain('상승 시간상수: 30초');
+    expect(exported).not.toContain('상승 시간상수: 70초');
+    expect(exported).not.toContain('test-result');
+    expect(exported).toContain('현재 편집 중인 조건은 포함하지 않았습니다');
     expect(screen.getByLabelText('조건 A 상승 시간상수')).toHaveValue(70);
     click.mockRestore();
   });

@@ -40,7 +40,7 @@ export function AssistantPanel({ lab, onApplied }: { lab: ReturnType<typeof useL
         </>}
         {assistant.status === 'executing' && <p>변경 조건으로 계산 중입니다. 결과가 나오면 그래프와 해석이 함께 바뀝니다.</p>}
         {assistant.status === 'execution-error' && <p>계산을 완료하지 못했습니다. 변경 조건은 입력 폼에 남아 있으며, 결과 영역에서 다시 실행할 수 있습니다.</p>}
-        {assistant.status === 'done' && assistant.resultId === lab.result?.result_id && <p className="assistant-success">계산을 완료했습니다. 그래프의 실행 조건·표본 수치·현재 해석에서 결과를 확인하세요.<span>결과 ID {assistant.resultId}</span></p>}
+        {assistant.status === 'done' && assistant.resultId === lab.result?.result_id && <p className="assistant-success">조건을 바꿔 계산했습니다. 그래프에서 곡선이 어떻게 달라졌는지 살펴보세요.</p>}
         {(assistant.status === 'clarify' || assistant.status === 'unsupported') && <p className="assistant-help">조건과 기존 계산 결과는 변경하지 않았습니다. 요청을 구체적으로 다시 입력해 주세요.</p>}
       </div>
     </div>

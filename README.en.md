@@ -31,14 +31,14 @@ npm --prefix apps/web run dev
 Open the [local interface](http://127.0.0.1:5173). With both servers running, new calculations work without internet access. Browser-only execution is not supported. If a port is occupied, leave that process running and choose another port: use `--port` for the API and, for example, `API_TARGET=http://127.0.0.1:8002 npm --prefix apps/web run dev -- --port 5174` for the web server.
 
 - Load the onset/recovery, response-speed comparison, or short-exercise example to replace the settings and calculate immediately. The short example exercises from 60–90 s and observes until 360 s; its two conditions differ only in the on time constant.
-- Explore explanation steps and select a time. Switching to experiment mode preserves settings, selection and result ID.
+- Explore explanation steps and select a time. Switching to experiment mode preserves settings, selection and calculated results.
 - Use the A/B condition tabs to edit virtual parameters and load events, then run. On mobile, open the form with the condition-editor toggle. Adding the second condition copies the first and changes only the on time constant to 60 s.
 - Click or drag the plot, use the numeric time input, or move the slider to read the nearest API sample. Inspect target and response curves, segment metrics and the complete data table. Legends use both color and line patterns.
 - Read **executed A/B condition differences, sample values, and interpretation** beside the plot. A numerical difference is shown only when both samples have the same time and lie within their observation windows; samples at different times are not interpolated for comparison. Changes to multiple model variables are not attributed to a single cause.
 - The selected phase name, start/end times, and load are available as complete text on mobile. Concept explanations are separate from current-sample interpretation, with a control to jump to the explanation's focus time.
 - Open “말로 조건 바꾸기”, enter a supported Korean request, and choose “변경안 확인” to preview it. Review the target condition and before/after values, then choose “적용하고 계산” to update the shared plot, values, and interpretation. Editing a draft or loading a preset discards the old proposal. Manual simulations remain available if the assistant is unavailable.
 - Unexecuted edits, cancellation and API failure explicitly label prior results. Drafts and the last successful result remain available for retry.
-- JSON export saves the canonical inputs, results and versions of the **last successful execution**. Unexecuted drafts are excluded. Reloading the page resets the session to defaults.
+- “실험 기록 저장” saves a readable text record of the **last successful execution**: conditions, actual sample values shown at the selected time, interpretation, and sources. Unexecuted drafts are excluded, with a note in the record when changes have not been calculated. Reloading the page resets the session to defaults.
 
 `POST /v1/simulations` accepts requests in the fixture format. Status 422 reports field errors; 413 rejects requests larger than 65,536 bytes. No arbitrary-code or external LLM endpoints are provided. Local API documentation is at [API contract](http://127.0.0.1:8001/api-docs); health status is at `/health`.
 

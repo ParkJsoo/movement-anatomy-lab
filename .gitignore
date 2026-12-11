@@ -19,6 +19,9 @@ data/raw/
 runs/raw/
 artifacts/private/
 .local/
+*.egg-info/
+/apps/web/test-results/
+/apps/web/playwright-report/
 
 # Internal planning, agent instructions, handoffs, and reports stay local.
 AGENTS.md

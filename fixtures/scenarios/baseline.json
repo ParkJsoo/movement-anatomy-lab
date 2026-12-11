@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "model_id": "vo2-lag-v1",
+  "request_id": "baseline-demo",
+  "units": {"time": "s", "vo2": "L/min", "load": "dimensionless"},
+  "scenarios": [{
+    "id": "baseline",
+    "baseline_l_min": 0.3,
+    "amplitude_l_min": 1.2,
+    "tau_on_s": 30,
+    "tau_off_s": 45,
+    "duration_s": 360,
+    "sample_interval_s": 1,
+    "events": [{"at_s": 0, "load": 0}, {"at_s": 60, "load": 1}, {"at_s": 240, "load": 0}]
+  }]
+}

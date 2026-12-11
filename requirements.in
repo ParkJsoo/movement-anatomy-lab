@@ -1,0 +1,3 @@
+# Runtime and verification dependencies; exact transitive pins: requirements.lock
+-e .
+pytest==9.0.2

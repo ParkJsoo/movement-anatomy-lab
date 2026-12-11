@@ -1,4 +1,4 @@
-"""Local, stateless API. No provider, database or alternate numerical engine."""
+"""Local, stateless API. No external provider, database or alternate numerical engine."""
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from physiology import SimulationRequest, simulate
 from physiology.schema import MODEL_ID, MODEL_VERSION, SCHEMA_VERSION
+from services.api.assistant import AssistantPlanRequest, AssistantPlanResponse, plan
 
 MAX_REQUEST_BYTES = 65_536
 
@@ -67,3 +68,8 @@ def health():
 @app.post("/v1/simulations")
 def simulations(request: SimulationRequest):
     return simulate(request)
+
+
+@app.post("/v1/assistant/plan", response_model=AssistantPlanResponse)
+def assistant_plan(request: AssistantPlanRequest):
+    return plan(request)

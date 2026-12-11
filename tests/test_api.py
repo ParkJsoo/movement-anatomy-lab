@@ -92,6 +92,6 @@ def test_chunked_body_limit_without_content_length():
     asyncio.run(exercise())
 
 
-def test_no_llm_endpoint_or_external_service_dependency(client):
-    assert client.post("/v1/assistant/plan", json={}).status_code == 404
+def test_offline_plan_validates_input_and_llm_explanation_is_unavailable(client):
+    assert client.post("/v1/assistant/plan", json={}).status_code == 422
     assert client.post("/v1/assistant/explain", json={}).status_code == 404

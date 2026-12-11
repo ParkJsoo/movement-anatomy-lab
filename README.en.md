@@ -41,6 +41,10 @@ Open the [local interface](http://127.0.0.1:5173). With both servers running, ne
 
 `POST /v1/simulations` accepts requests in the fixture format. Status 422 reports field errors; 413 rejects requests larger than 65,536 bytes. No arbitrary-code or external LLM endpoints are provided. Local API documentation is at [API contract](http://127.0.0.1:8001/api-docs); health status is at `/health`.
 
+`POST /v1/assistant/plan` is an **offline rule-based assistant for a limited Korean command grammar**. It neither calls an LLM nor replaces the calculation engine. Requests contain `request_id`, an integer draft `revision` (0–9,007,199,254,740,991), `prompt` (1–500 characters), and `current` (the simulation input without `request_id`). Responses echo the request ID and revision, identify `provider: offline-rules-v1`, and return a change list with `run`, `clarify`, or `unsupported`. Only `run` includes `proposed_input`; send the reviewed input to `/v1/simulations` to use the existing engine.
+
+Supported examples: `다른 조건은 유지하고 운동 종료를 90초로 바꿔줘` (change exercise stop to 90 s), `조건 B의 상승 시간상수를 1분으로 바꿔줘` (change condition B's on time constant to 1 min), and `상승 시간상수를 60초로 바꿔서 비교해줘` (clone a condition with a 60 s on time constant for comparison). Specify one item at a time in seconds or minutes: on/off time constant, exercise start/stop, observation duration, or sample interval. With two conditions, specify A/B; adding a comparison requires a single condition. Start/stop edits require a rest→single exercise→stop schedule. Ambiguous, compound, negative, or out-of-range commands return a clarification or unsupported message without executing. Other inputs are preserved. General conversation and actual LLM performance are outside the supported and evaluated scope.
+
 ```sh
 curl -sS http://127.0.0.1:8001/v1/simulations \
   -H 'Content-Type: application/json' \

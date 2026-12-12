@@ -3,11 +3,12 @@ import { Search } from 'lucide-react';
 import { displayName, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
 
-export function AtlasSearchInput({ items, pick }: { items: Surface[]; pick: (item: Surface) => void }) {
+export function AtlasSearchInput({ items, pick, query, setQuery }: {
+  items: Surface[]; pick: (item: Surface) => void; query: string; setQuery: (text: string) => void;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const index = useMemo(() => indexSurfaces(items), [items]);
@@ -21,7 +22,7 @@ export function AtlasSearchInput({ items, pick }: { items: Surface[]; pick: (ite
 
   function choose(item: Surface, keyboard = false) {
     pick(item);
-    setQuery('');
+    setActive(0);
     setOpen(false);
     if (!keyboard) input.current?.blur();
   }

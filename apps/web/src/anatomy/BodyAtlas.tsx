@@ -6,7 +6,7 @@ import { DisplayControls } from './DisplayControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cameFrom, previousVisit, rememberVisit, studiesFor } from './structureLinks';
 import { BODY_GROUPS } from './bodyAreas';
-import { areas, displayName, focusFor, initialArea, validCamera, type AtlasCamera, type Area, type Surface } from './atlas';
+import { atlasPath, areas, displayName, focusFor, initialArea, validCamera, type AtlasCamera, type Area, type Surface } from './atlas';
 import { AtlasView } from './AtlasView';
 import { AtlasSearchInput } from './atlasSearchInput';
 import { alternativeName } from './atlasSearch';
@@ -21,7 +21,11 @@ import { ConditionGuide, ConditionLinks } from './ConditionGuide';
 const layers = { bone: '뼈', muscle: '근육', band: '힘줄·지지띠', disc: '척추사이원반' };
 
 export default function BodyAtlas() {
-  const topic = conditionAt(new URLSearchParams(location.search).get('condition'));
+  const [topic, setTopic] = useState(() => conditionAt(new URLSearchParams(location.search).get('condition')));
+  const fromMap = cameFrom(atlasPath) && !new URL(document.referrer).searchParams.has('condition');
+  const fromStudy = !topic && cameFrom(studyPath) &&
+    (new URLSearchParams(location.search).has('structure') || new URLSearchParams(location.search).get('from') === 'study');
+  const [query, setQuery] = useState('');
   const { catalog, error, retry } = useStudies();
   const [area, setArea] = useState(() => initialArea(new URLSearchParams(location.search).get('area')));
   const [focus, setFocus] = useState(() => focusFor(area, false));
@@ -59,7 +63,7 @@ export default function BodyAtlas() {
     !exact.some(row => row.study === study));
 
   function leave() {
-    rememberVisit({ map: { selected:selected?.id, solo, zoomed, shown, display, depth, pose:pose.current } });
+    rememberVisit({ map: { area, left, query, back:focus.back, selected:selected?.id ?? null, solo, zoomed, shown, display, depth, pose:pose.current } });
   }
   useEffect(() => {
     if (!items.length) return;
@@ -81,22 +85,31 @@ export default function BodyAtlas() {
     }
     if (entered.current) return;
     const saved = previousVisit()?.map;
-    const id = saved?.selected ?? linked;
-    if (id === null) { entered.current = true; return; }
+    const id = saved && Object.hasOwn(saved,'selected') ? saved.selected : linked;
     const item = items.find(row => row.id === id);
-    if (!item) {
+    if (id != null && !item) {
       setProblem('지도에서 해당 구조를 찾지 못했습니다. 이름을 검색해 주세요.');
       return;
     }
-    pick(item, true);
-    if (saved && validCamera(saved.pose) && Array.isArray(saved.shown) &&
+    entered.current = true;
+    if (item) pick(item, true);
+    if (!saved) return;
+    if (typeof saved.query === 'string') setQuery(saved.query);
+    const region = item?.area ?? initialArea(saved.area);
+    const otherSide = item?.side ? item.side === 'left' : saved.left === true;
+    setArea(region);
+    setLeft(otherSide);
+    const preset = focusFor(region, otherSide);
+    if (typeof saved.back === 'boolean') preset.back = saved.back;
+    setFocus(preset);
+    if (Array.isArray(saved.shown) &&
         saved.shown.every((layer: unknown) => typeof layer === 'string' && Object.hasOwn(layers, layer)) &&
-        saved.shown.includes(item.layer)) {
-      if (validDisplay(saved.display, ids, item.id)) setDisplay(saved.display);
+        (!item || saved.shown.includes(item.layer))) {
+      if (validDisplay(saved.display, ids, item?.id ?? null)) setDisplay(saved.display);
       setShown(saved.shown);
-      setSolo(saved.solo === true);
-      setZoomed(saved.zoomed === true);
-      if (saved.depth) {
+      setSolo(!!item && saved.solo === true);
+      setZoomed(!!item && saved.zoomed === true);
+      if (item && saved.depth) {
         const comparison = depthView(groups, saved.depth);
         if (!comparison?.visible.includes(item)) {
           setProblem('근육 깊이 비교를 복원할 수 없어 주변 구조를 표시합니다.');
@@ -105,7 +118,7 @@ export default function BodyAtlas() {
         setDepth(saved.depth);
         setFocus(depthFocus(comparison.group, saved.depth.left));
       }
-      setRestored(saved.pose);
+      if (validCamera(saved.pose)) setRestored(saved.pose);
     }
   }, [items, linked, selected, shown, display, depth]);
 
@@ -144,6 +157,7 @@ export default function BodyAtlas() {
   function go(next: Area, otherSide = left) {
     setDisplay(allSolid);
     setArea(next);
+    setQuery('');
     setLeft(otherSide);
     setFocus(focusFor(next, otherSide));
     clear();
@@ -172,14 +186,17 @@ export default function BodyAtlas() {
 
   return <div className="anatomy-app atlas">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
-      {linked && cameFrom(studyPath) ? <button onClick={() => history.back()}>운동으로 돌아가기</button>
+      {fromStudy ? <button onClick={() => history.back()}>운동으로 돌아가기</button>
         : <a href="/anatomy">탐색 홈</a>}</header>
     <main>
-      {topic ? <ConditionGuide topic={topic} /> : <>
+      {topic ? <ConditionGuide key={topic.id} topic={topic} returnToMap={fromMap} choose={fromMap ? next => {
+        history.replaceState(history.state, '', '?condition=' + next.id);
+        setTopic(next);
+      } : undefined} /> : <>
       <div className="atlas-heading"><h1>전신 지도</h1><span>정적 구조 탐색</span></div>
       <div className="atlas-grid">
         <section className="atlas-panel">
-          <AtlasSearchInput items={items} pick={item => pick(item, true)} />
+          <AtlasSearchInput query={query} setQuery={setQuery} items={items} pick={item => pick(item, true)} />
           {!active && <div className="atlas-row">
             <label>부위 <select aria-label="부위" value={area} onChange={event => go(initialArea(event.target.value))}>
               <option value="all">전신</option>
@@ -274,13 +291,13 @@ export default function BodyAtlas() {
             </select>
           </label>}
           <p>청록색은 선택한 구조입니다. 목록에는 주요 구조만 포함하며, 각 구조는 대표 부위 한 곳에 분류했습니다.</p>
-          <ConditionLinks area={area} />
+          <ConditionLinks area={area} leave={leave} />
           <hr />
           <h2>{selected ? '같은 부위의 다른 운동' : '연결된 운동'}</h2>
           {!configuredCatalog ? <p>이 환경에는 운동 카탈로그가 연결되지 않았습니다.</p> :
             error ? <div role="alert">{error} <button onClick={retry}>다시 불러오기</button></div> :
             !studies ? <p role="status">운동을 확인하는 중…</p> :
-            studies.length ? studies.map(study => <a className="atlas-link" key={study.id}
+            studies.length ? studies.map(study => <a className="atlas-link" key={study.id} onClick={leave}
               href={studyPath+'?study='+encodeURIComponent(study.id)}>{study.label} 비교 →</a>) :
             <p>{selected ? '같은 부위의 다른 운동이 없습니다.' : '이 부위에 연결된 운동 장면이 없습니다.'}</p>}
         </aside>

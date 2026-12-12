@@ -117,7 +117,8 @@ describe('전신 구조 검색', () => {
     expect(view).toHaveAttribute('data-selected', 'FJ1418M');
     expect(screen.getByLabelText('부위')).toHaveValue('hip');
     expect(screen.getByText('left gluteus maximus')).toBeVisible();
-    expect(input).toHaveValue('');
+    expect(input).toHaveValue('대둔근');
+    expect(input).toHaveAttribute('aria-expanded','false');
     fireEvent.click(screen.getByText('선택 구조 확대'));
     expect(view).toHaveAttribute('data-span', '50');
     fireEvent.click(screen.getByText('선택만 보기'));

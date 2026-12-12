@@ -6,11 +6,11 @@ import { conditions, stages, type Condition } from './conditions';
 import { MotionPlayback } from './MotionPlayback';
 import './conditionGuide.css';
 
-export function ConditionLinks({ area }: { area: string }) {
+export function ConditionLinks({ area, leave }: { area: string; leave: () => void }) {
   const list = conditions.filter(item => area === 'all' || item.area === area);
   if (!list.length) return null;
   return <><hr /><h2>부상과 증상 살펴보기</h2>
-    {list.map(item => <a className="atlas-link" key={item.id} href={atlasPath+'?condition='+item.id}>
+    {list.map(item => <a className="atlas-link" key={item.id} onClick={leave} href={atlasPath+'?condition='+item.id}>
       {item.title} <span>· {item.location.split(' · ')[0]} →</span>
     </a>)}</>;
 }
@@ -18,12 +18,13 @@ export function ConditionLinks({ area }: { area: string }) {
 const titles = ['위치','관련 구조','변화 예시'];
 type Props = {
   topic: Condition;
+  returnToMap?: boolean;
   close?: () => void;
   related?: Condition[];
   choose?: (topic: Condition) => void;
 };
 
-export function ConditionGuide({ topic, close, related = conditions, choose }: Props) {
+export function ConditionGuide({ topic, returnToMap, close, related = conditions, choose }: Props) {
   const [frame,setFrame] = useState(0);
   const [playing,setPlaying] = useState(false);
   const [ready,setReady] = useState(false);
@@ -42,6 +43,7 @@ export function ConditionGuide({ topic, close, related = conditions, choose }: P
   return <div className="condition-guide">
     <div className="guide-heading">
       {close ? <button onClick={close}><ArrowLeft size={17}/>운동으로 돌아가기</button> :
+        returnToMap ? <button onClick={() => history.back()}><ArrowLeft size={17}/>전신 지도로 돌아가기</button> :
         <a href={atlasPath+'?area='+area.id}><ArrowLeft size={16}/>{area.label} 지도</a>}
       <h1>{topic.title}</h1>
       {related.length > 1 && <label>주제

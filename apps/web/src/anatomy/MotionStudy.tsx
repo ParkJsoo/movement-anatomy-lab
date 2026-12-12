@@ -3,7 +3,7 @@ import { selectionOnMap, linkedSelection, rememberVisit, previousVisit, cameFrom
 import { atlasPath } from './atlas';
 import { Maximize, Minimize, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateMotionScene, type MotionScene } from './motionScene';
@@ -26,6 +26,7 @@ const allLayers = Object.keys(MOTION_LAYERS) as MotionLayer[];
 const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['oblique', '비스듬히'], ['above', '위에서'], ['fit', '전체 맞춤']];
 export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
+  const leave = useRef<(() => void) | null>(null);
   const params = new URLSearchParams(window.location.search);
   const selected = params.get('study');
   const [hash, setHash] = useState(window.location.hash);
@@ -40,9 +41,9 @@ export default function MotionStudy() {
   const requested = study?.id ?? (!hash && saved ? selected : null);
   return <div className="anatomy-app">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
-      {cameFrom(atlasPath) && params.has('structure')
-        ? <button onClick={() => history.back()}>전신 지도로 돌아가기</button>
-        : <a href="/anatomy/atlas">전신 지도</a>}<a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
+      {cameFrom(atlasPath) && selected
+        ? <button onClick={() => { leave.current?.(); history.back(); }}>전신 지도로 돌아가기</button>
+        : <a onClick={() => leave.current?.()} href={requested ? atlasPath + '?from=study' : atlasPath}>전신 지도</a>}<a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
       {!(catalog && requested) && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
@@ -54,7 +55,7 @@ export default function MotionStudy() {
         {!hash && selected && <p role="alert">목록에 없는 운동입니다.</p>}
         <StudyDirectory studies={catalog.studies} catalogUrl={catalog.url} startWithExercises={params.get('view') !== 'area'} />
       </>}
-      {catalog && requested && <LoadedStudy key={JSON.stringify([requested, hash])} target={target}
+      {catalog && requested && <LoadedStudy leave={leave} key={JSON.stringify([requested, hash])} target={target}
         id={requested} current={study} url={catalog.url} archives={catalog.archives} />}
     </main>
   </div>;
@@ -66,7 +67,9 @@ interface PlayerProps {
   study: Study; clips: [MotionClip, MotionClip]; initial?: MotionScene; current?: string; archived?: string;
 }
 
-function LoadedStudy({ id, current, archives, url, target }: {
+type LeaveRef = { leave: React.RefObject<(() => void) | null> };
+
+function LoadedStudy({ id, current, archives, url, target, leave }: LeaveRef & {
   id: string; current?: Study; archives: unknown; url: URL; target: ExerciseTarget | null;
 }) {
   const [player, setPlayer] = useState<PlayerProps | null>(null);
@@ -102,12 +105,12 @@ function LoadedStudy({ id, current, archives, url, target }: {
     });
     return () => controller.abort();
   }, [id, current, archives, url, target, attempt]);
-  if (player) return <StudyPlayer {...player} />;
+  if (player) return <StudyPlayer {...player} leave={leave} />;
   if (error) return <><div role="alert"><p>{error}</p><button onClick={() => setAttempt(attempt + 1)}>장면 다시 불러오기</button></div><Favorites /></>;
   return <p role="status">두 운동의 3D 표면과 프레임을 확인하는 중…</p>;
 }
 
-function StudyPlayer({ study, clips, initial, current, target, link, archived }: PlayerProps) {
+function StudyPlayer({ study, clips, initial, current, target, link, archived, leave }: PlayerProps & LeaveRef) {
   const [frame, setFrame] = useState(initial?.frame ?? (target ? study.clips[target.variant].starts[target.phase] : 0));
   const [labels, setLabels] = useState(() => previousVisit()?.labels !== false);
   const [expanded, setExpanded] = useState(false);
@@ -225,6 +228,11 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived }:
         } : {}), camera: refs[variant].current?.camera() ?? camera.current };
     return validateMotionScene(scene, study, clips);
   };
+  const leaveScene = () => {
+    setPlaying(false);
+    rememberVisit({ scene: snapshot(), labels });
+  };
+  useImperativeHandle(leave, () => leaveScene);
   const jumpTo = (selector: string) => {
     setPlaying(false);
     const section = room.current?.querySelector<HTMLElement>(selector);
@@ -334,10 +342,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived }:
               setPlaying(false);
               setDisplay(next);
               if (selected && next.hidden.includes(selected)) clearSelection();
-            }} atlasId={atlasId} leave={() => {
-              setPlaying(false);
-              rememberVisit({ scene: snapshot(), labels });
-            }} study={study} phase={phase} structures={structures} selection={selection} layers={layers}
+            }} atlasId={atlasId} leave={leaveScene} study={study} phase={phase} structures={structures} selection={selection} layers={layers}
             isolated={isolated} pick={pick} clear={clearSelection} seek={i => seek(starts[i])} zoom={zoom}
             isolate={() => {
               if (!isolated && selection) reveal(selection.id);

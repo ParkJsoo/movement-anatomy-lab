@@ -185,7 +185,7 @@ def _mentioned(names, text):
     return {key for key, term in hits if not any(term != other and term in other for _, other in hits)}
 
 
-_MOVE = re.compile(r"이동|보여|바꿔|바꾸|열어|넘겨|옮겨|골라|선택해|전환|비춰|띄워|가줘|가서|돌려|강조해|찾아|멈춰(?!있)|가볼|되감|짚어|보자|표시해|재생해|가자(?!미)|가고싶|보러")
+_MOVE = re.compile(r"이동|보여(?!요|야|도|서|지는|지나)|바꿔|바꾸|열어|넘겨|옮겨|골라|선택해|전환|비춰|띄워|가줘|가서|돌려|강조해|찾아|멈춰(?!있)|가볼|되감|짚어|보자|표시해|재생해|가자(?!미)|가고싶|보러")
 _LIMIT = re.compile(
     r"근전도|지구력|다친|복귀해도|손상|골절|판독|파열|탈구|염좌|질환|근활성|활성화|몇(%|퍼센트|kg|킬로|배|회)|뉴턴|진단|확진|수술|처방|부상위험|위험도|다칠|나한테|내게맞|"
     r"통증|아픈데|추천해|근력.{0,9}(차이|계산|추정)|1rm|emg|내가해도|치료|수치|환산|예측|압력.{0,8}(계산|구해)"
@@ -241,7 +241,7 @@ def decision(selection, study, names, request, condition):
     negated = re.search(r"하지(말|마)|지말고|설명만|이동안|이동없이|보여주지|열지마|바꾸지", text)
     action = None if negated else _MOVE.search(text)
     target = text[:action.start()] if action else text
-    if re.search("증후군|엘보|슬랩|slap|리버스컬|착지|점프|주먹|회전근개|돌림근띠|엉덩허리근|(?<![발손])목뼈|비트는|끝마디만|첫마디만", target):
+    if re.search("증후군|엘보|슬랩|slap|리버스컬|바벨|케틀벨|착지|점프|주먹|회전근개|돌림근띠|엉덩허리근|(?<![발손])목뼈|비트는|끝마디만|첫마디만", target):
         return refusal
     # Omitted parts are sometimes mentioned in the observation as exclusions.
     for term in ("몸통", "인대", "연골", "갈비뼈", "의자"):
@@ -262,8 +262,16 @@ def decision(selection, study, names, request, condition):
             return refusal
         variant = 1 - request.variant
     explicit = _identify([p["label"] for p in phases], target, _PHASE_WORDS if action or re.search("갈때|가는동안|갈동안|올릴때|내릴때|일어(날|설)때", target) else {})
-    if "마지막" in target:
-        explicit = [len(phases) - 1]
+    ending = re.search(r"마지막|끝난|끝났|끝나고|끝나는|끝나면|다끝|마친|마쳤", target)
+    if ending:
+        labels = [p["label"] for p in phases]
+        after = _identify(labels, target[ending.end():], {})
+        if after:
+            explicit = after
+        elif _identify(labels, target[:ending.start()], {}) and not "마지막" in target:
+            return refusal
+        else:
+            explicit = [len(phases) - 1]
     if re.search("다음단계|이전단계", target):
         if not context:
             return refusal
@@ -299,6 +307,8 @@ def decision(selection, study, names, request, condition):
     if "힘줄" in noun and action and not any("힘줄" in names[k] for k in mentioned) and "이힘줄" not in noun:
         return refusal
 
+    if action and len(mentioned) > 1 and not _COMPARE.search(text):
+        return refusal
     lesson = _lesson(text)
     kind = selection.kind
     if negated and explicit and not mentioned and not lesson:
@@ -307,7 +317,7 @@ def decision(selection, study, names, request, condition):
         kind = "phase"
     elif lesson:
         kind = "physiology"
-    elif _COMPARE.search(text):
+    elif _COMPARE.search(text) or (not mentioned and re.search(r"(랑|와|과).{1,24}각각", text)):
         kind = "compare"
     elif len(mentioned) == 1 and not re.search("어느단계|어떤단계|무슨단계", noun):
         kind = "structure"

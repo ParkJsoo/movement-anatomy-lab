@@ -201,3 +201,21 @@ def test_distinguish_exclusion_counts_and_pose(scene, tmp_path):
     assert classify("일어날 때 가자미근은 어떻게 돼?")["phase"] == 1
     assert classify("종골 말고 지금 집은 구조는?")["structure"] == "muscle"
     assert classify("방금 집은 구조 말고 다른 근육은 뭐가 있나요?")["kind"] == "unsupported"
+
+
+def test_comparison_distinguishes_final_phase_from_end_pose(scene, tmp_path):
+    study, names = qa.reference(tmp_path / "catalog.json", qa.Question(**scene))
+    names.update(first="손배뼈", second="반달뼈")
+    study["phases"].extend([dict(label="끝 자세"), dict(label="돌아오기"), dict(label="마침")])
+
+    def ask(text):
+        question = qa.Question(**(scene | dict(phase=1, question=text)))
+        return qa.decision(proposal("unsupported"), study, names, question, "B2")
+
+    assert ask("두 동작이 끝난 뒤를 보여줘") == dict(kind="compare", move=True, phase=4, variant=1)
+    assert ask("두 동작 끝 자세를 보여줘")["phase"] == 2
+    assert ask("앞 들기랑 옆 들기 각각 뭐가 보여요?") == dict(
+        kind="compare", phase=1, variant=1, move=False)
+    assert ask("바벨을 띄워줘") == dict(kind="unsupported", move=False)
+    assert ask("상승이 끝난 뒤의 끝 자세를 보여줘")["phase"] == 2
+    assert ask("손배뼈와 반달뼈를 각각 보여줘")["kind"] == "unsupported"

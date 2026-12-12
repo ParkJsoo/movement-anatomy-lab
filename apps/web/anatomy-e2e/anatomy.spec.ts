@@ -543,3 +543,30 @@ test('두 조건의 개별 숨김과 반투명을 즐겨찾기에 저장하고 �
   await expect(menu.locator('[value=FJ3365]')).not.toContainText('숨김');
   await expect.poll(triangles).toEqual(before);
 });
+
+test('겉과 속 비교에서 좌우·겹침을 바꾸고 다른 부위를 검색한다', async ({page}) => {
+  await page.goto('/anatomy/atlas?structure=FJ1419');
+  const hit = (name:string) => page.getByRole('button',{name,exact:true}).click();
+  const depth = page.getByLabel('근육 깊이',{exact:true});
+  await hit('볼기 뒤 겉과 속 비교');
+  await expect(depth).toHaveValue('buttock');
+  const caption = page.locator('.depth-caption');
+  await expect(caption).toContainText('속오른쪽 중간볼기근');
+  await hit('겉만');
+  await expect(caption).toContainText('겉오른쪽 큰볼기근');
+  await hit('왼쪽');
+  await hit('속만');
+  await expect(caption).toContainText('속왼쪽 중간볼기근');
+  await hit('주변 구조 보기');
+  await expect(page.getByLabel('구조 찾기',{exact:true})).toHaveValue('FJ1419M');
+  await hit('볼기 옆 겉과 속 비교');
+  await expect(caption).toContainText('겉왼쪽 중간볼기근');
+  await depth.selectOption('neck-side');
+  await hit('겉만');
+  await expect(caption).toContainText('겉왼쪽 목빗근');
+  const input = page.getByRole('combobox',{name:'전신 구조 검색'});
+  await input.fill('오른쪽 대퇴골');
+  await input.press('Enter');
+  await expect(depth).toHaveValue('');
+  await expect(page.getByLabel('구조 찾기',{exact:true})).toHaveValue('FJ3365');
+});

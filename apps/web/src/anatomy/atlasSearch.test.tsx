@@ -1,8 +1,9 @@
+import { depthFocus, depthGroups, depthView } from './muscleDepth';
 import { readFileSync } from 'node:fs';
 import { useEffect, type ComponentProps } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { areas, displayName, type Surface } from './atlas';
+import { areas, displayName, validCamera, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
 import BodyAtlas from './BodyAtlas';
 import type { AtlasView } from './AtlasView';
@@ -114,4 +115,29 @@ it('좌우 구조가 동시에 지정된 주소에서 첫 번째 구조를 임�
   } finally {
     history.replaceState(null, '', '/');
   }
+});
+
+describe('근육 깊이', () => {
+  const groups = depthGroups(items);
+  it('양쪽 겉과 속이 모두 제공되는 비교만 열며 좌우·관찰 방향·출처를 확인한다', () => {
+    expect(groups).toHaveLength(25);
+    expect(new Set(groups.flatMap(g => [...g.left.all,...g.right.all]))).toHaveLength(138);
+    for (const g of groups) {
+      expect(g.sources.length).toBeGreaterThan(0);
+      for (const s of g.sources) expect(new URL(s.url).protocol).toBe('https:');
+      expect(g.left.all.map(s=>s.label)).toEqual(g.right.all.map(s=>s.label));
+      for (const left of [true,false]) {
+        const side = left ? g.left : g.right;
+        const state = {id:g.id,left};
+        const fade = depthView(groups,{...state,mode:'fade'})!;
+        expect(fade.faded).toEqual(side.outer.map(s=>s.id));
+        expect(fade.visible).toEqual(side.all);
+        expect(depthView(groups,{...state,mode:'inner'})!.visible).toEqual(side.inner);
+        expect(depthView(groups,{...state,mode:'outer'})!.visible).toEqual(side.outer);
+        expect(validCamera(depthFocus(g,left).camera)).toBe(true);
+      }
+    }
+    expect(depthGroups(items.filter(s => s.id !== 'FJ1573')).some(g => g.id === 'neck-side')).toBe(false);
+    expect(depthView(groups,{id:'unknown',left:false,mode:'inner'})).toBeUndefined();
+  });
 });

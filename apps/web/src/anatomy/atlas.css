@@ -75,3 +75,17 @@
   background: white; margin: 4px 6px 0 0; font-size: 14px; font-weight: 600; border: 1px solid #bfd5cb;
   border-radius: 7px; text-decoration: none; }
 .surface-exercises a:hover, .motion-structure-note .structure-map:hover { background: #dcefe7; }
+
+.depth-menu label { min-width: 0; flex: 1; }
+.depth-caption { display:flex; gap:8px; align-items:center; color:#11615b; font-weight:650; font-size:15px; }
+.depth-caption span { padding:4px 8px; border-radius:5px; background:#e4f2ec; }
+.atlas .depth-menu select { min-width: 0; max-width: 100%; flex: 1; }
+.atlas .depth-controls { padding: 0 0 14px; font-size: 14px; }
+.atlas .depth-controls button { min-height: 44px; padding-inline: 10px; }
+.depth-controls p { margin-block: 10px; }
+.depth-controls summary, .depth-controls a { display:block; padding: 10px 0; cursor:pointer; color:#165a50; text-decoration:underline; }
+.depth-controls .atlas-row strong { padding-right: 4px; }
+@media (max-width: 420px) {
+  .atlas .depth-controls button { padding-inline: 7px; font-size:13px; }
+  .depth-controls .atlas-row { gap: 4px; }
+}

@@ -1,5 +1,6 @@
 import { LAYERS, type Layer, type Vec3 } from './content';
 import { sameIdentity, type MotionClip, type MotionIdentity, type Study } from './motion';
+import { PHYSIOLOGY_VERSION } from './physiology';
 import type { CameraState } from './scene';
 
 export const MOTION_SCENE_KEY = 'movement-anatomy.motion-scene.v1';
@@ -18,7 +19,8 @@ function vector(value: unknown): value is Vec3 {
 export function motionStudyVersion(study: Study) {
   return JSON.stringify([
     study.label, study.region, study.observation,
-    study.phases.map(phase => [phase.label, phase.explanation]),
+    study.phases.map(phase => phase.lessons?.length ? [phase.label, phase.explanation,
+      phase.lessons.map(link => [PHYSIOLOGY_VERSION, link.id, link.prompt])] : [phase.label, phase.explanation]),
     study.clips.map(clip => [clip.manifestSha256, clip.label, clip.condition, clip.starts]),
   ]);
 }

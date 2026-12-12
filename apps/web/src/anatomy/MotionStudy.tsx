@@ -3,6 +3,7 @@ import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyView
 import { LAYERS, type Layer, type Vec3 } from './content';
 import { loadCatalog, loadMotion, matchingFrame, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
+import { PhysiologyLessons } from './PhysiologyLessons';
 import type { CameraState } from './scene';
 import './anatomy.css';
 import './motionStudy.css';
@@ -215,6 +216,9 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
         <div className="motion-controls">{study.phases.map((step, index) => <button key={index}
           aria-current={index === phase ? 'step' : undefined} onClick={() => seek(starts[index])}>{step.label}</button>)}</div>
         <p>{study.phases[phase].explanation}</p>
+        <PhysiologyLessons links={study.phases[phase].lessons ?? []} phase={study.phases[phase].label}
+          selected={selection && selection.layer !== 'bones' && selection.layer !== 'tendons' ? selection.name : undefined}
+          pause={() => setPlaying(false)} />
       </section>
       <section className="motion-structures"><h2>해부 구조</h2>
         <fieldset><legend>표시층</legend>{allLayers.map(layer => <label key={layer}><input type="checkbox"

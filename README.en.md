@@ -29,6 +29,8 @@ The [authoring guide](public-docs/en/anatomy-authoring.md) covers editing attach
 
 To open separately prepared content at `/anatomy/studies`, set `VITE_ANATOMY_STUDIES_URL` to its exercise catalog. The player compares two 3D clips by phase, supports structure and layer selection, and reopens scenes with the same content versions. The catalog is a [Study-format](apps/web/src/anatomy/motion.ts) `{ "version": 1, "studies": [...] }` document. SHA-256 checks cover each clip manifest and the surface and frame files listed in it. Host the catalog and clips on the same server, and allow the web app via CORS if it is on another origin. Access the app over HTTPS or localhost.
 
+Catalog phases can link to three lessons on force and muscle length, sarcomere filament sliding, and the force demand of an illustrative load.
+
 Separate browser checks for anatomy:
 
 ```sh

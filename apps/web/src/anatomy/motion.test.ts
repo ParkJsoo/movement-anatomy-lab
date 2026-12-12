@@ -55,6 +55,13 @@ describe('운동 클립', () => {
     expect(parseCatalog({ version: 1, studies: [{ ...study, clips: [source, alternate] }] })).toHaveLength(1);
     expect(() => parseCatalog({ version: 1, studies: [{ ...study, clips: [source, source] }] })).toThrow();
     expect(() => parseCatalog({ version: 1, studies: [{ ...study, clips: [source, { ...alternate, starts: [0, 0] }] }] })).toThrow();
+    const lesson = { id: 'sarcomere', prompt: '근육에서 근절까지 살펴봅니다.' };
+    const withLesson = (links: unknown[]) => ({
+      version: 1, studies: [{ ...study, phases: [{ ...study.phases[0], lessons: links }, study.phases[1]], clips: [source, alternate] }],
+    });
+    expect(parseCatalog(withLesson([lesson]))[0].phases[0].lessons).toEqual([lesson]);
+    expect(() => parseCatalog(withLesson([lesson, lesson]))).toThrow();
+    expect(() => parseCatalog(withLesson([{ ...lesson, id: 'unavailable' }]))).toThrow();
   });
 
   it('장면 재열기는 순서와 각 클립의 설명 버전 및 선택 표시 상태를 보존한다', () => {
@@ -66,10 +73,18 @@ describe('운동 클립', () => {
     const scene = { version: 1, study: 'test', content: motionStudyVersion(study), clips: [a.identity, b.identity], frame: 1, variant: 1,
       compare: true, selected: 'B', layers: ['tendons'], camera: null };
     expect(validateMotionScene(scene, study, [a, b])).toEqual(scene);
+    expect(motionStudyVersion(study)).toBe(JSON.stringify([
+      study.label, study.region, study.observation,
+      study.phases.map(phase => [phase.label, phase.explanation]),
+      study.clips.map(clip => [clip.manifestSha256, clip.label, clip.condition, clip.starts]),
+    ]));
     expect(() => validateMotionScene(scene, study, [b, a])).toThrow();
     expect(() => validateMotionScene(scene, { ...study, clips: [source, { ...alternate, manifestSha256: 'b'.repeat(64) }] }, [a, b])).toThrow();
     expect(() => validateMotionScene(scene, { ...study, phases: [{ label: '시작', explanation: '바뀐 설명' }] }, [a, b])).toThrow();
     expect(() => validateMotionScene(scene, { ...study, clips: [{ ...source, starts: [0] }, alternate] }, [a, b])).toThrow();
+    expect(() => validateMotionScene(scene, { ...study, phases: [
+      { ...study.phases[0], lessons: [{ id: 'action', prompt: '힘과 길이' }] }, study.phases[1],
+    ] }, [a, b])).toThrow();
     expect(() => validateMotionScene({ ...scene, layers: ['bones'] }, study, [a, b])).toThrow();
     expect(() => validateMotionScene(scene, study, [a, { ...b, identity: { ...b.identity, explanation: 'updated' } }])).toThrow();
   });

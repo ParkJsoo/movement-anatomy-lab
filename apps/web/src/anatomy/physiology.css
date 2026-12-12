@@ -1,0 +1,26 @@
+.physiology-entry h3 { margin: 18px 0 0; font-size: 14px; }
+.physiology-dialog { width: min(640px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid #b9c9bd; background: #f7f8f4; color: #253d36; border-radius: 10px; overflow: auto; }
+.physiology-dialog::backdrop { background: #132924a8; }
+.physiology-dialog h2 { font-size: 23px; }
+.physiology-dialog p { margin-block: 10px; line-height: 1.65; }
+.physiology-dialog dl > div { border-top: 1px solid #cfd8cc; padding-block: 8px; }
+.physiology-dialog dt { font-weight: 700; }
+.physiology-dialog dd { margin: 3px 0 0; line-height: 1.65; }
+.physiology-context, .physiology-source { font-size: 12px; }
+.physiology-limit { border-left: 3px solid #8d774a; padding-inline-start: 10px; }
+.physiology-diagram { background: #eaf1ed; border-radius: 8px; padding: 12px; }
+.physiology-diagram h3 { margin: 0; }
+.physiology-sarcomere { --inset: 8%; position: relative; height: 68px; }
+.physiology-sarcomere[data-short=true] { --inset: 20%; }
+.physiology-sarcomere .disc { position: absolute; top: 6px; height: 55px; width: 3px; background: #314745; }
+.physiology-sarcomere .thin { position: absolute; width: 29%; height: 4px; top: 31px; background: #116950; }
+.physiology-sarcomere .left { left: var(--inset); }
+.physiology-sarcomere .right { right: var(--inset); }
+.physiology-sarcomere .thick { position: absolute; width: 44%; height: 8px; top: 39px; left: 28%; background: #783f3d; }
+.physiology-sarcomere .bridge { display: none; position: absolute; top: 33px; height: 7px; width: 3px; background: #503033; }
+.physiology-sarcomere[data-attached=true] .bridge { display: block; }
+.physiology-sarcomere .bridge.left { left: 33%; }
+.physiology-sarcomere .bridge.right { right: 33%; }
+.physiology-diagram p { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 12px; }
+.physiology-diagram .thin-label { color: #116950; }
+.physiology-diagram .thick-label { color: #783f3d; }

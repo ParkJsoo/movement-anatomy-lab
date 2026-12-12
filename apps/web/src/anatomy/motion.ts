@@ -1,11 +1,12 @@
 import { LAYERS, type Layer, type Vec3 } from './content';
+import { LESSONS, type LessonLink } from './physiology';
 
 export interface MotionIdentity { clip: string; asset: string; explanation: string }
 export interface MotionSource { manifest: string; manifestSha256: string; identity: MotionIdentity; label: string; condition: string; starts: number[] }
 export interface MotionAttribution { credit: string; source: string; license: string; licenseUrl: string; changes: string }
 export interface Study {
   id: string; label: string; region: string; observation: string;
-  phases: { label: string; explanation: string }[];
+  phases: { label: string; explanation: string; lessons?: LessonLink[] }[];
   clips: [MotionSource, MotionSource];
   attributions: MotionAttribution[];
 }
@@ -30,6 +31,17 @@ const webLink = (value: unknown): value is string => {
 };
 const identity = (value: unknown): value is MotionIdentity => isRecord(value) &&
   isText(value.clip) && isText(value.asset) && isText(value.explanation);
+function validLessons(value: unknown) {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  const ids = new Set<string>();
+  for (const link of value) {
+    if (!isRecord(link) || !isText(link.id) || !Object.hasOwn(LESSONS, link.id) || !isText(link.prompt) || ids.has(link.id))
+      return false;
+    ids.add(link.id);
+  }
+  return true;
+}
 export const sameIdentity = (a: MotionIdentity, b: MotionIdentity) =>
   a.clip === b.clip && a.asset === b.asset && a.explanation === b.explanation;
 
@@ -57,7 +69,7 @@ export function parseCatalog(value: unknown): Study[] {
     if (!isRecord(study) || !isText(study.id) || ids.has(study.id) ||
       !isText(study.label) || !isText(study.region) || !isText(study.observation) ||
       !Array.isArray(study.phases) || !study.phases.length || !study.phases.every(
-        phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation)) ||
+        phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation) && validLessons(phase.lessons)) ||
       !Array.isArray(study.clips) || study.clips.length !== 2 ||
       !Array.isArray(study.attributions) || !study.attributions.length || !study.attributions.every(
         entry => isRecord(entry) && isText(entry.credit) && webLink(entry.source) &&

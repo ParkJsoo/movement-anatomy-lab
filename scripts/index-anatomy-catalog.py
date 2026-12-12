@@ -14,9 +14,11 @@ LAYERS = {"disc": {"discs"}, "bone": {"bones"}, "muscle": {"superficial", "deep"
 BAND_LAYERS = {"FJ1405": {"tendons"}, "FJ1405M": {"tendons"}}
 # Same anatomical structure, different surface source. The adjacent tendon and
 # ligament are distinct meshes and must not be collapsed into rectus femoris.
-ALTERNATES = {"UM_rectus": "FJ1433"}
+ALTERNATES = json.loads((ATLAS.parents[2] / "src/anatomy/atlasAliases.json").read_bytes())
 # Only strip verified legacy names. Parentheses can also mean "partial".
 LEGACY = {
+    "FJ1436": "반건양근", "FJ1395": "대퇴이두근 장두",
+    "UM_vastusLateralis": "외측광근", "UM_vastusMedialis": "내측광근", "UM_vastusIntermedius": "중간광근",
     "FJ1419": "중둔근", "FJ1419M": "중둔근",
     "FJ1418": "대둔근", "FJ1418M": "대둔근",
     "FJ3365": "대퇴골", "FJ3381": "슬개골", "FJ3387": "경골", "FJ3366": "비골",

@@ -48,3 +48,15 @@ it('비교하며 선택한 구조가 없는 조건의 잘못된 색인을 사용
   expect(selectionOnMap(study, [clips[1],clips[0]], [0,1], 'FJ1489')).toBeUndefined();
   expect(selectionOnMap(study, clips, [0], 'FJ1489')).toBeUndefined();
 });
+
+it.each([
+  ['FJ1442','UM_vastusLateralis'], ['FJ1443','UM_vastusMedialis'], ['FJ1441','UM_vastusIntermedius'],
+])('오른쪽 넓은근 %s의 위치와 원본 구조를 양방향으로 구분한다', (atlas, motion) => {
+  const linked = {...study, clips:[source('a',{[atlas]:motion}),source('b',{})]} as Study;
+  const [link] = studiesFor([linked],atlas);
+  expect(linkedSelection(linked,[sample([motion]),clips[1]],link.params)).toEqual({variant:0, selected:motion});
+  expect(atlasFor(linked.clips[0],motion)).toBe(atlas);
+  expect(atlasFor(source('a',{[atlas+'M']:motion}),motion)).toBeUndefined();
+  expect(atlasFor(source('a',{[atlas]:'UM_quadricepsTendon'}),'UM_quadricepsTendon')).toBeUndefined();
+  expect(studiesFor([linked], atlas+'M')).toEqual([]);
+});

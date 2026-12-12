@@ -1,12 +1,14 @@
 import type { MotionClip, MotionSource, Study } from './motion';
+import aliases from './atlasAliases.json';
 
+const counterparts = new Map(Object.entries(aliases));
 function links(source: MotionSource): Record<string,string> | undefined {
   const index = source.atlasIndex;
   if (!index || index.manifestSha256 !== source.manifestSha256 ||
       !index.links || typeof index.links !== 'object' || Array.isArray(index.links)) return;
   // Only reviewed aliases may connect surfaces from different sources.
   for (const [atlas, motion] of Object.entries(index.links)) {
-    if (!/^FJ\d+M?$/.test(atlas) || !(motion === atlas || (atlas === 'FJ1433' && motion === 'UM_rectus'))) return;
+    if (!/^FJ\d+M?$/.test(atlas) || !(motion === atlas || counterparts.get(motion) === atlas)) return;
   }
   return index.links;
 }

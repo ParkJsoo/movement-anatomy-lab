@@ -36,7 +36,7 @@ export default function MotionStudy() {
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
       <a href="/anatomy/atlas">전신 지도</a><a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
-      {!study && <div className="anatomy-heading"><div><h1>운동 장면</h1><p>부위와 운동을 골라 해부 구조의 움직임을 살펴보세요.</p></div></div>}
+      {!study && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div></div>}
       {!study && <ClassScenes />}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
       {error && <div role="alert"><p>{error}</p><button onClick={retry}>목록 다시 불러오기</button></div>}
@@ -45,7 +45,7 @@ export default function MotionStudy() {
       {catalog && !study && <>
         {hash && <p role="alert">운동 연결을 열 수 없습니다. 운동과 단계, 콘텐츠 버전을 확인하세요. 아래에서 다른 운동을 선택할 수 있습니다.</p>}
         {!hash && selected && <p role="alert">목록에 없는 운동입니다.</p>}
-        <StudyDirectory studies={catalog.studies} startWithExercises={params.get('view') === 'exercise'} />
+        <StudyDirectory studies={catalog.studies} catalogUrl={catalog.url} startWithExercises={params.get('view') !== 'area'} />
       </>}
       {catalog && study && <LoadedStudy key={JSON.stringify([study.id, hash])} target={target} study={study} url={catalog.url} />}
     </main>

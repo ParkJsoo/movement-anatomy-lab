@@ -69,7 +69,7 @@ export default function AnatomyApp() {
     } catch (error) { setNotice(error instanceof Error ? error.message : '장면을 열 수 없습니다. 원래 저장 내용은 보존됩니다.'); }
   };
   return <div className="anatomy-app">
-    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><span className="anatomy-label">교육용 해부 모델</span><a href="/">기존 VO₂ 실험실 ↗</a></header>
+    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><span className="anatomy-label">3D 해부 탐색</span><a href="/">기존 VO₂ 실험실 ↗</a></header>
     <main className="anatomy-main">
       <div className="anatomy-heading"><div><p className="anatomy-eyebrow">움직임을 이해하는 구조 탐색</p><h1>{entered ? '종아리와 발목의 연결' : '어디부터 살펴볼까요?'}</h1><p>실제 해부 표면에서 구조를 선택하고, 연결과 설명을 함께 살펴보세요.</p></div>{entered && <span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span>}</div>
       {!entered ? <section className="anatomy-start" aria-label="부위와 운동 선택">
@@ -80,7 +80,7 @@ export default function AnatomyApp() {
             <span>골반·하지</span><strong>종아리 · 발목 · 발</strong><span>오른쪽 다리의 정적 구조 살펴보기 <b>→</b></span>
           </button>
           <p>뼈와 근육, 힘줄을 하나씩 선택하거나 층을 숨겨 연결을 확인하세요.</p>
-          {configured && <a className="anatomy-directory-link" href={studyPath}>부위별 운동 찾기 →</a>}
+          {configured && <a className="anatomy-directory-link" href={studyPath + '?view=area'}>부위별 운동 찾기 →</a>}
         </div>
         <div>
           <h2>운동으로 보기</h2>

@@ -1,38 +1,100 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { BODY_GROUPS, STATIC_SURFACES } from './bodyAreas';
 import { atlasPath } from './atlas';
 import { conditions } from './conditions';
-import type { Study } from './motion';
+import { loadPreview, type Study } from './motion';
+import { Search, ChevronRight } from 'lucide-react';
 
 export const studyPath = '/anatomy/studies';
 
-function ExerciseLinks({ studies }: { studies: Study[] }) {
+const aliases = new Map([
+  ['heel-raise', '카프레이즈 카프레이스 calf raise'], ['elbow-flexion', '암컬 바이셉스컬 이두컬 biceps curl'],
+  ['squat', '스쿼팅 스쾃 스쿼트 squat'], ['knee-curl', '레그컬 leg curl'],
+  ['seated-knee-extension', '레그익스텐션 leg extension'], ['side-hip-abduction', '힙어브덕션 hip abduction'],
+  ['shoulder-elevation', '프론트레이즈 사이드레터럴레이즈 lateral raise front raise'],
+  ['supine-elbow-extension', '라잉트라이셉스익스텐션 lying triceps extension'],
+]);
+const topicAliases = new Map([
+  ['slap','슬랩'], ['carpal','수근관증후군'], ['mallet','망치손가락'],
+  ['tennis','테니스엘보우'], ['golf','골프엘보우'], ['disc','허리디스크'],
+]);
+const areaNames = BODY_GROUPS.flatMap(group => group.areas.map(area => ({ ...area, group: group.label })));
+const compact = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\s·-]/g, '');
+
+function Preview({ study, url }: { study: Study; url: URL }) {
+  const [image, setImage] = useState('');
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = '';
+    const load = () => {
+      loadPreview(study.clips[0], url, controller.signal).then(blob => {
+        if (blob && !controller.signal.aborted) {
+          objectUrl = URL.createObjectURL(blob);
+          setImage(objectUrl);
+        }
+      }).catch(() => { /* Optional previews never block navigation. */ });
+    };
+    const observer = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { observer?.disconnect(); load(); }
+    }) : null;
+    if (observer && box.current) observer.observe(box.current);
+    else load();
+    return () => { observer?.disconnect(); controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [study, url]);
+  return <span ref={box} className="exercise-preview" aria-hidden>
+    {image ? <img src={image} alt="" onError={() => setImage('')} /> : <ChevronRight size={20} />}
+  </span>;
+}
+
+function ExerciseLinks({ studies, catalogUrl }: { studies: Study[]; catalogUrl?: URL }) {
   return <ul className="motion-directory">
     {studies.map(study => <li key={study.id}>
       <a href={`${studyPath}?study=${encodeURIComponent(study.id)}`}>
-        <span>{study.region}</span><strong>{study.label}</strong>
-        <span>{study.clips.map(clip => clip.label).join(' · ')}</span>
+        {catalogUrl && <Preview study={study} url={catalogUrl} />}
+        <span className="exercise-copy"><span>{study.region}</span><strong>{study.label}</strong>
+          <span>{study.clips.map(clip => clip.label).join(' · ')}</span></span>
       </a>
     </li>)}
   </ul>;
 }
 
-export function StudyDirectory({ studies, startWithExercises = false }: { studies: Study[]; startWithExercises?: boolean }) {
+export function StudyDirectory({ studies, catalogUrl, startWithExercises = true }: { studies: Study[]; catalogUrl?: URL; startWithExercises?: boolean }) {
   const [byExercise, setByExercise] = useState(() => studies.length > 0 && (startWithExercises || studies.every(study => !study.bodyAreas)));
   const [groupId, setGroupId] = useState<string>(() => (
     BODY_GROUPS.find(group => group.areas.some(area => studies.some(study => study.bodyAreas?.includes(area.id)))) ??
     BODY_GROUPS.find(group => group.areas.some(area => STATIC_SURFACES[area.id])) ??
     BODY_GROUPS[0]
   ).id);
+  const [query, setQuery] = useState('');
+  const term = compact(query);
+  const matches = (...names: string[]) => names.some(name => compact(name).includes(term));
+  const regions = areaNames.filter(a => matches(a.label) || term === compact(a.group) || (term === '하지' && a.group === '골반·하지'));
+  const exercises = studies.filter(s => !term || matches(s.label, s.region, s.id, aliases.get(s.id) ?? '',
+    ...s.clips.map(c => c.label)) || regions.some(a => s.bodyAreas?.includes(a.id)));
+  const injuries = term ? conditions.filter(c => matches(c.title, c.location, c.overlay, topicAliases.get(c.id) ?? '') ||
+    regions.some(a => a.id === c.area)) : [];
   const areaPanel = useId();
   const group = BODY_GROUPS.find(group => group.id === groupId) ?? BODY_GROUPS[0];
   const unassigned = studies.filter(study => !study.bodyAreas);
   return <>
     <div className="motion-controls" role="group" aria-label="탐색 방식">
-      <button aria-pressed={!byExercise} onClick={() => setByExercise(false)}>부위로 보기</button>
       <button disabled={!studies.length} aria-pressed={byExercise} onClick={() => setByExercise(true)}>운동으로 보기</button>
+      <button aria-pressed={!byExercise} onClick={() => setByExercise(false)}>부위로 보기</button>
     </div>
-    {byExercise ? <ExerciseLinks studies={studies} /> : <>
+    {byExercise ? <>
+      <label className="exercise-search"><Search size={20} aria-hidden />
+        <input type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 부위, 부상 검색" value={query}
+          onChange={event => setQuery(event.target.value)} />
+      </label>
+      <p className="exercise-count" role="status">{term && !exercises.length && !injuries.length
+        ? '일치하는 항목이 없습니다. 다른 운동명이나 부위를 검색하세요.'
+        : '운동 ' + exercises.length + '개' + (term ? ' · 부상과 증상 ' + injuries.length + '개' : '')}</p>
+      {exercises.length > 0 && <ExerciseLinks studies={exercises} catalogUrl={catalogUrl} />}
+      {injuries.length > 0 && <section className="injury-results"><h2>부상과 증상</h2>
+        {injuries.map(topic => <a key={topic.id} href={atlasPath + '?condition=' + topic.id}>{topic.title}</a>)}
+      </section>}
+    </> : <>
       <div className="motion-controls" role="group" aria-label="전신 부위">
         {BODY_GROUPS.map(option => <button key={option.id} aria-pressed={option.id === group.id} aria-controls={areaPanel}
           onClick={() => setGroupId(option.id)}>{option.label}</button>)}

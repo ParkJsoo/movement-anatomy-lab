@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { loadMotion } from './motion';
+import { loadPreview, loadMotion } from './motion';
 
 it('정적 단계 그림은 필요할 때만 읽고 손상되거나 등록되지 않은 그림은 거부한다', async () => {
   const encoder = new TextEncoder();
@@ -34,7 +34,13 @@ it('정적 단계 그림은 필요할 때만 읽고 손상되거나 등록되지
     await expect(clip.loadStill!(2, signal)).rejects.toThrow(/단계/);
     expect(get).toHaveBeenCalledTimes(6);
     expect((await clip.loadStill!(0, signal)).type).toBe('image/jpeg');
+    const preview = () => loadPreview({ identity, manifest: 'manifest.json', manifestSha256: entry(manifest(true)).sha256,
+      label: '클립', condition: '시작', starts: [0, 1] }, new URL('http://localhost/catalog.json'), signal);
+    get.mockClear();
+    expect((await preview())?.type).toBe('image/jpeg');
+    expect(get.mock.calls.map(([url]) => url.pathname)).toEqual(['/manifest.json','/phase-0.jpg']);
     resources.set('phase-0.jpg', new Uint8Array(4));
+    await expect(preview()).rejects.toThrow(/버전/);
     await expect(clip.loadStill!(0, signal)).rejects.toThrow(/버전/);
   } finally {
     vi.unstubAllGlobals();

@@ -23,6 +23,32 @@ const studies = [
 afterEach(cleanup);
 
 describe('부위와 운동 탐색', () => {
+  it('운동을 먼저 표시하고 별칭·부위·부상과 빈 결과를 구분한다', () => {
+    render(<StudyDirectory studies={[...studies,study('knee-curl','무릎 굽히기',['knee'])]} />);
+    const search = screen.getByRole('searchbox');
+    const find = (value: string) => fireEvent.change(search, {target:{value}});
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+    for (const query of ['레그 컬', 'LEG CURL', '무릎']) {
+      find(query);
+      expect(screen.getByRole('link',{ name:/무릎 굽히기/ })).toHaveAttribute('href','/anatomy/studies?study=knee-curl');
+      expect(screen.queryByText('뒤꿈치 들기')).toBeNull();
+    }
+    expect(screen.getByText('무릎뼈 앞 점액낭염')).toBeInTheDocument();
+    find('골반');
+    expect(screen.queryByText('뒤꿈치 들기')).toBeNull();
+    expect(screen.queryByText('발목 외측 염좌')).toBeNull();
+    expect(screen.getByText('큰돌기 점액낭염')).toBeInTheDocument();
+    find('하지');
+    expect(screen.getByText('뒤꿈치 들기')).toBeInTheDocument();
+    find('슬랩');
+    expect(screen.getByRole('link')).toHaveAttribute('href','/anatomy/atlas?condition=slap');
+    find('테니스 엘보');
+    expect(screen.getByRole('link')).toHaveAttribute('href','/anatomy/atlas?condition=tennis');
+    find('없는운동');
+    expect(screen.getByRole('status')).toHaveTextContent('일치하는 항목이 없습니다');
+    find('');
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+  });
   it('운동 카탈로그를 읽지 못해도 지도와 부상 안내를 찾는다', () => {
     render(<StudyDirectory studies={[]} />);
     expect(screen.getByRole('button', { name: '운동으로 보기' })).toBeDisabled();
@@ -32,7 +58,7 @@ describe('부위와 운동 탐색', () => {
     expect(screen.queryByRole('link', { name: /운동 장면/ })).toBeNull();
   });
   it('지원되는 부위만 해당 장면을 열고 정적 탐색과 동작을 구분한다', () => {
-    render(<StudyDirectory studies={studies} />);
+    render(<StudyDirectory studies={studies} startWithExercises={false} />);
     const map = screen.getByRole('group', { name: '전신 부위' });
     expect(within(map).getAllByRole('button')).toHaveLength(4);
     expect(screen.getByRole('region', { name: '상지' })).toHaveTextContent('팔꿈치 굽힘 운동 장면');
@@ -53,7 +79,7 @@ describe('부위와 운동 탐색', () => {
   });
 
   it('운동이 없는 부위도 해당 부상의 3D 안내를 따로 열 수 있다', () => {
-    render(<StudyDirectory studies={studies} />);
+    render(<StudyDirectory studies={studies} startWithExercises={false} />);
     for (const [name, id] of [['SLAP 손상', 'slap'], ['테니스엘보', 'tennis'], ['골프엘보', 'golf'], ['손목터널증후군', 'carpal']]) {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/anatomy/atlas?condition=' + id);
     }

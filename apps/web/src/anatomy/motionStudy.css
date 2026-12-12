@@ -1,7 +1,17 @@
 .motion-main { max-width: 1320px; padding-bottom: 32px; }
-.motion-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); list-style: none; padding: 0; gap: 16px; }
-.motion-directory a { display: grid; gap: 8px; padding: 20px; text-decoration: none; background: #edf3ed; border: 1px solid #ccdcd1; border-radius: 8px; }
-.motion-directory strong { font-size: 22px; }
+.motion-directory { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr)); list-style:none; padding:0; gap:12px; }
+.motion-directory a { display:flex; align-items:center; gap:16px; padding:10px; text-decoration:none; background:white; border:1px solid #d7e2da; border-radius:14px; height:100%; }
+.motion-directory a:hover { border-color:#598577; box-shadow:0 4px 16px #1d47360d; }
+.exercise-copy { display:grid; gap:5px; font-size:13px; color:#54685f; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
+.exercise-copy strong { font-size:19px; color:#163e36; line-height:1.3; }
+.exercise-preview { flex:0 0 min(30%,104px); aspect-ratio:1; display:grid; place-items:center; border-radius:9px; background:#edf2ed; overflow:hidden; }
+.exercise-preview img { width:100%; height:100%; object-fit:contain; }
+.exercise-search { display:flex; gap:10px; align-items:center; background:white; padding:0 14px; border:1px solid #aec6bb; border-radius:10px; }
+.exercise-search:focus-within { outline:2px solid #247e6a; }
+.anatomy-app .exercise-search input { height:50px; flex:1; min-width:0; font-size:16px; border:none; outline:none; }
+.exercise-count { color:#49665a; font-size:14px; margin:18px 0 10px; }
+.injury-results h2 { margin:20px 0 8px; font-size:18px; }
+.injury-results a { display:inline-flex; align-items:center; min-height:44px; margin:0 8px 8px 0; border-radius:8px; padding:8px 12px; color:#75401d; background:#fcf8f2; border:1px solid #ecdfcb; }
 .motion-body-group { margin-top: 24px; }
 .motion-body-group h2, .motion-unassigned h2 { font-size: 20px; }
 .motion-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 12px; padding: 0; list-style: none; }

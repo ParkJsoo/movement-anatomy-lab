@@ -247,7 +247,7 @@ async function digestOf(data: ArrayBuffer) {
     byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: AbortSignal): Promise<MotionClip> {
+async function openPack(source: MotionSource, catalogUrl: URL, signal: AbortSignal) {
   const url = packUrl(catalogUrl, source.manifest);
   const decoder = new TextDecoder();
   const manifestData = await (await fetchFile(url, signal)).arrayBuffer();
@@ -267,6 +267,21 @@ export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: 
       throw new Error('클립 파일이 등록된 버전과 다릅니다.');
     return data;
   }
+  return { manifest, files, verifiedFile };
+}
+
+export async function loadPreview(source: MotionSource, catalogUrl: URL, signal: AbortSignal) {
+  const { files, verifiedFile } = await openPack(source, catalogUrl, signal);
+  const middle = 'phase-' + Math.floor(source.starts.length / 2) + '.jpg';
+  const name = Object.hasOwn(files, middle) ? middle : 'phase-0.jpg';
+  if (!Object.hasOwn(files, name)) return null;
+  const data = await verifiedFile(name, 2 * 1024 * 1024, signal);
+  return new Blob([data], { type: 'image/jpeg' });
+}
+
+export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: AbortSignal): Promise<MotionClip> {
+  const { manifest, files, verifiedFile } = await openPack(source, catalogUrl, signal);
+  const decoder = new TextDecoder();
   const [mesh, samples] = await Promise.all(['mesh.json', 'motion.bin'].map(file => verifiedFile(file, maxPackBytes, signal)));
   const clip = decodeMotion(source, manifest, JSON.parse(decoder.decode(mesh)), samples);
   if (Object.hasOwn(files, 'phase-0.jpg')) {

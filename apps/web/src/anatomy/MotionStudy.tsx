@@ -27,6 +27,7 @@ export default function MotionStudy() {
       {!study && <ClassScenes />}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
       {error && <div role="alert"><p>{error}</p><button onClick={retry}>목록 다시 불러오기</button></div>}
+      {!catalog && (!configuredCatalog || error) && <StudyDirectory studies={[]} />}
       {configuredCatalog && !catalog && !error && <p role="status">운동 목록을 불러오는 중…</p>}
       {catalog && !study && <>
         {selected && <p role="alert">목록에 없는 운동입니다.</p>}

@@ -10,6 +10,8 @@
 .motion-areas ul { list-style: none; margin: 0; padding: 0; }
 .motion-areas a { display: flex; align-items: center; min-height: 38px; text-decoration: underline; text-underline-offset: 3px; }
 .motion-areas p { margin: 4px 0; color: #3b584d; }
+.area-topics { margin-top: 4px; padding-top: 12px; border-top: 1px solid #d4ded3; }
+.area-topics strong { color: #785122; font-size: 14px; }
 .motion-unassigned { margin-top: 28px; }
 .motion-observation { background: #f4f0e1; border-left: 3px solid #967948; padding: 12px 15px; line-height: 1.6; }
 .motion-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 12px; }

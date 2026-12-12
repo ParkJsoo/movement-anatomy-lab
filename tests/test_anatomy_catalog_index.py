@@ -124,8 +124,9 @@ def test_extra_surfaces_match_only_the_same_side_and_disc_level(catalog):
     ("UM_vastusIntermedius", "FJ1441", "deep", "중간넓은근(중간광근)"),
     ("FJ1395", "FJ1395", "superficial", "넙다리두갈래근 긴갈래(대퇴이두근 장두)"),
     ("FJ1436", "FJ1436", "superficial", "반힘줄근(반건양근)"),
+    ("FJ1422", "FJ1422", "deep", "엉덩근(장골근)"),
 ])
-def test_thigh_alias_matches_only_the_reviewed_head(key, target, layer, name):
+def test_hip_and_thigh_alias_matches_only_the_reviewed_head(key, target, layer, name):
     combined = atlas | index["read_atlas"](index["ATLAS"].with_name("body-extra.glb"))
     row = {"id": key, "name": "오른쪽 " + name, "sourceLayer": layer}
     assert index["match"]([row], combined) == {target: key}

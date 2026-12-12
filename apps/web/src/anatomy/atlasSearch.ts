@@ -1,0 +1,71 @@
+import { areas, displayName, type Surface } from './atlas';
+
+// Alternative names refer to the same structure. Keep each head and part distinct.
+const oldTerms = new Map(Object.entries({
+  이마뼈: '전두골', 뒤통수뼈: '후두골', 아래턱뼈: '하악골', 마루뼈: '두정골', 관자뼈: '측두골',
+  광대뼈: '관골', 위턱뼈: '상악골', 코뼈: '비골', 고리뼈: '환추', 중쇠뼈: '축추', 목빗근: '흉쇄유돌근',
+  복장뼈자루: '흉골병', 복장뼈몸통: '흉골체', 칼돌기: '검상돌기', 엉치뼈: '천골',
+  어깨뼈: '견갑골', 빗장뼈: '쇄골', 어깨세모근: '삼각근', 어깨밑근: '견갑하근',
+  가시위근: '극상근', 가시아래근: '극하근', 작은원근: '소원근',
+  위팔뼈: '상완골', 위팔두갈래근: '상완이두근', 위팔세갈래근: '상완삼두근', 위팔근: '상완근',
+  짧은노쪽손목폄근: '단요측수근신근', 원엎침근: '원회내근', 노쪽손목굽힘근: '요측수근굴근',
+  노뼈: '요골', 자뼈: '척골', 손가락폄근: '총지신근', 깊은손가락굽힘근: '심지굴근',
+  긴엄지굽힘근: '장무지굴근', 굽힘근지지띠: '굴근지대', 손배뼈: '주상골', 반달뼈: '월상골',
+  세모뼈: '삼각골', 콩알뼈: '두상골', 큰마름뼈: '대능형골', 작은마름뼈: '소능형골',
+  알머리뼈: '유두골', 갈고리뼈: '유구골', 큰가슴근: '대흉근', 등세모근: '승모근',
+  가장긴근: '최장근', 배바깥빗근: '외복사근', 볼기뼈: '관골', 큰볼기근: '대둔근',
+  넙다리뼈: '대퇴골', 넙다리곧은근: '대퇴직근', 넙다리빗근: '봉공근', 넙다리두갈래근: '대퇴이두근',
+  가쪽넓은근: '외측광근', 안쪽넓은근: '내측광근', 무릎뼈: '슬개골', 정강뼈: '경골',
+  종아리뼈: '비골', 앞정강근: '전경골근', 장딴지근: '비복근', 아킬레스건: '발꿈치힘줄',
+  안쪽쐐기뼈: '내측설상골', 중간쐐기뼈: '중간설상골', 가쪽쐐기뼈: '외측설상골', 입방뼈: '입방골',
+}));
+const parts = new Map(Object.entries({
+  긴갈래: '장두', 짧은갈래: '단두', 안쪽갈래: '내측두', 가쪽갈래: '외측두', 위팔갈래: '상완두',
+  빗장부분: '쇄골부', 봉우리부분: '견봉부', 가시부분: '견갑극부', 복장갈비부분: '흉늑부',
+  배부분: '복부', 위부분: '상부', 중간부분: '중부', 아래부분: '하부', 가슴부분: '흉부',
+  손허리뼈: '중수골', 발허리뼈: '중족골', 첫마디뼈: '근위지골', 중간마디뼈: '중위지골', 끝마디뼈: '원위지골',
+}));
+const vertebrae = new Map([['목뼈', '경추'], ['등뼈', '흉추'], ['허리뼈', '요추'], ['갈비뼈', '늑골']]);
+
+export function alternativeName(label: string) {
+  const numbered = /^(목뼈|등뼈|허리뼈|갈비뼈)(\d+)$/.exec(label);
+  if (numbered) return vertebrae.get(numbered[1]) + numbered[2];
+  const words = label.split(' ');
+  const name = words.map((word, i) => (i ? parts : oldTerms).get(word) ?? word).join(' ');
+  return name === label ? '' : name;
+}
+
+const synonyms = new Map(Object.entries({
+  고리뼈: '목뼈1|경추1|C1', 중쇠뼈: '목뼈2|경추2|C2', 아킬레스건: 'Achilles tendon|종골건',
+  '등세모근 위부분': '상부승모근', '등세모근 중간부분': '중부승모근', '등세모근 아래부분': '하부승모근',
+}));
+const compact = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s·()_-]/g, '');
+
+export function indexSurfaces(items: Surface[]) {
+  return items.map(item => {
+    const region = areas.find(a => a.id === item.area)!.label;
+    const side = item.side === 'left' ? ['왼쪽', '왼', '좌측', 'left'] :
+      item.side === 'right' ? ['오른쪽', '오른', '우측', 'right'] : [];
+    const alternative = alternativeName(item.label);
+    const names = [item.label, alternative, item.en, item.en.replace(/\b(left|right) /, ''),
+      ...(synonyms.get(item.label)?.split('|') ?? [])];
+    const aliases = /^([^()]+)\(([^()]+)\)$/.exec(item.label);
+    if (aliases) names.push(aliases[1], aliases[2]);
+    const spine = /^(목뼈|등뼈|허리뼈)(\d+)$/.exec(item.label);
+    if (spine) names.push(({ 목뼈: 'C', 등뼈: 'T', 허리뼈: 'L' }[spine[1]] ?? '') + spine[2]);
+    const terms = [displayName(item), ...names, region, item.area, ...side,
+      ...side.flatMap(prefix => [...names, ...region.split('·')].map(name => prefix + name))].map(compact);
+    return { item, alternative, region, terms };
+  });
+}
+
+export function findSurfaces(index: ReturnType<typeof indexSurfaces>, query: string) {
+  const exact = compact(query);
+  if (!exact) return [];
+  if (/^(?:왼쪽|왼|좌측|오른쪽|오른|우측|left|right)?(?:[ctl]|척추|경추|흉추|요추|목뼈|등뼈|허리뼈|갈비뼈|늑골)\d+$/.test(exact))
+    return index.filter(({terms}) => terms.includes(exact));
+  const words = query.trim().split(/\s+/).map(compact);
+  const results = index.filter(({terms}) => terms.some(v => v.includes(exact)) ||
+    words.every(word => terms.some(v => v.includes(word))));
+  return results.sort((a,b) => Number(b.terms.includes(exact)) - Number(a.terms.includes(exact)));
+}

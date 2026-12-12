@@ -9,6 +9,7 @@ import { attachCalf } from './footTopics';
 import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
 import { type Focus, type Surface } from './atlas';
+import { bindTap } from './bindTap';
 
 interface Props {
   focus: Focus;
@@ -253,20 +254,15 @@ export function AtlasView(props: Props) {
         });
         render();
       };
-      let down: { x: number; y: number; id: number } | undefined;
-      canvas.addEventListener('pointerdown', e => {
-        down = e.isPrimary ? { x: e.clientX, y: e.clientY, id: e.pointerId } : undefined;
-      }, { signal });
-      canvas.addEventListener('pointerup', e => {
-        if (latest.current.condition || !down || down.id !== e.pointerId || Math.hypot(e.clientX-down.x,e.clientY-down.y)>5) return;
-        down = undefined;
+      cleanup.push(bindTap(canvas, e => {
+        if (latest.current.condition) return;
         const box = canvas.getBoundingClientRect();
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)*2/box.width-1,1-(e.clientY-box.top)*2/box.height), camera);
         const hit = ray.intersectObjects(meshes.filter(mesh => mesh.visible), false)[0];
         const item = hit && items.find(s => s.id === hit.object.name);
         if (item) latest.current.onSelect(item);
-      }, { signal });
+      }));
       const resize = new ResizeObserver(size);
       resize.observe(container);
       cleanup.push(() => resize.disconnect());

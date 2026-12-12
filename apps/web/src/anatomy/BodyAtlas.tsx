@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { BODY_GROUPS } from './bodyAreas';
 import { areas, displayName, focusFor, initialArea, type Area, type Surface } from './atlas';
 import { AtlasView } from './AtlasView';
+import { AtlasSearchInput } from './atlasSearchInput';
+import { alternativeName } from './atlasSearch';
 import { configuredCatalog, useStudies } from './useStudies';
 import { studyPath } from './StudyDirectory';
 import './anatomy.css';
@@ -20,30 +22,41 @@ export default function BodyAtlas() {
   const [items, setItems] = useState<Surface[]>([]);
   const [selected, setSelected] = useState<Surface | null>(null);
   const [solo, setSolo] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const [left, setLeft] = useState(false);
   const [shown, setShown] = useState(Object.keys(layers));
-  const camera = useMemo(() => solo && selected ? { ...selected.fit, back: focus.back } : focus, [solo, selected, focus]);
+  const camera = useMemo(() => (solo || zoomed) && selected ? { ...selected.fit, back: focus.back } : focus,
+    [solo, zoomed, selected, focus]);
+  const alternative = selected && alternativeName(selected.label);
   const region = areas.find(item => item.id === area)?.label ?? '전신';
   const structures = items.filter(item => area === 'all' || item.area === area);
   const visible = new Set(items.filter(item => shown.includes(item.layer) && (!solo || selected?.id === item.id)).map(item => item.id));
   const studies = catalog?.studies.filter(study => area === 'all' || study.bodyAreas?.includes(area));
 
+  function clear() {
+    setSelected(null);
+    setSolo(false);
+    setZoomed(false);
+  }
   function go(next: Area, otherSide = left) {
     setArea(next);
     setLeft(otherSide);
     setFocus(focusFor(next, otherSide));
-    setSelected(null);
-    setSolo(false);
+    clear();
     setShown(Object.keys(layers));
   }
-  function pick(item: Surface) {
+  function pick(item: Surface, fromList = false) {
     const otherSide = item.side === 'left';
-    if (item.area !== area || otherSide !== left) {
+    if (fromList || item.area !== area || otherSide !== left) {
       setArea(item.area);
       setLeft(otherSide);
-      setFocus(focusFor(item.area, otherSide));
+      const next = focusFor(item.area, otherSide);
+      if (fromList && /큰볼기근|넙다리두갈래근|위팔세갈래근|노쪽손목폄근|장딴지근|가자미근|아킬레스건/.test(item.label)) next.back = true;
+      if (fromList && /앞정강근|어깨밑근|빗장부분/.test(item.label)) next.back = false;
+      setFocus(next);
     }
     if (!shown.includes(item.layer)) setShown([...shown, item.layer]);
+    setZoomed(false);
     setSelected(item);
   }
 
@@ -55,6 +68,7 @@ export default function BodyAtlas() {
       <div className="atlas-heading"><h1>전신 지도</h1><span>정적 구조 탐색</span></div>
       <div className="atlas-grid">
         <section className="atlas-panel">
+          <AtlasSearchInput items={items} pick={item => pick(item, true)} />
           <div className="atlas-row">
             <label>부위 <select aria-label="부위" value={area} onChange={event => go(initialArea(event.target.value))}>
               <option value="all">전신</option>
@@ -65,6 +79,17 @@ export default function BodyAtlas() {
             <button onClick={() => go('all', false)}>전체 복원</button>
           </div>
           <AtlasView focus={camera} visible={visible} selected={selected?.id ?? null} onSelect={pick} onLoad={setItems} />
+          {selected && <div className="atlas-selection">
+            <div role="status">
+              <strong>{displayName(selected)}{alternative && ' (' + alternative + ')'}</strong>
+              <span>{selected.en}</span>
+            </div>
+            <div className="atlas-row">
+              <button aria-pressed={zoomed} disabled={solo} onClick={() => setZoomed(!zoomed)}>선택 구조 확대</button>
+              <button aria-pressed={solo} onClick={() => setSolo(!solo)}>선택만 보기</button>
+              <button onClick={clear}>선택 해제</button>
+            </div>
+          </div>}
           <div className="atlas-row">
             <button onClick={() => setFocus({ ...focus, back: false })}>앞</button>
             <button onClick={() => setFocus({ ...focus, back: true })}>뒤</button>
@@ -80,21 +105,20 @@ export default function BodyAtlas() {
           <h2>{region}</h2>
           <div className="atlas-row">{Object.entries(layers).map(([key,label]) => <label key={key}>
             <input type="checkbox" checked={shown.includes(key)} onChange={() => {
-              if (selected?.layer === key) { setSelected(null); setSolo(false); }
+              if (selected?.layer === key) clear();
+              else setSolo(false);
               setShown(shown.includes(key) ? shown.filter(k => k !== key) : [...shown,key]);
             }} /> {label}</label>)}</div>
           <label>구조 찾기
             <select aria-label="구조 찾기" value={selected?.id ?? ''} disabled={!items.length} onChange={e => {
               const item = items.find(s => s.id === e.target.value);
-              if (item) pick(item);
-              else { setSelected(null); setSolo(false); }
+              if (item) pick(item, true);
+              else clear();
             }}>
               <option value="">구조 선택</option>
               {structures.map(s => <option value={s.id} key={s.id}>{displayName(s)}</option>)}
             </select>
           </label>
-          <div className="atlas-row"><button disabled={!selected} aria-pressed={solo} onClick={() => setSolo(!solo)}>선택만 보기</button>
-            {selected && <strong>{displayName(selected)}</strong>}</div>
           <p>청록색은 선택한 구조입니다. 목록에는 주요 구조만 포함하며, 각 구조는 대표 부위 한 곳에 분류했습니다.</p>
           <ConditionLinks area={area} />
           <hr />

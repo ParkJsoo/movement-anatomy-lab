@@ -4,7 +4,7 @@ import type { Vec3 } from './content';
 export const atlasPath = '/anatomy/atlas';
 export const areas = BODY_GROUPS.flatMap(group => group.areas.map(area => ({ ...area })));
 export type Area = BodyAreaId | 'all';
-export type Surface = { id: string; fit: Focus; label: string; area: BodyAreaId; side: 'left' | 'right' | ''; layer: 'muscle' | 'bone' | 'band' };
+export type Surface = { id: string; fit: Focus; label: string; en: string; area: BodyAreaId; side: 'left' | 'right' | ''; layer: 'muscle' | 'bone' | 'band' };
 export type Focus = { center: Vec3; span: number; back?: boolean };
 
 // Camera centres in display millimetres. These are viewing presets, not joint landmarks.

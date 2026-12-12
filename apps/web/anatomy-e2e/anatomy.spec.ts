@@ -387,3 +387,25 @@ test('운동명 검색, 무릎뼈 선택, 전체화면 복귀와 즐겨찾기 �
   await expect(page.getByRole('slider')).toHaveValue(frame);
   await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
 });
+
+test('전신에서 구용어·영어로 좌우를 구분해 선택하고 확대·격리·복원한다', async ({page}) => {
+  await page.goto('/anatomy/atlas');
+  const search = page.getByRole('combobox', {name:'전신 구조 검색'});
+  await expect(search).toBeEnabled({ timeout: 15000 });
+  const menu = page.getByLabel('구조 찾기', {exact:true});
+  await search.fill('대둔근');
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options).toHaveCount(2);
+  await options.filter({hasText:'오른쪽 큰볼기근'}).click();
+  await expect(menu).toHaveValue('FJ1418');
+  await page.getByRole('button',{name:'선택 구조 확대'}).click();
+  const solo = page.getByRole('button',{name:'선택만 보기'});
+  await solo.click();
+  await expect(solo).toHaveAttribute('aria-pressed','true');
+  await search.fill('left gluteus maximus');
+  await search.press('Enter');
+  await expect(menu).toHaveValue('FJ1418M');
+  await page.getByRole('button',{name:'전체 복원'}).click();
+  await expect(menu).toHaveValue('');
+  await expect(page.getByLabel('부위', {exact:true})).toHaveValue('all');
+});

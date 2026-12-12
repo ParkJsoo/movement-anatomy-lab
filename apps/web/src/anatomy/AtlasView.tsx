@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { positionTip } from './malletFinger';
 import { attachCalf } from './footTopics';
 import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
@@ -87,9 +88,11 @@ export function AtlasView(props: Props) {
       let previousAdjust = latest.current.adjust;
       let split = !!latest.current.split;
       let change = 0;
+      const fingertip = meshes.find(mesh => mesh.name === 'FJ3196')!;
       const paint = (amount: number, side: 'left' | 'right' | 'full') => {
         if (guide) guide.update(amount);
         if (topic?.id === 'slap') liftAnchor(amount);
+        if (topic?.id === 'mallet') positionTip(fingertip,amount);
         renderer.render(world, camera);
         const pin = pins[side === 'right' ? 1 : 0];
         if (topic && guide && anchorPoint && latest.current.labels && stages(latest.current.frame ?? 0).zoom === 1) {
@@ -162,6 +165,7 @@ export function AtlasView(props: Props) {
         if (topic !== condition) {
           if (guide) { world.remove(guide.group); guide.dispose(); }
           if (topic?.id === 'slap') liftAnchor(0);
+          if (topic?.id === 'mallet') positionTip(fingertip,null);
           restoreCalf?.();
           restoreCalf = undefined;
           topic = condition;

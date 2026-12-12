@@ -9,7 +9,7 @@ describe('운동에서 부상과 증상 살펴보기', () => {
   it('표시 부위로 후보를 한정하고 같은 구조가 있는 모형을 먼저 보여 준다', () => {
     expect(relatedTopics({}, 'FJ1405')).toEqual([]);
     expect(relatedTopics({ bodyAreas: ['forearm','wrist-hand'] }, 'FJ1496').map(t => t.id))
-      .toEqual(['golf','tennis','carpal','dequervain']);
+      .toEqual(['golf','tennis','carpal','dequervain','olecranon','mallet']);
     expect(relatedTopics({ bodyAreas: ['knee'] }, 'UM_ligament')[0].id).toBe('patellar');
     expect(relatedTopics({ bodyAreas: ['knee','ankle-foot'] }, 'FJ3381')[0].area).toBe('knee');
     expect(relatedTopics({ bodyAreas: ['lower-back'] }, 'FJ1478').map(t => t.id)).toEqual(['disc']);

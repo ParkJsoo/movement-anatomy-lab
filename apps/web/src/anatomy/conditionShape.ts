@@ -1,3 +1,5 @@
+import { bursaShape } from './bursaTopics';
+import { malletShape } from './malletFinger';
 import { insertionShape } from './insertionTopics';
 import { sheathShape } from './thumbSheath';
 import { axialShape } from './axialTopics';
@@ -19,6 +21,9 @@ const rim: Vec3[] = [
 
 export function conditionShape(id: string, _original?: T.BufferGeometry) {
   if (id === 'dequervain') return sheathShape();
+  if (id === 'mallet') return malletShape();
+  const bursa = bursaShape(id);
+  if (bursa) return bursa;
   const insertion = insertionShape(id);
   if (insertion) return insertion;
   if (id === 'disc' || id === 'cuff') return axialShape(id);

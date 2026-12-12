@@ -13,7 +13,7 @@ describe('부위별 부상 설명', () => {
     const data = readFileSync('public/anatomy/body.glb');
     const glb = JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
     const names = new Set(glb.nodes.map((node: { name: string }) => node.name));
-    expect(new Set(conditions.map(item => item.id)).size).toBe(13);
+    expect(new Set(conditions.map(item => item.id)).size).toBe(17);
     expect(() => conditionShape('unknown')).toThrow();
     for (const item of conditions) {
       expect(item.contrast[0]).not.toBe(item.contrast[1]);

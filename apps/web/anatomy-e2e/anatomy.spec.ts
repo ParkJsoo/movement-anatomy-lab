@@ -162,7 +162,7 @@ test('WebGL 없이도 지도와 각 부상 단계의 정적 그림을 읽는다'
   const image = page.getByRole('alert').getByRole('img');
   await expect(image).toHaveAttribute('src', '/anatomy/static/atlas.jpg');
   await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  for (const id of ['slap', 'golf', 'tennis', 'carpal', 'cuff', 'disc', 'meniscus', 'acl', 'achilles', 'plantar', 'dequervain', 'atfl', 'patellar']) {
+  for (const id of ['slap', 'golf', 'tennis', 'carpal', 'cuff', 'disc', 'meniscus', 'acl', 'achilles', 'plantar', 'dequervain', 'atfl', 'patellar', 'olecranon', 'trochanteric', 'prepatellar', 'mallet']) {
     await page.goto('/anatomy/atlas?condition=' + id);
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByRole('button', { name: '정상과 비교' })).toBeDisabled();
@@ -201,7 +201,7 @@ test('정상과 변화의 동기 회전, 이름표와 단계 전환', async ({ p
   await expect(pins).toHaveCount(2);
   await button('정상과 비교').click();
   await expect(pins).toHaveCount(1);
-  for (const id of ['golf', 'slap', 'dequervain', 'patellar', 'atfl']) {
+  for (const id of ['golf', 'slap', 'dequervain', 'patellar', 'atfl', 'olecranon', 'trochanteric', 'prepatellar', 'mallet']) {
     await page.getByLabel('부상과 증상 주제').selectOption(id);
     await page.waitForURL('**/anatomy/atlas?condition=' + id);
     await button('정상과 비교').click();

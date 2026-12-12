@@ -1,3 +1,5 @@
+import { bursaTopics } from './bursaTopics';
+import { mallet } from './malletFinger';
 import { insertionTopics } from './insertionTopics';
 import { thumbSheath } from './thumbSheath';
 import { axialTopics } from './axialTopics';
@@ -65,7 +67,7 @@ export const conditions: Condition[] = [
     source: 'https://orthoinfo.aaos.org/en/diseases--conditions/carpal-tunnel-syndrome/',
     study: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC13431044/',
   },
-  thumbSheath, ...insertionTopics,
+  thumbSheath, ...insertionTopics, ...bursaTopics, mallet,
 ];
 
 export function conditionAt(id: string | null) {

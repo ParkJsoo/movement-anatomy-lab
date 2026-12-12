@@ -21,7 +21,9 @@
 .anatomy-region span { width: 100%; }
 .anatomy-region b { float: right; }
 .anatomy-app .anatomy-region.secondary { background: #f0ede2; border-color: #ddd7c3; }
-.anatomy-scope { grid-column: 1 / -1; padding: 24px; border: 1px solid #d8ded5; border-radius: 8px; }
+.anatomy-app a.anatomy-region { border: 1px solid #ddd7c3; border-radius: 6px; text-decoration: none; color: inherit; }
+.anatomy-app a.anatomy-region:hover { background: #e9f1eb; border-color: #72a190; }
+.anatomy-directory-link { display: inline-flex; align-items: center; min-height: 44px; color: #225d4c; }
 .anatomy-breadcrumb { display: flex; align-items: center; gap: 12px; font-size: 12px; margin-bottom: 15px; }
 .anatomy-workspace { display: grid; grid-template-columns: 225px minmax(320px,1fr) 300px; align-items: start; border: 1px solid #d8dfd6; border-radius: 9px; overflow: hidden; background: #fff; }
 .anatomy-sidebar { padding: 18px 15px; }
@@ -54,7 +56,7 @@
 .anatomy-selection>span:last-child { font-size: 10px; color: #5e7465; margin-left: auto; }
 .anatomy-motion-gate { padding: 18px; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid #e1e5dd; }
 .anatomy-motion-gate p { font-size: 12px; color: #6b7166; margin-top: 5px; }
-.anatomy-motion-gate button { flex-shrink: 0; font-size: 11px; }
+.anatomy-motion-gate > :last-child { flex-shrink: 0; }
 .anatomy-scene-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 0; }
 .anatomy-scene-actions button { font-size: 11px; }
 .anatomy-status { font-size: 12px; color: #365c4e; padding: 12px 16px; min-height: 36px; }

@@ -3,9 +3,11 @@ import { AnatomyViewer, type ViewerHandle } from './AnatomyViewer';
 import { CLIP_VERSION, EXPLANATION_VERSION, LAYERS, PHASES, REFERENCES, loadAsset, structureExplanation, type AnatomyAsset, type Layer } from './content';
 import { SCENE_KEY, validateScene, type SceneState } from './scene';
 import { staticSurface } from './bodyAreas';
+import { studyPath } from './StudyDirectory';
 import './anatomy.css';
 
 export default function AnatomyApp() {
+  const configured = Boolean(import.meta.env.VITE_ANATOMY_STUDIES_URL);
   const entry = staticSurface(new URLSearchParams(window.location.search).get('area'));
   const [asset, setAsset] = useState<AnatomyAsset | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -67,16 +69,32 @@ export default function AnatomyApp() {
     } catch (error) { setNotice(error instanceof Error ? error.message : '장면을 열 수 없습니다. 원래 저장 내용은 보존됩니다.'); }
   };
   return <div className="anatomy-app">
-    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><span className="anatomy-label">A0 · 제작 가능성 검토 중</span><a href="/">기존 VO₂ 실험실 ↗</a></header>
+    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><span className="anatomy-label">교육용 해부 모델</span><a href="/">기존 VO₂ 실험실 ↗</a></header>
     <main className="anatomy-main">
-      <div className="anatomy-heading"><div><p className="anatomy-eyebrow">움직임을 이해하는 구조 탐색</p><h1>{entered ? '종아리와 발목의 연결' : '어디부터 살펴볼까요?'}</h1><p>실제 해부 표면에서 구조를 선택하고, 연결과 설명을 함께 살펴보세요.</p></div><span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span></div>
+      <div className="anatomy-heading"><div><p className="anatomy-eyebrow">움직임을 이해하는 구조 탐색</p><h1>{entered ? '종아리와 발목의 연결' : '어디부터 살펴볼까요?'}</h1><p>실제 해부 표면에서 구조를 선택하고, 연결과 설명을 함께 살펴보세요.</p></div>{entered && <span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span>}</div>
       {!entered ? <section className="anatomy-start" aria-label="부위와 운동 선택">
-        {import.meta.env.VITE_ANATOMY_STUDIES_URL && <div className="anatomy-scope">
-          <a href="/anatomy/studies">연결된 운동을 부위로 찾기</a> · <a href="/anatomy/studies?view=exercise">연결된 운동 장면 열기</a>
-        </div>}
-        <div><h2>부위로 보기</h2><button className="anatomy-region" onClick={() => setEntered(true)}><span>골반·하지</span><strong>종아리 · 발목 · 발</strong><span>뼈 · 비복근 · 가자미근 · 아킬레스건 <b>→</b></span></button><p>대퇴골을 포함해 비복근의 근위 연결을 함께 확인합니다. 전신 지도는 아직 제공하지 않습니다.</p></div>
-        <div><h2>운동으로 보기</h2><button className="anatomy-region secondary" onClick={() => setEntered(true)}><span>제작 중</span><strong>서서 뒤꿈치 들기</strong><span>관련 구조와 설명 보기 <b>→</b></span></button><p>움직임·부착부·접촉 검수가 끝나지 않아 운동 재생은 제공하지 않습니다.</p></div>
-        <div className="anatomy-scope"><h2>현재 지원 범위</h2><p>실제 BodyParts3D mesh의 정적 탐색, 구조 선택, 층 표시, 생리 개념, 정적 장면 저장·복원. A0의 동작 제작·검수와 A1 제품은 아직 완료되지 않았습니다.</p><p>팔꿈치 굽힘·스쿼트·앉아서 뒤꿈치 들기와 운동 간 비교는 준비 중입니다.</p></div>
+        <div>
+          <h2>부위로 보기</h2>
+          <button className="anatomy-region" onClick={() => setEntered(true)}>
+            <span>골반·하지</span><strong>종아리 · 발목 · 발</strong><span>오른쪽 다리의 정적 구조 살펴보기 <b>→</b></span>
+          </button>
+          <p>뼈와 근육, 힘줄을 하나씩 선택하거나 층을 숨겨 연결을 확인하세요.</p>
+          {configured && <a className="anatomy-directory-link" href={studyPath}>부위별 운동 찾기 →</a>}
+        </div>
+        <div>
+          <h2>운동으로 보기</h2>
+          {configured ? <>
+            <a className="anatomy-region secondary" href={`${studyPath}?view=exercise`}>
+              <span>3D 운동 장면</span><strong>운동 재생과 비교</strong><span>운동 목록 열기 <b>→</b></span>
+            </a>
+            <p>한 단계를 멈춰 두 조건을 비교하세요. 각 장면에서 관찰할 점과 모델의 한계를 함께 확인할 수 있습니다.</p>
+          </> : <>
+            <button className="anatomy-region secondary" onClick={() => setEntered(true)}>
+              <span>정적 모델과 단계별 설명</span><strong>서서 뒤꿈치 들기</strong><span>관련 구조와 설명 보기 <b>→</b></span>
+            </button>
+            <p>이 환경에는 재생하거나 비교할 운동 장면이 연결되어 있지 않습니다.</p>
+          </>}
+        </div>
       </section> : <>
         <div className="anatomy-breadcrumb"><button onClick={() => setEntered(false)}>부위·운동 선택</button><span>/ 골반·하지 / 오른쪽 종아리·발목</span></div>
         <div className="anatomy-workspace">
@@ -91,10 +109,18 @@ export default function AnatomyApp() {
             <div className="anatomy-toolbar"><div>{([['front', '정면'], ['back', '후면'], ['side', '측면'], ['fit', '전체 맞춤']] as const).map(([id, label]) => <button key={id} onClick={() => viewer.current?.view(id)}>{label}</button>)}</div><button disabled={!selected || !asset} aria-pressed={isolated} onClick={() => setIsolated(v => !v)}>선택 구조 격리</button><button onClick={restoreAll}>주변 구조 복원</button></div>
             {!asset ? <div className="anatomy-loading" role={loadError ? 'alert' : 'status'}><h2>{loadError || '해부 자산을 불러오는 중…'}</h2>{loadError && <button onClick={() => setAttempt(n => n + 1)}>자산 다시 시도</button>}</div> : <AnatomyViewer ref={viewer} asset={asset} selected={selected} layers={layers} isolated={isolated} onPick={pick} />}
             <div className="anatomy-selection"><span className="anatomy-dot selected" /><strong>{structure?.name.ko ?? '구조를 선택하세요'}</strong><span>강조색 = 선택한 구조 · 근활성도 아님</span></div>
-            <div className="anatomy-motion-gate"><div><strong>서서 뒤꿈치 들기</strong><p>정적 표면은 확보했습니다. 관절축·부착영역·근육 변형·발 접촉 검수가 완료되기 전에는 재생하지 않습니다.</p></div><button disabled>운동 재생 준비 중</button></div>
-            <div className="anatomy-scene-actions"><button disabled={!asset} onClick={save}>정적 장면 저장</button><button disabled={!asset} onClick={reopen}>저장 장면 다시 열기</button><button aria-expanded={comparison} onClick={() => setComparison(v => !v)}>운동 비교 가능 범위</button></div>
+            <div className="anatomy-motion-gate">
+              <div><strong>서서 뒤꿈치 들기</strong><p>단계별 설명을 읽어도 이 정적 모델의 자세는 바뀌지 않습니다.</p></div>
+              {configured
+                ? <a className="anatomy-directory-link" href={`${studyPath}?view=exercise`}>운동 목록 열기 →</a>
+                : <span className="anatomy-label">운동 장면 미연결</span>}
+            </div>
+            <div className="anatomy-scene-actions"><button disabled={!asset} onClick={save}>정적 장면 저장</button><button disabled={!asset} onClick={reopen}>저장 장면 다시 열기</button><button aria-expanded={comparison} onClick={() => setComparison(v => !v)}>뒤꿈치 들기 비교 안내</button></div>
             <p className="anatomy-status" role="status">{notice}</p>
-            {comparison && <section className="anatomy-comparison"><h3>비교할 검수 클립이 아직 없습니다</h3><p>서서·앉아서 뒤꿈치 들기는 무릎 자세뿐 아니라 지지·부하도 다릅니다. 두 조건의 클립을 각각 검수한 뒤 비교할 수 있습니다. 같은 정적 모델을 복제해 두 운동처럼 표시하지 않습니다.</p><p>첫 제품 목표: 뒤꿈치 들기, 팔꿈치 굽힘, 스쿼트의 기본·변형 총 6개 클립. 현재 검수 완료 클립 0개.</p></section>}
+            {comparison && <section className="anatomy-comparison">
+              <h3>서 있을 때와 앉아 있을 때 무엇이 달라질까요?</h3>
+              <p>무릎을 굽힌 정도와 함께 몸을 지지하는 방식과 부하도 달라집니다. 두 자세의 차이를 무릎 각도만으로 설명할 수는 없습니다.</p>
+            </section>}
           </section>
           <aside className="anatomy-explanation" aria-label="구조와 생리 설명">
             <p className="anatomy-eyebrow">선택한 구조</p><h2>{structure?.name.ko ?? '구조 선택'}</h2><p className="anatomy-english">{structure?.name.en}</p>

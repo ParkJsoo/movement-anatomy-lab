@@ -4,7 +4,7 @@ async function enter(page: Page) {
   await page.goto('/anatomy');
   await page.getByRole('button', { name: /골반·하지 종아리/ }).click();
 }
-test('real surfaces, layers, concept return, saved view and unavailable motion', async ({ page }, testInfo) => {
+test('real surfaces, layers, concept return, saved view and comparison guidance', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await enter(page);
@@ -36,9 +36,9 @@ test('real surfaces, layers, concept return, saved view and unavailable motion',
   await page.getByRole('button', { name: '저장 장면 다시 열기', exact: true }).click();
   await expect(page.getByLabel('심층근', { exact: true })).toBeChecked();
   await expect(page.getByRole('button', { name: '선택 구조 격리', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: '운동 재생 준비 중' })).toBeDisabled();
-  await page.getByRole('button', { name: '운동 비교 가능 범위' }).click();
-  await expect(page.getByRole('heading', { name: '비교할 검수 클립이 아직 없습니다' })).toBeVisible();
+  await expect(page.getByText(/이 정적 모델의 자세는 바뀌지 않습니다/)).toBeVisible();
+  await page.getByRole('button', { name: '뒤꿈치 들기 비교 안내' }).click();
+  await expect(page.getByRole('heading', { name: '서 있을 때와 앉아 있을 때 무엇이 달라질까요?' })).toBeVisible();
   await page.getByRole('button', { name: '주변 구조 복원', exact: true }).click();
   await page.getByLabel('구조 검색', { exact: true }).fill('');
   await page.getByRole('button', { name: '후면', exact: true }).click();

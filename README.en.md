@@ -21,7 +21,7 @@ Open the [anatomy explorer](http://127.0.0.1:5173/anatomy) and enter through the
 - Drag and scroll to change the view; restore front, back, side, or full framing with buttons. Selection color identifies a structure, not muscle activation or force.
 - Read **text** about target movement phases and physiology concepts. Phase selection does not animate the static model. Returning from the concept diagram preserves the selection, camera, and layers.
 - Save one static scene in this browser and reopen it. Asset or explanation version mismatches prevent restoration and preserve the original saved content. This is not file export or sharing.
-- Playback and comparison explicitly remain unavailable. If WebGL2 is unavailable, the application reports the 3D failure and provides structure lists and text explanations. A reviewed static image fallback is not yet available.
+- With a configured exercise catalog, the exercise card opens the list for playback and comparison. The default installation opens a static model with phase explanations. If WebGL2 is unavailable, the application reports the 3D failure and provides structure lists and text explanations. A reviewed static image fallback is not yet available.
 
 After local installation, exploration uses bundled assets without an external network connection. Opening source links requires internet access. The source is BodyParts3D Release 4.0; see [asset rights, conversion, and rebuilding](public-docs/en/anatomy-assets.md). The surfaces and connection explanations have not passed human anatomical or movement review, and no learning or clinical effectiveness is claimed.
 

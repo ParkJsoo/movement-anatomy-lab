@@ -8,6 +8,7 @@ export const MOTION_SCENE_KEY = 'movement-anatomy.motion-scene.v1';
 export interface MotionScene {
   version: 1; study: string; content: string; clips: [MotionIdentity, MotionIdentity];
   frame: number; variant: 0 | 1; compare: boolean; selected: string | null; layers: Layer[];
+  isolated?: boolean;
   camera: CameraState | null;
 }
 
@@ -36,7 +37,10 @@ export function validateMotionScene(value: unknown, study: Study, clips: [Motion
     !Array.isArray(scene.layers) || new Set(scene.layers).size !== scene.layers.length ||
     !scene.layers.every(layer => Object.hasOwn(LAYERS, layer)))
     throw new Error('저장한 시점 또는 표시 설정을 열 수 없습니다.');
-  if (scene.selected !== null && !clips.some(clip => clip.structures.some(
+  if ((scene.isolated !== undefined && typeof scene.isolated !== 'boolean') || (scene.isolated && scene.selected === null))
+    throw new Error('저장한 구조 단독 보기 상태를 열 수 없습니다.');
+  const visible = scene.compare ? clips : [clips[scene.variant]];
+  if (scene.selected !== null && !visible.some(clip => clip.structures.some(
     structure => structure.id === scene.selected && scene.layers.includes(structure.layer))))
     throw new Error('저장한 구조가 현재 표시층에 없습니다.');
   const camera = scene.camera;

@@ -1,6 +1,11 @@
 import { LAYERS, type Layer, type Vec3 } from './content';
 import { LESSONS, type LessonLink } from './physiology';
 
+export type Bounds = [Vec3, Vec3];
+export function mergeBounds(a: Bounds, b: Bounds): Bounds {
+  return [a[0].map((n, i) => Math.min(n, b[0][i])) as Vec3, a[1].map((n, i) => Math.max(n, b[1][i])) as Vec3];
+}
+
 export interface MotionIdentity { clip: string; asset: string; explanation: string }
 export interface MotionSource { manifest: string; manifestSha256: string; identity: MotionIdentity; label: string; condition: string; starts: number[] }
 export interface MotionAttribution { credit: string; source: string; license: string; licenseUrl: string; changes: string }
@@ -13,7 +18,7 @@ export interface Study {
 export interface MotionStructure { id: string; name: string; layer: Layer; count: number; indices: number[] }
 export interface MotionClip {
   identity: MotionIdentity; frameCount: number; fps: number; structures: MotionStructure[];
-  bounds: [Vec3, Vec3];
+  bounds: Bounds;
   writeWorldPositions: (id: string, frame: number, output: Float32Array) => void;
 }
 

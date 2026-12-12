@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeMotion, matchingFrame, parseCatalog, phaseForFrame } from './motion';
+import { decodeMotion, matchingFrame, mergeBounds, parseCatalog, phaseForFrame } from './motion';
 import { motionStudyVersion, validateMotionScene } from './motionScene';
 
 const identity = { clip: 'standing-test-v1', asset: 'test-surface-v1', explanation: 'test-explanation-v1' };
@@ -49,6 +49,11 @@ describe('운동 클립', () => {
     }
   });
 
+  it('비교 확대 범위에 서로 떨어진 두 자세의 구조를 모두 포함한다', () => {
+    expect(mergeBounds([[4, 8, 3], [5, 12, 10]], [[-4, 18, 2], [4, 19, 9]]))
+      .toEqual([[-4, 8, 2], [5, 19, 10]]);
+  });
+
   it('카탈로그가 서로 다른 클립과 순서가 있는 단계 목록을 갖도록 한다', () => {
     const study = { id: 'test', label: '테스트', region: '테스트 부위', observation: '테스트 데이터', attributions,
       phases: [{ label: '시작', explanation: '설명' }, { label: '종료', explanation: '설명' }] };
@@ -79,6 +84,11 @@ describe('운동 클립', () => {
       study.clips.map(clip => [clip.manifestSha256, clip.label, clip.condition, clip.starts]),
     ]));
     expect(() => validateMotionScene(scene, study, [b, a])).toThrow();
+    expect(validateMotionScene({ ...scene, isolated: true }, study, [a, b]).isolated).toBe(true);
+    expect(() => validateMotionScene({ ...scene, isolated: true, selected: null }, study, [a, b])).toThrow();
+    expect(() => validateMotionScene({ ...scene, compare: false }, study, [
+      a, { ...b, structures: b.structures.filter(structure => structure.id !== 'B') },
+    ])).toThrow();
     expect(() => validateMotionScene(scene, { ...study, clips: [source, { ...alternate, manifestSha256: 'b'.repeat(64) }] }, [a, b])).toThrow();
     expect(() => validateMotionScene(scene, { ...study, phases: [{ label: '시작', explanation: '바뀐 설명' }] }, [a, b])).toThrow();
     expect(() => validateMotionScene(scene, { ...study, clips: [{ ...source, starts: [0] }, alternate] }, [a, b])).toThrow();

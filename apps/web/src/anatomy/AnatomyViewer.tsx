@@ -3,14 +3,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { AnatomyAsset, Layer, Vec3 } from './content';
 import type { CameraState } from './scene';
-import type { MotionClip } from './motion';
+import type { Bounds, MotionClip } from './motion';
 
 export type ViewPreset = 'front' | 'back' | 'side' | 'fit';
-export interface ViewerHandle { camera: () => CameraState | null; view: (preset: ViewPreset | CameraState) => void }
+export interface ViewerHandle {
+  camera: () => CameraState | null;
+  view: (preset: ViewPreset | CameraState) => void;
+  structureBounds: (id: string) => Bounds | null;
+  focus: (bounds: Bounds) => void;
+}
 interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: Layer[]; isolated: boolean;
   pose?: number;
-  motionBounds?: [Vec3, Vec3];
+  motionBounds?: Bounds;
   onPick: (id: string) => void;
   onCamera?: (camera: CameraState) => void;
 }
@@ -21,7 +26,8 @@ export function sourceToWorld([x, y, z]: Vec3): Vec3 { return [x, z, -y]; }
 export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyViewer(props, ref) {
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props); latest.current = props;
-  const runtime = useRef<{ meshes: Map<string, THREE.Mesh>; render: () => void; camera: THREE.PerspectiveCamera; controls: OrbitControls; view: ViewerHandle['view'] } | null>(null);
+  const runtime = useRef<{ render: () => void; camera: THREE.PerspectiveCamera; controls: OrbitControls;
+    view: ViewerHandle['view']; focus: ViewerHandle['focus']; structureBounds: ViewerHandle['structureBounds'] } | null>(null);
   const lastCamera = useRef<CameraState | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -32,6 +38,8 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       if (typeof preset !== 'string') lastCamera.current = structuredClone(preset);
       runtime.current?.view(preset);
     },
+    focus: box => runtime.current?.focus(box),
+    structureBounds: id => runtime.current?.structureBounds(id) ?? null,
   }), []);
 
   useEffect(() => {
@@ -96,6 +104,17 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       const center = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
       const renderedPoses = new Map<string, number>();
+      const setPose = (id: string, mesh: THREE.Mesh) => {
+        const pose = latest.current.pose ?? 0;
+        if (!motion || renderedPoses.get(id) === pose) return;
+        const attribute = mesh.geometry.getAttribute('position');
+        motion.writeWorldPositions(id, pose, attribute.array as Float32Array);
+        attribute.needsUpdate = true;
+        mesh.geometry.computeVertexNormals();
+        mesh.geometry.computeBoundingBox();
+        mesh.geometry.computeBoundingSphere();
+        renderedPoses.set(id, pose);
+      };
       const render = () => {
         if (disposed || frame) return;
         frame = requestAnimationFrame(() => {
@@ -107,16 +126,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
             const material = mesh.material as THREE.MeshStandardMaterial;
             material.color.setHex(selected ? 0x218b85 : colors[structure.layer]);
             material.emissive.setHex(selected ? 0x07332d : 0x000000);
-            const pose = latest.current.pose ?? 0;
-            if (motion && mesh.visible && renderedPoses.get(structure.id) !== pose) {
-              const attribute = mesh.geometry.getAttribute('position');
-              motion.writeWorldPositions(structure.id, pose, attribute.array as Float32Array);
-              attribute.needsUpdate = true;
-              mesh.geometry.computeVertexNormals();
-              mesh.geometry.computeBoundingBox();
-              mesh.geometry.computeBoundingSphere();
-              renderedPoses.set(structure.id, pose);
-            }
+            if (mesh.visible) setPose(structure.id, mesh);
           }
           renderer!.render(scene, camera);
           canvas.dataset.triangles = String(renderer!.info.render.triangles);
@@ -159,6 +169,25 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         if (!applyingView) latest.current.onCamera?.(lastCamera.current);
         render();
       };
+      const structureBounds: ViewerHandle['structureBounds'] = id => {
+        const mesh = meshes.get(id);
+        if (!mesh || renderer!.getContext().isContextLost()) return null;
+        setPose(id, mesh);
+        const box = mesh.geometry.boundingBox!;
+        return [box.min.toArray() as Vec3, box.max.toArray() as Vec3];
+      };
+      const focus: ViewerHandle['focus'] = ([min, max]) => {
+        if (renderer!.getContext().isContextLost()) return;
+        const box = new THREE.Box3(new THREE.Vector3().fromArray(min), new THREE.Vector3().fromArray(max));
+        const target = box.getCenter(new THREE.Vector3());
+        const radius = box.getSize(new THREE.Vector3()).length() / 2;
+        const direction = camera.position.clone().sub(controls!.target).normalize();
+        const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+        const cone = Math.min(halfFov, Math.atan(Math.tan(halfFov) * camera.aspect));
+        const distance = Math.max(controls!.minDistance, radius / Math.sin(cone) * 1.1);
+        view({ position: target.clone().addScaledVector(direction, distance).toArray() as Vec3,
+          target: target.toArray() as Vec3 });
+      };
       controls.addEventListener('change', remember);
       let pointer: { x: number; y: number } | null = null;
       const down = (e: PointerEvent) => { pointer = { x: e.clientX, y: e.clientY }; };
@@ -174,7 +203,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       const lost = (e: Event) => { e.preventDefault(); setReady(false); setError('3D 연결이 중단되었습니다. 선택과 카메라를 보존했습니다. 다시 시도하거나 구조 목록과 설명을 이용하세요.'); };
       canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointerup', up); canvas.addEventListener('webglcontextlost', lost);
       cleanups.push(() => { canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('webglcontextlost', lost); });
-      runtime.current = { meshes, render, camera, controls, view };
+      runtime.current = { render, camera, controls, view, focus, structureBounds };
       resize = new ResizeObserver(() => {
         const width = container.clientWidth; const height = container.clientHeight;
         if (!width || !height) return;

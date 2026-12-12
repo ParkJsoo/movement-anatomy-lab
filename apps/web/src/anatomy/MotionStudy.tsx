@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
-import { LAYERS, type Layer, type Vec3 } from './content';
-import { loadCatalog, loadMotion, matchingFrame, phaseForFrame, type MotionClip, type Study } from './motion';
+import { LAYERS, type Layer } from './content';
+import { loadCatalog, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
 import { PhysiologyLessons } from './PhysiologyLessons';
 import type { CameraState } from './scene';
@@ -86,6 +86,7 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
   const playbackStart = useRef(0);
   const [variant, setVariant] = useState<0 | 1>(0);
   const [compare, setCompare] = useState(false);
+  const [isolated, setIsolated] = useState(false);
   const [layers, setLayers] = useState<Layer[]>(allLayers);
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -93,10 +94,7 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
   const second = useRef<ViewerHandle>(null);
   const camera = useRef<CameraState | null>(null);
   const refs = [first, second] as const;
-  const motionBounds = useMemo<[Vec3, Vec3]>(() => {
-    const [a, b] = clips.map(clip => clip.bounds);
-    return [a[0].map((n, i) => Math.min(n, b[0][i])) as Vec3, a[1].map((n, i) => Math.max(n, b[1][i])) as Vec3];
-  }, [clips]);
+  const motionBounds = useMemo(() => mergeBounds(clips[0].bounds, clips[1].bounds), [clips]);
   const master = clips[variant];
   const starts = study.clips[variant].starts;
   const lastFrame = master.frameCount - 1;
@@ -143,15 +141,30 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
     setSelected(id);
     if (!layers.includes(structure.layer)) setLayers([...layers, structure.layer]);
   };
+  const clearSelection = () => { setSelected(null); setIsolated(false); };
   const setCamera = (preset: ViewPreset) => {
     refs[variant].current?.view(preset);
     rememberAngle();
     if (camera.current) refs[1 - variant].current?.view(camera.current);
   };
+  const zoomSelection = () => {
+    if (!selection) return;
+    setPlaying(false);
+    const visible = shown.flatMap(index => {
+      const viewer = refs[index].current;
+      const box = viewer?.structureBounds(selection.id);
+      return viewer && box ? [{ index, viewer, box }] : [];
+    });
+    const primary = visible.find(item => item.index === variant) ?? visible[0];
+    if (!primary) return;
+    primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds));
+    camera.current = primary.viewer.camera();
+    if (camera.current) refs[1 - primary.index].current?.view(camera.current);
+  };
   const save = () => {
     try {
       const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
-        frame, variant, compare, selected, layers, camera: refs[variant].current?.camera() ?? camera.current };
+        frame, variant, compare, selected, isolated, layers, camera: refs[variant].current?.camera() ?? camera.current };
       validateMotionScene(scene, study, clips);
       localStorage.setItem(MOTION_SCENE_KEY, JSON.stringify(scene));
       setNotice('이 브라우저에 운동 장면을 저장했습니다.');
@@ -163,7 +176,7 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
       if (!stored) { setNotice('이 브라우저에 저장한 운동 장면이 없습니다.'); return; }
       const scene = validateMotionScene(JSON.parse(stored), study, clips);
       setPlaying(false); setFrame(scene.frame); setVariant(scene.variant); setCompare(scene.compare);
-      setLayers(scene.layers); setSelected(scene.selected);
+      setLayers(scene.layers); setSelected(scene.selected); setIsolated(scene.isolated ?? false);
       camera.current = scene.camera;
       if (camera.current) refs.forEach(ref => ref.current?.view(camera.current!));
       setNotice('저장한 버전의 장면을 열었습니다.');
@@ -178,11 +191,11 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
           rememberAngle();
           if (index !== variant) { setPlaying(false); setFrame(otherFrame(index)); }
           setCompare(false); setVariant(index === 0 ? 0 : 1);
-          if (!clips[index].structures.some(s => s.id === selected)) setSelected(null);
+          if (!clips[index].structures.some(s => s.id === selected)) clearSelection();
         }}>{source.label}</button>)}
       <button aria-pressed={compare} onClick={() => {
         rememberAngle();
-        if (compare && !clips[variant].structures.some(s => s.id === selected)) setSelected(null);
+        if (compare && !clips[variant].structures.some(s => s.id === selected)) clearSelection();
         setCompare(!compare);
       }}>두 조건 비교</button>
     </div>
@@ -206,8 +219,9 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
     <div className={`motion-viewers${compare ? ' comparing' : ''}`}>
       {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
         <h2>{study.clips[index].label}</h2><p>{study.clips[index].condition}</p>
+        {isolated && !clips[index].structures.some(s => s.id === selected) && <p>이 장면에는 선택한 구조가 없습니다.</p>}
         <AnatomyViewer asset={clips[index]} motionBounds={motionBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
-          layers={layers} isolated={false} onPick={pick} ref={refs[index]}
+          layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
           onCamera={angle => { camera.current = angle; refs[1 - index].current?.view(angle); }} />
       </section>)}
     </div>
@@ -223,13 +237,18 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
       <section className="motion-structures"><h2>해부 구조</h2>
         <fieldset><legend>표시층</legend>{allLayers.map(layer => <label key={layer}><input type="checkbox"
           checked={layers.includes(layer)} onChange={() => {
-            if (layers.includes(layer) && selection?.layer === layer) setSelected(null);
+            if (layers.includes(layer) && selection?.layer === layer) clearSelection();
             setLayers(layers.includes(layer) ? layers.filter(item => item !== layer) : [...layers, layer]);
           }} />{LAYERS[layer]}</label>)}</fieldset>
-        <label>강조할 구조 <select value={selected ?? ''} onChange={event => event.target.value ? pick(event.target.value) : setSelected(null)}>
+        <label>강조할 구조 <select value={selected ?? ''} onChange={event => event.target.value ? pick(event.target.value) : clearSelection()}>
           <option value="">선택 없음</option>
           {structures.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}
         </select></label>
+        <div className="motion-controls">
+          <button disabled={!selection} onClick={zoomSelection}>선택 구조 확대</button>
+          <button disabled={!selection} aria-pressed={isolated} onClick={() => setIsolated(!isolated)}>선택만 보기</button>
+          <button onClick={() => { setLayers(allLayers); setIsolated(false); setCamera('fit'); }}>전체 구조 보기</button>
+        </div>
         <p>청록색은 선택한 구조를 표시합니다.</p>
       </section>
     </div>

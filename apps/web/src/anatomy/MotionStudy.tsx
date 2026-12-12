@@ -3,6 +3,7 @@ import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyView
 import { LAYERS, type Layer } from './content';
 import { assertStudyStructureNotes, loadCatalog, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
+import { MotionPlayback } from './MotionPlayback';
 import { PhysiologyLessons } from './PhysiologyLessons';
 import { StudyDirectory, studyPath } from './StudyDirectory';
 import type { CameraState } from './scene';
@@ -85,7 +86,6 @@ function LoadedStudy({ study, url }: { study: Study; url: URL }) {
 function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, MotionClip] }) {
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const playbackStart = useRef(0);
   const [variant, setVariant] = useState<0 | 1>(0);
   const [compare, setCompare] = useState(false);
   const [isolated, setIsolated] = useState(false);
@@ -109,28 +109,6 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
   const linkedStructures = structures.filter(structure => step.structureNotes?.some(note => note.structureId === structure.id));
   const note = step.structureNotes?.find(note => note.structureId === selection?.id);
   const seek = (next: number) => { setPlaying(false); setFrame(Math.max(0, Math.min(lastFrame, next))); };
-
-  useEffect(() => {
-    if (!playing) return;
-    let animation = 0;
-    let origin: number | undefined;
-    const firstFrame = playbackStart.current;
-    const tick = (now: number) => {
-      origin ??= now;
-      const next = Math.min(lastFrame, firstFrame + Math.floor((now - origin) * master.fps / 1000));
-      setFrame(next);
-      if (next < lastFrame) animation = requestAnimationFrame(tick);
-      else setPlaying(false);
-    };
-    animation = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animation);
-  }, [playing, master.fps, lastFrame]);
-
-  useEffect(() => {
-    const pauseWhenHidden = () => { if (document.hidden) setPlaying(false); };
-    document.addEventListener('visibilitychange', pauseWhenHidden);
-    return () => document.removeEventListener('visibilitychange', pauseWhenHidden);
-  }, []);
 
   const rememberAngle = () => { camera.current = refs[variant].current?.camera() ?? camera.current; };
   useEffect(() => {
@@ -207,20 +185,8 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
     <div className="motion-controls" aria-label="관찰 각도">
       {viewPresets.map(([preset, label]) => <button key={preset} onClick={() => setCamera(preset)}>{label}</button>)}
     </div>
-    <div className="motion-controls motion-playback" aria-label="재생과 시점">
-      <button onClick={() => {
-        if (!playing) {
-          playbackStart.current = frame === lastFrame ? 0 : frame;
-          setFrame(playbackStart.current);
-        }
-        setPlaying(!playing);
-      }}>{playing ? '정지' : '재생'}</button>
-      <button onClick={() => seek(frame - 1)} disabled={frame === 0}>이전 프레임</button>
-      <button onClick={() => seek(frame + 1)} disabled={frame === lastFrame}>다음 프레임</button>
-      <label className="motion-scrub">재생 위치 <input type="range" min={0} max={lastFrame} value={frame}
-        aria-valuetext={`${study.phases[phase].label}, ${frame + 1} / ${lastFrame + 1} 프레임`}
-        onChange={event => seek(Number(event.target.value))} /></label>
-    </div>
+    <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
+      comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
     <div className={`motion-viewers${compare ? ' comparing' : ''}`}>
       {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
         <h2>{study.clips[index].label}</h2><p>{study.clips[index].condition}</p>

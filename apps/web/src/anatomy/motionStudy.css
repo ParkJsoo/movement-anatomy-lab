@@ -22,9 +22,13 @@
 .motion-view p { padding-bottom: 12px; line-height: 1.6; }
 .motion-view .support-reference { padding-top: 0; font-size: 14px; color: #79501b; }
 .motion-view .anatomy-viewer-shell { margin-top: auto; }
+.motion-view .anatomy-viewer-note { position: static; padding: 6px 14px 10px; }
+.motion-view .anatomy-viewer-note br { display: none; }
+.motion-view .anatomy-viewer-note span { margin-left: 8px; font-size: 12px; color: inherit; }
 .motion-view .anatomy-canvas { height: clamp(310px, 52vh, 520px); }
-.motion-scrub { display: flex; flex: 1 1 250px; align-items: center; gap: 10px; }
-.motion-scrub input { flex: 1; min-width: 0; accent-color: #267861; }
+.motion-options { font-size: 14px; }
+.motion-scrub { display: grid; flex: 1 1 250px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.motion-scrub input { width: 100%; margin: 0; height: 24px; min-width: 0; accent-color: #267861; }
 .motion-details { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin: 20px 0; }
 .motion-details section { background: white; padding: 16px; border-radius: 8px; border: 1px solid #d4ded3; }
 .motion-details p { margin: 10px 0 0; line-height: 1.7; }
@@ -38,7 +42,11 @@
 .motion-attribution h2 { font-size: 14px; }
 .motion-attribution p { margin: 4px 0 10px; }
 @media (max-width: 720px) {
-  .motion-playback { position: sticky; top: 0; z-index: 1; padding: 8px 0; background: #f7f8f4; }
+  .motion-playback { position: sticky; top: 0; z-index: 1; gap: 4px; padding: 6px 0; background: #f7f8f4; }
+  .motion-view { scroll-margin-top: 68px; }
+  .motion-playback .motion-scrub { flex-basis: 138px; font-size: 12px; }
+  .motion-nudge span { display: none; }
+  .motion-controls .motion-nudge { padding: 0; min-width: 44px; font-size: 22px; }
   .motion-viewers.comparing, .motion-details { grid-template-columns: 1fr; }
   .motion-view .anatomy-canvas { height: 340px; }
   .motion-controls button { min-height: 44px; }

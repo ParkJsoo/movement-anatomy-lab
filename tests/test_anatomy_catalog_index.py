@@ -134,3 +134,15 @@ def test_muscle_alias_matches_only_the_reviewed_head(key, target, layer, name):
     for wrong in ("왼쪽 " + name, "오른쪽 " + name.split("(")[0] + "(다른 갈래)"):
         with pytest.raises(ValueError):
             index["match"]([row | {"name": wrong}], combined)
+
+
+@pytest.mark.parametrize("key, target, name", [
+    ("Z_sternumBody", "FJ3178", "복장뼈몸통"),
+    ("Z_xiphoidProcess", "FJ3153", "칼돌기"),
+])
+def test_distinct_sternal_parts(key, target, name):
+    row = {"id": key, "name": name, "sourceLayer": "bones"}
+    assert index["match"]([row], atlas) == {target: key}
+    for invalid in [{"name": "복장뼈자루"}, {"sourceLayer": "cartilage"}]:
+        with pytest.raises(ValueError):
+            index["match"]([row | invalid], atlas)

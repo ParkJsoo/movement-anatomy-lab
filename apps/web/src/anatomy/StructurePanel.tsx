@@ -45,7 +45,7 @@ export function StructurePanel({ display, change, atlasId, leave, study, phase, 
           onClick={() => seek(i)}>{study.phases[i].label} 설명</button>)}</div>
       </> : <p>이 구조는 단계별 설명이 없습니다.</p>}
       {(selection.layer === 'deep' || selection.layer === 'superficial') &&
-        <MuscleAttachment id={atlasId} />}
+        <MuscleAttachment id={atlasId} motion={selection} />}
       <div className="motion-controls">
         <button onClick={() => zoom([selection.id])}>선택 구조 확대</button>
         <button aria-pressed={isolated} onClick={isolate}>선택만 보기</button>

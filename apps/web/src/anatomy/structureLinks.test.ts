@@ -60,3 +60,10 @@ it.each([
   expect(atlasFor(source('a',{[atlas]:'UM_quadricepsTendon'}),'UM_quadricepsTendon')).toBeUndefined();
   expect(studiesFor([linked], atlas+'M')).toEqual([]);
 });
+
+it('서로 다른 자산에서 복장뼈몸통과 칼돌기를 각각 연결하고 뒤바뀐 색인을 거부한다', () => {
+  const paired = source('a', {FJ3178:'Z_sternumBody', FJ3153:'Z_xiphoidProcess'});
+  expect(atlasFor(paired,'Z_sternumBody')).toBe('FJ3178');
+  expect(atlasFor(paired,'Z_xiphoidProcess')).toBe('FJ3153');
+  expect(atlasFor(source('a',{FJ3153:'Z_sternumBody'}),'Z_sternumBody')).toBeUndefined();
+});

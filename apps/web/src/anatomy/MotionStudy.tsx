@@ -219,7 +219,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived }:
   };
   const snapshot = () => {
     const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
-        frame, variant, compare, selected, isolated, layers, muscleReference:muscleReference(atlasId),
+        frame, variant, compare, selected, isolated, layers, muscleReference:muscleReference(atlasId,selection),
         ...(display.hidden.length || display.faded.length ? {
           display:{hidden:[...display.hidden].sort(), faded:[...display.faded].sort()},
         } : {}), camera: refs[variant].current?.camera() ?? camera.current };

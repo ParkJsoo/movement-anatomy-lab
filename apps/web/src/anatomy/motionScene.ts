@@ -1,4 +1,4 @@
-import { muscleFact } from './muscleFacts';
+import { motionMuscleFact, type MuscleSurface } from './muscleFacts';
 import { selectionOnMap } from './structureLinks';
 import { validDisplay, type Display } from './surfaceDisplay';
 import type { Vec3 } from './content';
@@ -17,9 +17,9 @@ export interface MotionScene {
   camera: CameraState | null;
 }
 
-export function muscleReference(atlasId: string | null | undefined) {
-  const fact = muscleFact(atlasId);
-  return fact ? JSON.stringify([atlasId, fact]) : undefined;
+export function muscleReference(atlasId: string | null | undefined, motion?: MuscleSurface) {
+  const fact = motionMuscleFact(motion, atlasId);
+  return fact ? JSON.stringify([atlasId ?? motion?.id, fact]) : undefined;
 }
 
 function vector(value: unknown): value is Vec3 {
@@ -99,7 +99,9 @@ export function validateMotionScene(value: unknown, study: Study, clips: [Motion
     throw new Error('저장한 구조별 표시 설정이 현재 장면과 다릅니다.');
   if (scene.muscleReference !== undefined) {
     const id = scene.selected && selectionOnMap(study, clips, scene.compare ? [0,1] : [scene.variant], scene.selected);
-    if (!id || scene.muscleReference !== muscleReference(id))
+    // The comparison panel keeps the last instance of a shared surface.
+    const selection = visible.flatMap(clip => clip.structures).filter(s => s.id === scene.selected).at(-1);
+    if (!selection || scene.muscleReference !== muscleReference(id, selection))
       throw new Error('저장한 근육 설명의 판본이 다릅니다. 기존 장면은 보존됩니다.');
   }
   const camera = scene.camera;

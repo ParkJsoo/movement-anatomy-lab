@@ -1,7 +1,7 @@
-import { muscleFact } from './muscleFacts';
+import { motionMuscleFact, type MuscleSurface } from './muscleFacts';
 
-export function MuscleAttachment({id}: {id?: string | null}) {
-  const fact = muscleFact(id);
+export function MuscleAttachment({id, motion}: {id?: string | null; motion?: MuscleSurface}) {
+  const fact = motionMuscleFact(motion,id);
   if (!fact) return null;
   return <details className="muscle-attachment">
     <summary>기시·정지와 기능</summary>

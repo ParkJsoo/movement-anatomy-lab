@@ -1,4 +1,4 @@
-import { muscleFact } from './muscleFacts';
+import { muscleFact, motionMuscleFact } from './muscleFacts';
 import { depthFocus, depthGroups, depthView } from './muscleDepth';
 import { readFileSync } from 'node:fs';
 import { useEffect, type ComponentProps } from 'react';
@@ -42,7 +42,7 @@ describe('전신 구조 검색', () => {
 
   it('근육 정보가 있는 좌우 표면의 이름과 갈래, 자료 링크를 확인한다', () => {
     const supported = items.filter(item => muscleFact(item.id));
-    expect(supported).toHaveLength(68);
+    expect(supported).toHaveLength(76);
     for (const item of supported) {
       const card = muscleFact(item.id)!;
       expect(item.layer).toBe('muscle');
@@ -52,6 +52,20 @@ describe('전신 구조 검색', () => {
     }
     expect(muscleFact('FJ3365')).toBeUndefined();
     expect(muscleFact('constructor')).toBeUndefined();
+  });
+
+  it('지도에 없는 몸통 근육은 운동의 표면 이름과 좌우가 모두 일치해야 설명한다', () => {
+    for (const [key, part] of [['rectusAbdominis','배곧은근'], ['internalOblique','배속빗근 가쪽 부분'],
+      ['quadratusLumborum','허리네모근']]) {
+      for (const [side, prefix] of [['R','오른쪽'], ['L','왼쪽']]) {
+        const id = 'Z_' + key + '_' + side;
+        const name = prefix + ' ' + part;
+        expect(muscleFact(id)).toBeUndefined();
+        expect(motionMuscleFact({id, layer:'deep', name})?.name).toBe(name);
+        expect(motionMuscleFact({id, layer:'deep', name:part})).toBeUndefined();
+        expect(motionMuscleFact({id, layer:'deep', name:(side === 'R' ? '왼쪽 ' : '오른쪽 ') + part})).toBeUndefined();
+      }
+    }
   });
 
   it('좌우, 갈래, 구용어와 척추 번호를 구분한다', () => {

@@ -218,6 +218,15 @@ describe('운동 클립', () => {
     expect(validateMotionScene(withCard,indexedStudy,[a,glute])).toEqual(withCard);
     expect(() => validateMotionScene({...withCard,muscleReference:muscleReference('FJ1419')},indexedStudy,[a,glute])).toThrow(/판본/);
     expect(() => validateMotionScene(withCard,study,[a,glute])).toThrow(/판본/);
+    const abdomen = {...b.structures[0],id:'Z_rectusAbdominis_R',name:'오른쪽 배곧은근',layer:'deep' as const};
+    const trunk = {...b, structures:[abdomen]};
+    const saved = {...scene,selected:abdomen.id,layers:['deep'],muscleReference:muscleReference(null,abdomen)};
+    expect(saved.muscleReference).toContain('두덩결합');
+    expect(validateMotionScene(saved,study,[a,trunk])).toEqual(saved);
+    expect(() => validateMotionScene({...saved,muscleReference:'old'},study,[a,trunk])).toThrow(/판본/);
+    const renamed = {...trunk, structures:[{...abdomen,name:'왼쪽 배곧은근'}]};
+    expect(() => validateMotionScene(saved,study,[{...a,structures:[abdomen]},renamed])).toThrow(/판본/);
+    expect(validateMotionScene({...saved,muscleReference:undefined},study,[a,trunk]).selected).toBe(abdomen.id);
     const display = { hidden:['A'], faded:['B'] };
     expect(validateMotionScene({ ...scene, display }, study, [a,b]).display).toEqual(display);
     for (const bad of [null, {}, { ...display, hidden:['A','A'] }, { ...display, faded:['A'] },

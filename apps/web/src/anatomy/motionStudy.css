@@ -20,6 +20,7 @@
 .motion-view h2, .motion-view p { margin: 0; padding: 10px 16px 0; }
 .motion-view h2, .motion-details h2 { font-size: 17px; }
 .motion-view p { padding-bottom: 12px; line-height: 1.6; }
+.motion-view .support-reference { padding-top: 0; font-size: 14px; color: #79501b; }
 .motion-view .anatomy-viewer-shell { margin-top: auto; }
 .motion-view .anatomy-canvas { height: clamp(310px, 52vh, 520px); }
 .motion-scrub { display: flex; flex: 1 1 250px; align-items: center; gap: 10px; }

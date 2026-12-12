@@ -64,6 +64,17 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       canvas.setAttribute('role', 'img');
       container.appendChild(canvas);
       const scene = new THREE.Scene();
+      const guide = new THREE.Group();
+      if (motion?.supportReference) {
+        const points = motion.supportReference.map(point => new THREE.Vector3(...point));
+        const geometry = new THREE.BufferGeometry().setFromPoints(points);
+        const line = new THREE.LineBasicMaterial({ color: 0x875517 });
+        const markers = new THREE.PointsMaterial({ color: 0x875517, size: 6, sizeAttenuation: false });
+        geometries.push(geometry);
+        materials.push(line, markers);
+        guide.add(new THREE.Line(geometry, line), new THREE.Points(geometry, markers));
+        scene.add(guide);
+      }
       const camera = new THREE.PerspectiveCamera(35, 1, 1, 20000);
       controls = new OrbitControls(camera, canvas);
       controls.enableDamping = false;
@@ -128,6 +139,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
             material.emissive.setHex(selected ? 0x07332d : 0x000000);
             if (mesh.visible) setPose(structure.id, mesh);
           }
+          guide.visible = !latest.current.isolated;
           renderer!.render(scene, camera);
           canvas.dataset.triangles = String(renderer!.info.render.triangles);
         });

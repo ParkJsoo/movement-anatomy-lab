@@ -25,6 +25,7 @@ export interface MotionStructure { id: string; name: string; layer: Layer; count
 export interface MotionClip {
   identity: MotionIdentity; frameCount: number; fps: number; structures: MotionStructure[];
   bounds: Bounds;
+  supportReference?: [Vec3, Vec3];
   writeWorldPositions: (id: string, frame: number, output: Float32Array) => void;
 }
 
@@ -133,6 +134,18 @@ export async function loadCatalog(url: URL, signal: AbortSignal) {
   return parseCatalog(await (await fetchFile(packUrl(url, url.href), signal)).json());
 }
 
+// Fixed heel and forefoot landmarks in unscaled source millimetres.
+function supportReference(value: unknown): MotionClip['supportReference'] {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length !== 2 ||
+      !value.every(p => Array.isArray(p) && p.length === 3 &&
+        p.every(v => typeof v === 'number' && Math.abs(v) <= maxCoordinateMm)) ||
+      value[0][2] !== value[1][2] || (value[0][0] === value[1][0] && value[0][1] === value[1][1]))
+    throw new Error('발 지지 기준점이 올바르지 않습니다.');
+  const world = ([x, y, z]: number[]): Vec3 => [x, z, -y];
+  return [world(value[0]), world(value[1])];
+}
+
 export function decodeMotion(source: MotionSource, manifest: unknown, topology: unknown, buffer: ArrayBuffer): MotionClip {
   if (!isRecord(manifest) ||
     !identity(manifest.identity) || !sameIdentity(source.identity, manifest.identity) ||
@@ -141,6 +154,7 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
     !Array.isArray(topology) || !topology.length || buffer.byteLength > maxPackBytes)
     throw new Error('클립의 버전·좌표·단계 정보가 올바르지 않습니다.');
   const { identity: version, frameCount, fps, coordinateScale } = manifest;
+  const reference = supportReference(manifest.supportReferenceMm);
   const quantized = manifest.schemaVersion === 1 && manifest.layout === integerLayout;
   const precise = manifest.schemaVersion === 2 && manifest.layout === floatLayout && coordinateScale === 1;
   if (!quantized && !precise) throw new Error('지원하지 않는 클립 좌표 형식입니다.');
@@ -179,8 +193,9 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
     min[1] = Math.min(min[1], y); max[1] = Math.max(max[1], y);
     min[2] = Math.min(min[2], z); max[2] = Math.max(max[2], z);
   }
+  // Keep camera framing tied to anatomy even for a misplaced reference plane.
   return {
-    identity: version, frameCount, fps, structures, bounds: [min, max],
+    identity: version, frameCount, fps, structures, bounds: [min, max], supportReference: reference,
     writeWorldPositions(id, frame, output) {
       const record = offsets.get(id);
       if (!record || !Number.isInteger(frame) || frame < 0 || frame >= frameCount || output.length !== record.components)

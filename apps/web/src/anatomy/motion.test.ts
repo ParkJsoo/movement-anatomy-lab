@@ -27,6 +27,27 @@ const samples = () => {
 };
 
 describe('운동 클립', () => {
+  it('고정된 발 지지선을 좌표 배율과 무관하게 mm로 읽고 해부 표면의 화면 범위를 유지한다', () => {
+    const supportReferenceMm = [[-72, -44, -77], [-128, -174, -77]];
+    expect(decodeMotion(source, manifest, topology, samples()).supportReference).toBeUndefined();
+    for (const format of [manifest, preciseManifest]) {
+      const buffer = format === manifest ? samples() : new ArrayBuffer(36 * 4);
+      const clip = decodeMotion(source, { ...format, supportReferenceMm }, topology, buffer);
+      expect(clip.supportReference).toEqual([[-72, -77, 44], [-128, -77, 174]]);
+      const bounds = decodeMotion(source, format, topology, buffer).bounds;
+      expect(clip.bounds).toEqual(bounds);
+      const distant = { ...format, supportReferenceMm: [[-72, -44, -32768], [-128, -174, -32768]] };
+      expect(decodeMotion(source, distant, topology, buffer).bounds).toEqual(bounds);
+    }
+  });
+
+  it('형식이 틀리거나 높이가 다르거나 길이가 없는 지지선을 거부한다', () => {
+    const p = [1, 2, 3];
+    for (const supportReferenceMm of [null, [], [p], [p, p], [p, [2, 3, 4]], [p, [1, 3]],
+      [p, [Infinity, 2, 3]], [p, [NaN, 3, 3]], [p, ['2', 3, 3]], [p, [40000, 2, 3]]])
+      expect(() => decodeMotion(source, { ...manifest, supportReferenceMm }, topology, samples())).toThrow(/지지/);
+  });
+
   it('기울어진 부착면 사이의 작은 간격을 구조와 프레임별로 보존한다', () => {
     // The first surface lies on z = x / 2. Rounding both meshes to 1/32 mm
     // moves the second surface through it at x = 0.02 mm.

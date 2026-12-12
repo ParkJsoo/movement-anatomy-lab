@@ -224,6 +224,8 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
     <div className={`motion-viewers${compare ? ' comparing' : ''}`}>
       {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
         <h2>{study.clips[index].label}</h2><p>{study.clips[index].condition}</p>
+        {clips[index].supportReference && !isolated &&
+          <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}
         {isolated && !clips[index].structures.some(s => s.id === selected) && <p>이 장면에는 선택한 구조가 없습니다.</p>}
         <AnatomyViewer asset={clips[index]} motionBounds={motionBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
           layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}

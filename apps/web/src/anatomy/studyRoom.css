@@ -1,11 +1,8 @@
 .study-room { --ink:#174c41; --edge:#d6e1da; word-break:keep-all; overflow-wrap:anywhere; }
-.room-heading, .room-mode, .room-mode button, .room-stage button, .topic-list button { display:flex; align-items:center; gap:7px; }
+.room-heading, .room-stage button, .topic-list button { display:flex; align-items:center; gap:7px; }
 .room-heading { justify-content:space-between; margin:20px 0 16px; flex-wrap:wrap; gap:12px; }
-.room-heading h1 { margin:4px 0 0; font-size:clamp(22px,2vw,30px); line-height:1.25; letter-spacing:-.045em; }
+.room-heading h1 { margin:2px 0 0; font-size:clamp(22px,2vw,30px); line-height:1.25; letter-spacing:-.045em; }
 .room-heading p { color:#536e63; font-size:13px; }
-.room-mode { background:#e7eee7; padding:4px; border-radius:10px; gap:2px; }
-.room-mode button { background:transparent; border-color:transparent; color:#49665a; font-weight:600; }
-.room-mode button[aria-pressed=true] { color:var(--ink); background:white; border-color:white; box-shadow:0 1px 4px #132c2417; }
 .room-grid, .room-tools, .room-rail { display:grid; gap:16px; align-items:start; }
 .room-grid { grid-template-columns:minmax(0,2.15fr) minmax(320px,1fr); }
 .room-tools { margin:16px 0; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
@@ -38,7 +35,6 @@
 .room-rail .motion-phase > p { font-size:16px; }
 .motion-guide { margin:14px 0; padding:12px 14px; border-radius:10px; background:#f0f5f1; }
 .motion-guide p { margin:0; font-size:14px; line-height:1.55; color:#354f46; }
-.motion-guide p + p { margin-top:10px; border-top:1px solid var(--edge); padding-top:10px; }
 .motion-guide strong { display:block; color:var(--ink); margin-bottom:3px; }
 .room-rail .topic-entry > p { font-size:13px; color:#50685e; }
 .topic-list { display:grid; gap:6px; margin-top:12px; }
@@ -55,32 +51,24 @@ body:has(.topic-modal[open]) { overflow:hidden; }
 .room-library .motion-observation { margin-top:0; }
 .room-library > * { max-width:100%; min-width:0; }
 .room-library input { max-width:100%; }
-.presenting .room-grid { grid-template-columns:1fr; }
-.presenting .room-stage .anatomy-canvas { height:clamp(420px,62svh,850px); }
-.presenting .room-rail { grid-template-columns:1.5fr 1fr; }
-.presenting .room-stage .mesh-pin span { font-size:18px; }
-.presenting .room-stage button, .presenting .room-rail .motion-phase > p { font-size:18px; }
 @media(max-width:1020px) {
   .room-grid { grid-template-columns:minmax(0,1fr); }
   .room-rail { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); }
   .study-room button { min-height:44px; }
 }
 @media(max-width:720px) {
-  .room-heading { margin:14px 0 10px; }
+  .room-heading { margin:10px 0; gap:6px; }
   .room-heading p { font-size:12px; }
-  .room-heading .room-mode { flex:1; padding:2px; }
-  .room-mode button { flex:auto; justify-content:center; white-space:nowrap; padding-inline:8px; }
   .room-stage { padding:8px; }
   .room-stage .motion-controls button { font-size:13px; padding:6px 9px; }
   .room-stage .motion-nudge { font-size:19px; }
   .room-stage .anatomy-canvas { height:clamp(280px,38svh,430px); }
-  .presenting .room-stage .anatomy-canvas { height:clamp(320px,53svh,620px); }
   .room-stage .comparing { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
   .room-stage .comparing h2 { font-size:14px; padding:8px 4px 0; }
   .room-stage .comparing .anatomy-viewer-note { display:none; }
   .room-stage .comparing .mesh-pin span { font-size:11px; }
   .room-stage .comparing .motion-view > p { padding:6px; font-size:12px; }
-  .room-rail, .presenting .room-rail, .room-tools { grid-template-columns:minmax(0,1fr); }
+  .room-rail, .expanded .room-rail, .room-tools { grid-template-columns:minmax(0,1fr); }
   .room-tools, .room-rail, .room-grid { gap:10px; }
   .topic-modal { width:100%; height:100dvh; max-height:100dvh; padding:10px; border-radius:0; }
   .topic-modal .guide-heading { top:-10px; padding-block:8px; }
@@ -94,6 +82,76 @@ body:has(.topic-modal[open]) { overflow:hidden; }
 @media(max-width:720px) {
   .room-selection select { min-height:44px; font-size:16px; }
   .room-selection label { flex-basis:100%; }
-  .room-selection button { flex:1; }
+
   .room-stage .comparing .anatomy-canvas { height:clamp(228px,34svh,360px); }
+}
+
+.room-rail .motion-structures { display:grid; min-width:0; }
+.room-selection select { width:0; font-size:16px; color:#193f36; }
+.room-rail .motion-structure-note { margin-top:0; padding-top:10px; line-height:1.55; }
+.room-rail .motion-structure-note p { margin:6px 0; font-size:15px; }
+.room-rail .motion-structure-note h3 { font-size:18px; margin:3px 0; color:var(--ink); }
+.room-rail .motion-structure-note a { font-size:13px; text-underline-offset:3px; }
+.room-rail .motion-structures fieldset { min-width:0; margin:6px 0 0; padding:2px 0; gap:4px 12px; }
+.room-rail .motion-structures label { min-height:34px; display:flex; align-items:center; }
+.room-rail .motion-structures legend, .room-rail .scene-muscles h2 { font-weight:650; font-size:14px; color:var(--ink); }
+.room-rail .motion-controls { margin:8px 0; }
+.room-rail .motion-structures small, .room-rail .motion-structures .structure-hint { color:#486259; font-size:13px; margin:0; }
+.room-rail .motion-structures .structure-limit { background:#f0f5f1; padding:8px 12px; font-size:14px; margin-bottom:0; border-radius:8px; }
+.room-stage { position:sticky; top:8px; }
+.study-room.expanded { position:fixed; inset:0; z-index:30; background:#f7f8f4; padding:0 2vw 20px; overflow:auto; overscroll-behavior:contain; }
+body:has(.study-room.expanded), body:has(.favorite-list[open]) { overflow:hidden; }
+.anatomy-app:has(.study-room.expanded) > .anatomy-header { display:none; }
+.expanded .room-heading { position:sticky; top:0; background:#f7f8f4; padding:8px 0; margin:0; z-index:5; }
+.expanded .room-grid { grid-template-columns:1fr; }
+.expanded .room-stage { position:static; }
+.expanded .room-rail { grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); }
+.expanded .room-stage .anatomy-canvas { height:clamp(320px,60dvh,930px); }
+@media(max-width:1020px), (max-height:880px) {
+  .room-stage { position:static; }
+}
+@media(max-width:1020px) {
+  .room-rail .motion-structures label { min-height:44px; }
+}
+@media(max-width:720px) {
+  .room-stage .motion-view .anatomy-viewer-note { display:none; }
+  .room-stage .motion-view > p { padding:6px 10px; }
+  .room-transport { margin:4px 0; gap:0; }
+  .room-stage .motion-playback { padding:2px 0; }
+  .room-stage .motion-options { gap:0; }
+  .room-stage .motion-options > span { font-size:12px; }
+  .room-stage .motion-controls[aria-label="관찰 각도"] { padding-top:4px; }
+  .room-stage .motion-controls[aria-label="관찰 각도"] button { min-width:44px; }
+  .expanded .room-stage .anatomy-canvas { height:clamp(250px,53dvh,560px); }
+  .room-rail > section { padding:12px; }
+}
+
+.quick-note { display:none; }
+.scene-jumps { display:flex; gap:6px; flex-wrap:wrap; }
+.scene-jumps button { color:var(--ink); font-weight:600; background:#eef4ef; border-color:#d2e0d7; }
+@media(min-width:1021px) {
+  .study-room:not(.expanded) .scene-jumps button:nth-child(-n+2) { display:none; }
+  .study-room:not(.expanded) .scene-jumps { position:absolute; top:12px; right:12px; }
+  .study-room:not(.expanded) .room-stage { position:relative; }
+  .study-room:not(.expanded) .room-stage .motion-controls[aria-label="운동 조건"] { padding-right:128px; }
+}
+@media(min-width:1021px) and (min-height:985px) {
+  .study-room:not(.expanded) .room-stage { position:sticky; }
+}
+@media(max-width:1020px) {
+  .room-transport .quick-note { display:grid; order:1; gap:3px; font-size:14px; line-height:1.45; padding:8px 10px; border-radius:8px; background:#edf5f1; }
+  .quick-note p { margin:0; }
+  .room-transport .motion-playback { order:2; }
+  .room-transport .motion-options { order:-1; }
+  .scene-jumps { margin-top:6px; }
+  .scene-jumps button { flex:auto; }
+  .room-stage .anatomy-canvas { height:clamp(260px,37svh,445px); }
+  .room-heading h1 { font-size:21px; }
+}
+@media(max-width:720px) {
+  .motion-main .anatomy-heading { flex-direction:row; align-items:center; }
+  .motion-main .anatomy-heading h1 { font-size:23px; }
+  .room-stage .comparing .anatomy-canvas { height:clamp(220px,31svh,325px); }
+  .room-heading > div:first-child { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .room-heading > div:first-child p { order:1; }
 }

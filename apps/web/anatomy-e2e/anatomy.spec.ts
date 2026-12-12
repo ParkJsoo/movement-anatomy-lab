@@ -214,20 +214,26 @@ test('정상과 변화의 동기 회전, 이름표와 단계 전환', async ({ p
   await expect(page.getByRole('heading', { name: '반월상연골 손상' })).toBeVisible();
 });
 
+async function openFavorite(page: Page) {
+  await page.getByRole('button', { name: /^즐겨찾기 / }).click();
+  await page.getByRole('dialog', { name: '즐겨찾기' }).getByRole('link').first().click();
+  await page.locator('.motion-view [data-ready=true]').first().waitFor();
+}
+
 test('운동에서 부상 모형을 열고 닫을 때 멈춘 비교 장면이 유지된다', async ({ page }) => {
   test.skip(!process.env.ANATOMY_STUDY_TEST, '뒤꿈치 들기 카탈로그를 연결한 환경에서 실행');
   await page.goto('/anatomy/studies?study=heel-raise');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const save = async () => {
     await button('장면 저장').click();
-    return page.evaluate(() => JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!));
+    return page.evaluate(() => JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene);
   };
-  await button('수업 보기').click();
+  await button('전체화면').click();
   await button('두 조건 비교').click();
   await button('옆').click();
   await button('재생').click();
   await expect(page.getByRole('slider')).not.toHaveValue('0');
-  await page.getByLabel('강조할 구조').selectOption('FJ1405');
+  await page.getByLabel('구조 찾기').selectOption('FJ1405');
   await expect(button('재생')).toBeVisible();
   await expect(page.locator('.motion-view .mesh-pin:visible')).toHaveCount(2);
   await button('선택만 보기').click();
@@ -243,7 +249,7 @@ test('운동에서 부상 모형을 열고 닫을 때 멈춘 비교 장면이 �
   await expect(dialog.getByRole('slider')).toHaveValue('0');
   await button('운동으로 돌아가기').click();
   await expect(trigger).toBeFocused();
-  await expect(button('수업 보기')).toHaveAttribute('aria-pressed','true');
+  await expect(button('전체화면 닫기')).toHaveAttribute('aria-pressed','true');
   expect(await save()).toEqual(before);
   await trigger.click();
   await expect(dialog.getByRole('combobox')).toHaveValue('achilles');
@@ -260,7 +266,7 @@ test('좁은 화면에서 비교를 켜면 기본 시점을 다시 맞추고 두
   const distance = async () => {
     await button('장면 저장').click();
     return page.evaluate(() => {
-      const { camera } = JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!);
+      const { camera } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene;
       return Math.hypot(...camera.position.map((v:number,i:number) => v-camera.target[i]));
     });
   };
@@ -285,7 +291,7 @@ test('두 운동의 전체 이동 범위로 손을 맞추고 위에서 본 회�
   const camera = async () => {
     await button('장면 저장').click();
     return page.evaluate(() => {
-      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!).camera;
+      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene.camera;
       return position.map((v: number, i: number) => v-target[i]) as number[];
     });
   };
@@ -299,25 +305,25 @@ test('두 운동의 전체 이동 범위로 손을 맞추고 위에서 본 회�
   await button('전체 맞춤').click();
   expect(Math.hypot(...await camera())).toBeGreaterThan(Math.hypot(...start));
   await button('앞').click();
-  await page.getByLabel('강조할 구조').selectOption('FJ3368');
+  await page.getByLabel('구조 찾기').selectOption('FJ3368');
   expect((await camera())[2]).toBeGreaterThan(start[2]);
-  await page.getByLabel('강조할 구조').selectOption('');
+  await page.getByLabel('구조 찾기').selectOption('');
   await button('앞').click();
   await camera();
   await button('옆').click();
-  await button('저장 장면 열기').click();
-  await page.getByLabel('강조할 구조').selectOption('FJ3368');
+  await openFavorite(page);
+  await page.getByLabel('구조 찾기').selectOption('FJ3368');
   await button('선택만 보기').click();
   await expect(page.locator('.motion-view .mesh-pin:visible')).toHaveCount(2);
   await page.goto('/anatomy/studies?study=trunk-rotation');
   await page.locator('.motion-view [data-ready=true]').waitFor();
-  await expect(page.getByLabel('강조할 구조')).toHaveValue('FJ3154');
-  await page.getByLabel('강조할 구조').selectOption('');
+  await expect(page.getByLabel('구조 찾기')).toHaveValue('FJ3154');
+  await page.getByLabel('구조 찾기').selectOption('');
   const top = await camera();
   expect(top[1]).toBeGreaterThan(Math.hypot(top[0],top[2]));
   await button('옆').click();
-  await button('저장 장면 열기').click();
-  await expect(page.getByLabel('강조할 구조')).toHaveValue('');
+  await openFavorite(page);
+  await expect(page.getByLabel('구조 찾기')).toHaveValue('');
   const restored = await camera();
   top.forEach((v,i) => expect(restored[i]).toBeCloseTo(v,6));
 });
@@ -328,15 +334,15 @@ test('두 조건의 관찰 안내와 비스듬한 시점을 저장하고 복원�
   await page.goto('/anatomy/studies?study=side-hip-abduction');
   await page.locator('.motion-view [data-ready=true]').waitFor();
   const guide = page.getByLabel('운동 관찰 안내');
-  await expect(guide).toContainText('중간볼기근');
-  await expect(guide).not.toContainText('비교할 점');
+  await expect(page.getByLabel('이 장면의 구조')).toContainText('중간볼기근');
+  await expect(guide).toHaveCount(0);
   await button('두 조건 비교').click();
   await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
   await expect(guide).toContainText('비교할 점');
   const inclination = async () => {
     await button('장면 저장').click();
     return page.evaluate(() => {
-      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!).camera;
+      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene.camera;
       return (position[1]-target[1])/(position[2]-target[2]);
     });
   };
@@ -346,9 +352,38 @@ test('두 조건의 관찰 안내와 비스듬한 시점을 저장하고 복원�
   await button('비스듬히').click();
   expect(await inclination()).toBeCloseTo(.85);
   await button('두 조건 비교').click();
-  await expect(guide).not.toContainText('비교할 점');
+  await expect(guide).toHaveCount(0);
   await button('옆').click();
-  await button('저장 장면 열기').click();
+  await openFavorite(page);
   await expect(guide).toContainText('비교할 점');
   expect(await inclination()).toBeCloseTo(.85);
+});
+
+test('운동명 검색, 무릎뼈 선택, 전체화면 복귀와 즐겨찾기 재열기', async ({page}) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST, '스쿼트를 포함한 카탈로그에서 실행');
+  await page.addInitScript(() => Object.defineProperty(document,'fullscreenEnabled',{ value:false }));
+  await page.goto('/anatomy/studies');
+  const button = (name: string) => page.getByRole('button',{name,exact:true});
+  await page.getByRole('searchbox').fill('스쿼트');
+  await page.getByRole('link',{name:/스쿼트/}).click();
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  await expect(page.getByText(/학습 보기|수업 보기|수업 장면/)).toHaveCount(0);
+  await button('최저점').click();
+  await button('두 조건 비교').click();
+  await page.getByLabel('구조 찾기').selectOption('FJ3381');
+  await expect(page.getByRole('region',{name:'선택 구조 설명'})).toContainText('무릎뼈');
+  const frame = await page.getByRole('slider').inputValue();
+  await button('전체화면').click();
+  await expect(button('전체화면 닫기')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button('전체화면')).toBeFocused();
+  await button('장면 저장').click();
+  await button('장면 저장').click();
+  await expect(button('즐겨찾기 1')).toBeVisible();
+  await button('선택 해제').click();
+  await button('시작').click();
+  await openFavorite(page);
+  await expect(page.getByLabel('구조 찾기')).toHaveValue('FJ3381');
+  await expect(page.getByRole('slider')).toHaveValue(frame);
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
 });

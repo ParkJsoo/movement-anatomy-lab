@@ -1,10 +1,11 @@
-import { BookOpen, Presentation, Tag } from 'lucide-react';
-import { ExerciseTopics } from './ExerciseTopics';
+import { Maximize, Minimize, Tag } from 'lucide-react';
+import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
-import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
-import { ClassScenes, classScene } from './ClassScenes';
+import { motionStudyVersion, validateMotionScene, type MotionScene } from './motionScene';
+import { Favorites, favoriteScene } from './Favorites';
+import { StructurePanel } from './StructurePanel';
 import { MotionPlayback } from './MotionPlayback';
 import { SceneQuestions } from './SceneQuestions';
 import type { LessonLink } from './physiology';
@@ -36,8 +37,7 @@ export default function MotionStudy() {
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
       <a href="/anatomy/atlas">전신 지도</a><a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
-      {!study && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div></div>}
-      {!study && <ClassScenes />}
+      {!study && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
       {error && <div role="alert"><p>{error}</p><button onClick={retry}>목록 다시 불러오기</button></div>}
       {!catalog && (!configuredCatalog || error) && <StudyDirectory studies={[]} />}
@@ -75,10 +75,11 @@ function LoadedStudy({ study, url, target }: { study: Study; url: URL; target: E
   if (clips) {
     const item = new URLSearchParams(window.location.search).get('item');
     try {
-      const initial = item === null ? undefined : classScene(study, clips, item);
+      const initial = item !== null || new URLSearchParams(window.location.search).get('saved') === '1'
+        ? favoriteScene(study, clips, item) : undefined;
       return <StudyPlayer target={target} study={study} clips={clips} initial={initial} current={item ?? undefined} />;
     } catch (error) {
-      return <><p role="alert">{errorMessage(error)}</p><ClassScenes /></>;
+      return <><p role="alert">{errorMessage(error)}</p><Favorites /></>;
     }
   }
   if (error) return <div role="alert"><p>{error}</p><button onClick={() => setAttempt(attempt + 1)}>장면 다시 불러오기</button></div>;
@@ -91,14 +92,15 @@ function StudyPlayer({ study, clips, initial, current, target }: {
 }) {
   const [frame, setFrame] = useState(initial?.frame ?? (target ? study.clips[target.variant].starts[target.phase] : 0));
   const [labels, setLabels] = useState(true);
-  const [present, setPresent] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? target?.variant ?? 0);
   const [compare, setCompare] = useState(initial?.compare ?? false);
   const [isolated, setIsolated] = useState(initial?.isolated ?? false);
   const [layers, setLayers] = useState<MotionLayer[]>(initial?.layers ?? allLayers);
   const [selected, setSelected] = useState<string | null>(initial ? initial.selected : study.initialStructure ?? null);
-  const [notice, setNotice] = useState('');
+  const room = useRef<HTMLDivElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
   const [requestedLesson, setRequestedLesson] = useState<LessonLink | null>(null);
   const [jumpId, setJumpId] = useState(0);
   const viewers = useRef<HTMLDivElement>(null);
@@ -127,8 +129,11 @@ function StudyPlayer({ study, clips, initial, current, target }: {
   const step = study.phases[phase];
   const fragment = exerciseFragment({ study, variant, phase });
   const linkedStructures = structures.filter(structure => step.structureNotes?.some(note => note.structureId === structure.id));
-  const note = step.structureNotes?.find(note => note.structureId === selection?.id);
-  const seek = (next: number) => { setPlaying(false); setFrame(Math.max(0, Math.min(lastFrame, next))); };
+  const seek = (next: number) => {
+    setPlaying(false);
+    setFrame(Math.max(0, Math.min(lastFrame, next)));
+    viewers.current?.scrollIntoView({block:'nearest'});
+  };
 
   const rememberAngle = () => { camera.current = refs[variant].current?.camera() ?? camera.current; };
   useEffect(() => {
@@ -147,7 +152,7 @@ function StudyPlayer({ study, clips, initial, current, target }: {
     });
     if (viewers.current) observer.observe(viewers.current);
     return () => observer.disconnect();
-  }, [compare, variant, present, frameBounds]);
+  }, [compare, variant, expanded, frameBounds]);
 
   const pick = (id: string) => {
     const structure = structures.find(s => s.id === id);
@@ -184,6 +189,7 @@ function StudyPlayer({ study, clips, initial, current, target }: {
     if (!primary) return;
     autoView.current = null;
     primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds));
+    viewers.current?.scrollIntoView({block:'nearest'});
     camera.current = primary.viewer.camera();
     if (camera.current) refs[1 - primary.index].current?.view(camera.current);
   };
@@ -195,34 +201,58 @@ function StudyPlayer({ study, clips, initial, current, target }: {
         frame, variant, compare, selected, isolated, layers, camera: refs[variant].current?.camera() ?? camera.current };
     return validateMotionScene(scene, study, clips);
   };
-  const save = () => {
-    try {
-      const scene = snapshot();
-      localStorage.setItem(MOTION_SCENE_KEY, JSON.stringify(scene));
-      setNotice('이 브라우저에 운동 장면을 저장했습니다.');
-    } catch (error) { setNotice(errorMessage(error)); }
+  const jumpTo = (selector: string) => {
+    setPlaying(false);
+    const section = room.current?.querySelector<HTMLElement>(selector);
+    section?.scrollIntoView({block:'center'});
+    section?.focus({preventScroll:true});
   };
-  const reopen = () => {
-    try {
-      const stored = localStorage.getItem(MOTION_SCENE_KEY);
-      if (!stored) { setNotice('이 브라우저에 저장한 운동 장면이 없습니다.'); return; }
-      const scene = validateMotionScene(JSON.parse(stored), study, clips);
-      setPlaying(false); setFrame(scene.frame); setVariant(scene.variant); setCompare(scene.compare);
-      setLayers(scene.layers); setSelected(scene.selected); setIsolated(scene.isolated ?? false);
-      camera.current = scene.camera;
-      autoView.current = scene.camera ? null : startView;
-      refs.forEach(ref => ref.current?.view(scene.camera ?? startView));
-      setNotice('저장한 버전의 장면을 열었습니다.');
-    } catch (error) { setNotice(errorMessage(error)); }
+  const observation = step.structureNotes?.find(n => n.structureId === selection?.id)?.observation;
+  const title = [study.label, compare ? '두 조건 비교' : study.clips[variant].label,
+    step.label, selection?.name, (frame + 1) + '프레임'].filter(Boolean).join(' · ');
+
+  useEffect(() => {
+    const changed = () => {
+      if (document.fullscreenElement !== room.current) {
+        setExpanded(false);
+        expandButton.current?.focus({ preventScroll: true });
+      }
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && expanded && !document.fullscreenElement && !document.querySelector('dialog[open]'))
+        changed();
+    };
+    document.addEventListener('fullscreenchange', changed);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('fullscreenchange', changed);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [expanded]);
+  const expand = () => {
+    if (expanded) {
+      if (document.fullscreenElement === room.current) void document.exitFullscreen();
+      else setExpanded(false);
+      expandButton.current?.focus({ preventScroll: true });
+      return;
+    }
+    setExpanded(true);
+    room.current?.scrollTo(0,0);
+    if (document.fullscreenEnabled && room.current?.requestFullscreen) void room.current.requestFullscreen().catch(() => {
+      // Keep the same in-page expanded viewer when native fullscreen is denied.
+    });
   };
 
   return <>
-    <div className={'study-room' + (present ? ' presenting' : '')}>
+    <div ref={room} className={'study-room' + (expanded ? ' expanded' : '')}>
       <header className="room-heading">
         <div><p>{study.region}</p><h1>{study.label}</h1></div>
-        <div className="room-mode" role="group" aria-label="화면 구성">
-          <button aria-pressed={!present} onClick={() => setPresent(false)}><BookOpen size={17}/>학습 보기</button>
-          <button aria-pressed={present} onClick={() => setPresent(true)}><Presentation size={17}/>수업 보기</button>
+        <div className="room-actions">
+          <Favorites current={current} capture={{snapshot,title,pause:()=>setPlaying(false)}} />
+          <button ref={expandButton} onClick={expand} aria-pressed={expanded}>
+            {expanded ? <Minimize size={17} aria-hidden /> : <Maximize size={17} aria-hidden />}
+            {expanded ? '전체화면 닫기' : '전체화면'}
+          </button>
         </div>
       </header>
       {target && <p className="linked-entry">연결한 시작 장면 · {study.clips[target.variant].label} · {study.phases[target.phase].label}</p>}
@@ -242,19 +272,6 @@ function StudyPlayer({ study, clips, initial, current, target }: {
               setCompare(!compare);
             }}>두 조건 비교</button>
           </div>
-          <div className="motion-structures room-selection">
-            <label>강조할 구조 <select value={selected ?? ''} onChange={event => event.target.value ? pick(event.target.value) : clearSelection()}>
-              <option value="">구조를 선택하세요</option>
-              {structures.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}
-            </select></label>
-            {selection && <>
-              <button onClick={() => zoom([selection.id])}>선택 구조 확대</button>
-              <button aria-pressed={isolated} onClick={() => {
-                if (!isolated) reveal(selection.id);
-                setIsolated(!isolated);
-              }}>선택만 보기</button>
-            </>}
-          </div>
           <div ref={viewers} className={`motion-viewers${compare ? ' comparing' : ''}`}>
             {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
               {compare && <h2>{study.clips[index].label}</h2>}
@@ -266,6 +283,15 @@ function StudyPlayer({ study, clips, initial, current, target }: {
             </section>)}
           </div>
           <div className="room-transport">
+            <div className="scene-jumps">
+              <button onClick={() => jumpTo('.room-selection select')}>구조와 표시층</button>
+              <button onClick={() => jumpTo('.motion-phase [aria-current]')}>운동 단계</button>
+              {!!relatedTopics(study,selected).length && <button onClick={() => jumpTo('.topic-list button')}>부상과 증상</button>}
+            </div>
+            {selection && <div className="quick-note">
+              <strong>{selection.name} · {MOTION_LAYERS[selection.layer]}</strong>
+              <p>{observation ?? '구조와 표시층에서 상세 정보와 확대 기능을 확인하세요.'}</p>
+            </div>}
             <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
               comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
           </div>
@@ -278,6 +304,18 @@ function StudyPlayer({ study, clips, initial, current, target }: {
             <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}
         </section>
         <div className="room-rail">
+          <StructurePanel study={study} phase={phase} structures={structures} selection={selection} layers={layers}
+            isolated={isolated} pick={pick} clear={clearSelection} seek={i => seek(starts[i])} zoom={zoom}
+            isolate={() => {
+              if (!isolated && selection) reveal(selection.id);
+              setIsolated(!isolated);
+            }}
+            toggleLayer={layer => {
+              if (layers.includes(layer) && selection?.layer === layer) clearSelection();
+              setIsolated(false);
+              setLayers(layers.includes(layer) ? layers.filter(item => item !== layer) : [...layers, layer]);
+            }}
+            reset={() => { setLayers(allLayers); setIsolated(false); setCamera('fit'); }} />
           <section className="motion-phase"><h2>운동 단계</h2>
             <div className="motion-controls">{study.phases.map((step, index) => <button key={index}
               aria-current={index === phase ? 'step' : undefined} onClick={() => seek(starts[index])}>{step.label}</button>)}</div>
@@ -286,9 +324,8 @@ function StudyPlayer({ study, clips, initial, current, target }: {
               {linkedStructures.map(structure => <button key={structure.id} aria-pressed={selected === structure.id}
                 onClick={() => { setPlaying(false); pick(structure.id); }}>{structure.name}</button>)}
             </div>}
-            {study.comparison && <aside className="motion-guide" aria-label="운동 관찰 안내">
-              {compare && <p><strong>비교할 점</strong>{study.comparison.lookFor}</p>}
-              <p><strong>모형의 범위</strong>{study.comparison.limitation}</p>
+            {study.comparison && compare && <aside className="motion-guide" aria-label="운동 관찰 안내">
+              <p><strong>비교할 점</strong>{study.comparison.lookFor}</p>
             </aside>}
             <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} phase={step.label}
               selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
@@ -298,23 +335,6 @@ function StudyPlayer({ study, clips, initial, current, target }: {
         </div>
       </div>
       <div className="room-tools">
-        <section className="motion-structures"><h2>해부 구조</h2>
-          <fieldset><legend>표시층</legend>{allLayers.filter(layer => structures.some(s => s.layer === layer)).map(layer => <label key={layer}><input type="checkbox"
-            checked={layers.includes(layer)} onChange={() => {
-              if (layers.includes(layer) && selection?.layer === layer) clearSelection();
-              setLayers(layers.includes(layer) ? layers.filter(item => item !== layer) : [...layers, layer]);
-            }} />{MOTION_LAYERS[layer]}</label>)}</fieldset>
-          <div className="motion-controls">
-            <button onClick={() => { setLayers(allLayers); setIsolated(false); setCamera('fit'); }}>전체 구조 보기</button>
-          </div>
-          <p>청록색은 선택한 구조를 표시합니다.</p>
-          {note && selection && <div className="motion-structure-note" aria-label="선택 구조 설명" role="region">
-            <h3>{selection.name}</h3>
-            <p>{note.anatomy}</p>
-            <p>{note.observation}</p>
-            <p><a href={note.reference.url} target="_blank" rel="noreferrer">{note.reference.label}</a></p>
-          </div>}
-        </section>
         <div className="room-library">
           <SceneQuestions study={study} clips={clips} variant={variant} selected={selected} phase={phase}
             compare={compare} pause={() => setPlaying(false)} go={answer => {
@@ -327,29 +347,27 @@ function StudyPlayer({ study, clips, initial, current, target }: {
               const keepSelection = clips[answer.variant].structures.some(s => s.id === selected);
               setSelected(answer.kind === 'structure' ? answer.structure : keepSelection ? selected : null);
               setJumpId(id => id + 1);
-              setNotice('');
               const lesson = answer.kind === 'physiology'
                 && study.phases[answer.phase].lessons?.find(link => link.id === answer.lesson);
               if (lesson) setRequestedLesson({ ...lesson });
               else requestAnimationFrame(() => viewers.current?.scrollIntoView({ block: 'center' }));
             }} />
           <p className="motion-observation">{study.observation}</p>
-          <ClassScenes current={current} capture={{ snapshot, title: study.label + ' · ' + step.label, pause: () => setPlaying(false) }} />
-          <div className="motion-controls"><button onClick={save}>장면 저장</button><button onClick={reopen}>저장 장면 열기</button></div>
+        </div>
+        <div>
           {resolveExercise([study], fragment) && <details className="exercise-link" onToggle={event => {
             if (event.currentTarget.open) setPlaying(false);
           }}>
             <summary>운동 단계 링크</summary>
-            <p>이 링크는 {study.clips[variant].label} 조건의 {step.label} 단계 처음을 엽니다. 구조 선택이나 수업 정보는 포함하지 않습니다.</p>
+            <p>이 링크는 {study.clips[variant].label} 조건의 {step.label} 단계 처음을 엽니다. 구조 선택이나 즐겨찾기 정보는 포함하지 않습니다.</p>
             <input readOnly aria-label="운동 단계 주소" onFocus={event => event.currentTarget.select()}
               value={window.location.origin + studyPath + fragment} />
             <a target="_blank" rel="noreferrer" href={studyPath + fragment}>새 창에서 단계 열기</a>
           </details>}
-          <p className="motion-notice" role="status">{notice}</p>
         </div>
       </div>
     </div>
-    <footer className="motion-attribution">
+    <footer className="motion-attribution" hidden={expanded}>
       <h2>해부 자산 출처</h2>
       <ul>{study.attributions.map(entry => <li key={entry.source}>
         <a href={entry.source}>{entry.credit}</a> · <a href={entry.licenseUrl}>{entry.license}</a>

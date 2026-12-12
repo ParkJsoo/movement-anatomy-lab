@@ -33,7 +33,7 @@ export function ExerciseTopics({ study, selected, pause }: {
   if (!related.length) return null;
   return <section className="topic-entry" aria-label="부상과 증상">
     <h2>부상과 증상</h2>
-    <p>같은 부위의 별도 모형에서 정상과 변화 예시를 비교하세요.</p>
+    <p>같은 부위의 사례입니다. 이 운동이 부상을 일으킨다는 뜻은 아닙니다.</p>
     <div className="topic-list">{related.map(item =>
       <button key={item.id} aria-haspopup="dialog" onClick={() => { pause(); setTopic(item); }}>
         <span>{item.title}

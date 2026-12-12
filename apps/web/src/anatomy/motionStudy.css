@@ -65,17 +65,27 @@
   .motion-areas a { min-height: 44px; }
 }
 
-.class-scenes { margin-block: 12px; overflow-wrap: anywhere; }
-.class-scenes details { border: 1px solid #c9d9cd; background: #fff; padding: 0 14px; border-radius: 8px; }
-.class-scenes summary { cursor: pointer; padding-block: 12px; font-weight: 650; color: #235c50; }
-.class-scenes nav, .class-scenes form { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
-.class-scenes nav { align-items: center; padding: 8px 14px; background: #e1eee7; }
-.class-scenes label { flex: 1 1 210px; min-width: 0; display: grid; gap: 5px; }
-.class-scenes input { min-width: 0; font: inherit; padding: 9px; border: 1px solid #99aca3; border-radius: 6px; }
-.class-scenes ol { padding-left: 22px; }
-.class-scenes a { display: inline-flex; align-items: center; min-height: 42px; text-decoration: underline; margin-right: auto; }
-.class-scenes [role=status]:not(:empty) { margin-block: 12px; }
-.class-scenes [aria-current=step] { font-weight: bold; }
+.favorites, .room-actions, .room-actions button, .favorites button, .favorite-list header { display:flex; align-items:center; gap:7px; }
+.favorites { position:relative; }
+.favorites button, .room-actions button { min-height:42px; font-size:14px; white-space:nowrap; }
+.favorites .save-scene { color:white; background:#174c41; border-color:#174c41; }
+.anatomy-app .save-scene:hover:not(:disabled) { color:white; background:#103c33; }
+.save-result { position:absolute; top:calc(100% + 5px); right:0; z-index:4; padding:10px 14px; width:max-content; max-width:min(82vw,300px); background:#163e36; color:white; font-size:14px; border-radius:10px; box-shadow:0 4px 14px #112a2124; }
+.favorite-list { margin:auto; width:min(540px,94vw); padding:0 20px 20px; border:0; border-radius:16px; color:#173f36; max-height:85dvh; overscroll-behavior:contain; overflow-wrap:anywhere; }
+.favorite-list::backdrop { background:#0f252499; }
+.favorite-list header { justify-content:space-between; background:white; position:sticky; top:0; padding:14px 0; }
+.favorite-list h2 { font-size:20px; margin:0; }
+.favorite-list p { font-size:14px; margin-bottom:12px; color:#425e56; }
+.favorite-list ul { list-style:none; margin:0; padding:0; }
+.favorite-list li { display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid #dce5dd; }
+.favorite-list a { flex:1; display:grid; align-content:center; min-height:44px; min-width:0; line-height:1.6; text-underline-offset:4px; }
+.favorite-list a[aria-current] { font-weight:700; }
+@media(max-width:720px) {
+  .room-actions { flex-wrap:wrap; }
+  .favorites button, .room-actions button { min-height:44px; padding:6px 9px; gap:5px; font-size:13px; }
+  .favorites .save-result { left:0; right:auto; }
+  .motion-main .anatomy-heading { padding:16px 0; flex-wrap:wrap; gap:8px; }
+}
 
 .exercise-link { background: white; padding: 0 16px; border: 1px solid #d4ded3; border-radius: 8px; }
 .exercise-link summary, .exercise-link a { cursor: pointer; padding: 13px 0; color: #235c50; font-weight: 650; }

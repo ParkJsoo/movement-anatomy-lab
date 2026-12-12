@@ -39,7 +39,7 @@ export const kneeTopics: Condition[] = [
 // Authored sections from anterior to posterior horn on the right atlas plateau (mm).
 // Each row has inner/outer XZ followed by four inferior/superior Y pairs across the wedge.
 const meniscus = [
-  [-69.0, 98.0, -71.0, 101.0, 371.09, 371.49, 371.24, 373.09, 371.39, 374.9, 371.48, 376.88],
+  [-69.0, 98.0, -71.0, 101.0, 370.8, 371.49, 370.956, 373.09, 371.112, 374.9, 371.194, 376.88],
   [-65.41, 96.23, -67.64, 101.55, 371.82, 372.22, 371.45, 373.29, 371.36, 374.87, 371.23, 376.63],
   [-62.0, 95.0, -64.0, 102.0, 373.35, 373.75, 372.46, 374.3, 371.76, 375.27, 371.04, 376.44],
   [-58.89, 94.57, -59.82, 102.21, 372.75, 373.15, 372.51, 374.36, 372.0, 375.51, 371.02, 376.42],
@@ -61,32 +61,48 @@ const meniscus = [
   [-65.28, 70.72, -62.39, 60.35, 369.94, 370.34, 364.42, 366.26, 361.24, 364.76, 360.69, 366.09],
   [-67.0, 69.0, -65.0, 63.0, 368.52, 368.92, 365.24, 367.08, 362.58, 366.09, 360.56, 365.96],
   [-68.17, 67.8, -67.12, 64.05, 367.11, 367.51, 365.17, 367.01, 363.63, 367.14, 362.17, 367.57],
-  [-69.0, 67.0, -69.0, 64.0, 366.1, 366.5, 364.89, 366.74, 363.87, 367.38, 362.84, 368.24],
+  [-69.0, 67.0, -69.0, 64.0, 365.802, 366.5, 364.599, 366.74, 363.575, 367.38, 362.55, 368.24],
 ];
 
 // Tibial Y and femoral X at corresponding points around the two ACL footprints.
 // The contours fit this atlas. The gap and intermediate shapes are illustrative.
 const attachments = [
-  [370.75, -82.58],
-  [370.69, -81.90],
-  [370.57, -81.04],
-  [370.32, -80.35],
-  [370.09, -80.14],
-  [369.71, -80.29],
-  [369.49, -80.62],
-  [369.24, -81.10],
-  [368.99, -81.68],
-  [368.77, -82.31],
-  [368.68, -82.73],
-  [368.59, -83.03],
-  [368.73, -83.26],
-  [368.91, -83.51],
-  [369.22, -83.59],
-  [369.78, -83.49],
-  [370.33, -83.47],
-  [370.68, -83.45],
-  [370.77, -83.37],
-  [370.79, -83.07],
+  [370.564, -82.517],
+  [370.504, -81.696],
+  [370.38, -80.882],
+  [370.137, -80.246],
+  [369.939, -80.221],
+  [369.528, -80.461],
+  [369.303, -80.843],
+  [369.054, -81.363],
+  [368.808, -81.969],
+  [368.588, -82.503],
+  [368.493, -82.939],
+  [368.406, -83.197],
+  [368.54, -83.405],
+  [368.726, -83.641],
+  [369.034, -83.666],
+  [369.592, -83.51],
+  [370.201, -83.556],
+  [370.581, -83.518],
+  [370.581, -83.426],
+  [370.604, -83.004],
+];
+
+// Atlas heights over three interior rings. A flat triangle fan across these
+// ridged footprints either floats above the centre or cuts through the bone.
+const footprintRadii = [0.38, 0.66, 0.86];
+const footprintHeights = [
+  [
+    [370.193, 370.156, 370.085, 369.833, 369.637, 369.455, 369.308, 369.174, 369.067, 368.997, 368.971, 368.991, 369.055, 369.158, 369.305, 369.517, 369.725, 369.935, 370.139, 370.208],
+    [370.361, 370.296, 370.221, 370.1, 369.76, 369.463, 369.225, 369.061, 368.899, 368.753, 368.64, 368.656, 368.768, 368.947, 369.182, 369.551, 369.912, 370.317, 370.462, 370.477],
+    [370.48, 370.396, 370.269, 370.12, 369.938, 369.468, 369.271, 369.057, 368.846, 368.656, 368.508, 368.416, 368.563, 368.796, 369.095, 369.575, 370.128, 370.46, 370.495, 370.514],
+  ],
+  [
+    [-82.68, -82.484, -82.175, -81.944, -81.752, -81.683, -81.817, -82.016, -82.375, -82.695, -82.88, -82.982, -83.05, -83.11, -83.157, -83.185, -83.192, -83.178, -83.042, -82.865],
+    [-82.606, -82.128, -81.591, -81.093, -80.933, -80.958, -81.21, -81.561, -81.953, -82.483, -82.85, -82.99, -83.109, -83.214, -83.292, -83.344, -83.357, -83.331, -83.235, -82.928],
+    [-82.554, -81.874, -81.174, -80.539, -80.422, -80.712, -81.04, -81.487, -82.008, -82.553, -82.902, -83.124, -83.21, -83.386, -83.407, -83.454, -83.474, -83.441, -83.362, -82.972],
+  ],
 ];
 
 const mix = T.MathUtils.lerp;
@@ -111,7 +127,7 @@ const fibers = attachments.map(([ty, fx], j) => {
     new T.Vector3(-74.8 + 2.9 * u, 375.9 + 1.55 * v, 82 + 1.9 * v),
     new T.Vector3(-76.2 + 2.65 * u, 381.4 + 1.9 * v, 74.6 + 1.5 * v),
     new T.Vector3(-77.95 + 1.85 * u, 386.6 + 3.2 * u + v, 68.1 + 3 * v),
-    new T.Vector3(fx, 391 + 4.55 * u, 64.8 + 3.95 * v),
+    new T.Vector3(fx, 391 + 4.55 * Math.cos(angle + 0.1), 64.8 + 3.95 * Math.sin(angle + 0.1)),
   ]);
   return { path, uneven: 0.02 * Math.sin(3 * angle) + 0.015 * Math.sin(7 * angle) };
 });
@@ -133,7 +149,9 @@ export function kneeShape(id: string) {
   const halves = [-1, 1].map(side => {
     const geometry = new T.BufferGeometry();
     const vertexCount = (rows + 1) * columns;
-    const positions = new T.Float32BufferAttribute(new Float32Array((vertexCount + (wedge ? 0 : 2)) * 3), 3);
+    const ringStart = vertexCount + 2;
+    const count = wedge ? vertexCount : ringStart + footprintRadii.length * columns;
+    const positions = new T.Float32BufferAttribute(new Float32Array(count * 3), 3);
     const indices: number[] = [];
     for (let i = 0; i < rows; i++) {
       for (let j = 0; j < columns; j++) {
@@ -154,8 +172,19 @@ export function kneeShape(id: string) {
           triangle(a, a + 1, b);
           triangle(b, a + 1, b - 1);
         }
-      } else {
+      } else if (tear) {
         for (let j = 0; j < columns; j++) triangle(vertexCount + end, first + j, first + (j + 1) % columns);
+      } else {
+        for (let j = 0; j < columns; j++) {
+          const next = (j + 1) % columns;
+          triangle(vertexCount + end, ringStart + j, ringStart + next);
+          for (let k = 0; k < footprintRadii.length; k++) {
+            const inner = ringStart + k * columns;
+            const outer = k + 1 === footprintRadii.length ? first : inner + columns;
+            triangle(inner + j, outer + j, outer + next);
+            triangle(inner + j, outer + next, inner + next);
+          }
+        }
       }
     }
     cap(side < 0 ? 0 : 1);
@@ -177,7 +206,18 @@ export function kneeShape(id: string) {
         }
         if (!wedge && (i === 0 || i === rows)) {
           center.divideScalar(columns);
-          if (i === 0 && side < 0) center.y = 370; // Clear the central tibial ridge.
+          if ((side < 0 && i === 0) || (side > 0 && i === rows)) {
+            const end = i / rows;
+            const axis = side < 0 ? 'y' : 'x';
+            center[axis] = side < 0 ? 369.471 : -82.78;
+            footprintRadii.forEach((radius, k) => {
+              for (let j = 0; j < columns; j++) {
+                p.fromBufferAttribute(positions, i * columns + j).lerp(center, 1 - radius);
+                p[axis] = footprintHeights[end][k][j];
+                positions.setXYZ(ringStart + k * columns + j, p.x, p.y, p.z);
+              }
+            });
+          }
           positions.setXYZ(vertexCount + i / rows, center.x, center.y, center.z);
         }
       }

@@ -201,9 +201,14 @@ test('정상과 변화의 동기 회전, 이름표와 단계 전환', async ({ p
   await expect(pins).toHaveCount(2);
   await button('정상과 비교').click();
   await expect(pins).toHaveCount(1);
-  await page.getByLabel('부상과 증상 주제').selectOption('golf');
-  await button('정상과 비교').click();
-  await expect(page.locator('.mesh-pin:not(.pin-covered):visible')).toHaveCount(2);
+  for (const id of ['golf', 'slap']) {
+    await page.getByLabel('부상과 증상 주제').selectOption(id);
+    await page.waitForURL('**/anatomy/atlas?condition=' + id);
+    await button('정상과 비교').click();
+    await expect(page.locator('.mesh-pin:not(.pin-covered):visible')).toHaveCount(2);
+    await button('관련 구조').click();
+    await expect(page.locator('.mesh-pin:not(.pin-covered):visible')).toHaveCount(2);
+  }
   await page.getByLabel('부상과 증상 주제').selectOption('meniscus');
   await expect(page.getByRole('slider')).toHaveValue('0');
   await expect(page.getByRole('heading', { name: '반월상연골 손상' })).toBeVisible();

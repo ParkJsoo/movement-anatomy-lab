@@ -80,7 +80,9 @@ export function conditionShape(id: string, _original?: T.BufferGeometry) {
     }
   } else throw new Error('지원하지 않는 설명 모형입니다.');
   // Middle fibre, row 17, side 2. The outermost fibre is behind the humerus at this angle.
-  const landmark = id === 'golf' ? { piece: 3, index: 17 * 16 + 2 } : undefined;
+  // On the upper labrum use the exposed lip beside the biceps attachment.
+  const landmark = id === 'golf' ? { piece: 3, index: 17 * 16 + 2 }
+    : id === 'slap' ? { piece: 0, index: 4 * 16 + 9 } : undefined;
   return { group, landmark, update(change:number) { updates.forEach(fn => fn(change)); },
     dispose() { group.children.forEach(mesh => (mesh as T.Mesh).geometry.dispose()); material.dispose(); } };
 }

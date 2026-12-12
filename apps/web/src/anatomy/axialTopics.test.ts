@@ -1,5 +1,8 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
-import { Mesh, Vector3 } from 'three';
+import { DoubleSide, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
 import { axialShape, axialTopics } from './axialTopics';
 
 function sample(id: string) {
@@ -48,5 +51,45 @@ describe('회전근개와 허리 원반의 부분 손상 예시', () => {
     expect(axialTopics.map(topic => topic.highlight)).toEqual(['FJ3368','FJ3168']);
     for (const topic of axialTopics) expect(topic.hide).not.toContain(topic.highlight);
     expect(() => axialShape('unknown')).toThrow();
+  });
+
+  it('위팔뼈 부착면과 원반 양면이 원본 뼈의 경사를 따른다', async () => {
+    const bytes = readFileSync('public/anatomy/body.glb');
+    const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, '');
+    scene.scale.setScalar(1000);
+    scene.updateMatrixWorld();
+    // Regression tolerances for the sampled atlas profiles, not anatomical norms.
+    function verify(points: Vector3[], boneId: string, y: number, median: number, max: number) {
+      const bone = scene.getObjectByName(boneId) as Mesh;
+      (bone.material as MeshStandardMaterial).side = DoubleSide;
+      const direction = new Vector3(0,y,0);
+      const gaps = points.map(point =>
+        new Raycaster(point,direction).intersectObject(bone,false)[0]?.distance ?? Infinity).sort((a,b) => a-b);
+      expect(gaps.length).toBeGreaterThan(50);
+      expect(gaps[0]).toBeGreaterThan(0);
+      expect(gaps[Math.floor(gaps.length/2)]).toBeLessThan(median);
+      expect(Math.max(...gaps)).toBeLessThan(max);
+    }
+    const cuff = axialShape('cuff');
+    const insertion = new Map<string,Vector3>();
+    const position = (cuff.group.children[0] as Mesh).geometry.getAttribute('position');
+    for (let i=0; i<position.count; i++) {
+      const p = new Vector3().fromBufferAttribute(position,i);
+      const key = p.x+','+p.z;
+      if (p.x < -173 && p.y < (insertion.get(key)?.y ?? Infinity)) insertion.set(key,p);
+    }
+    verify([...insertion.values()].filter((_,i) => i%13===0), 'FJ3368', -1, 0.1, 0.55);
+    cuff.dispose();
+
+    const disc = axialShape('disc');
+    const p = (disc.group.children[0] as Mesh).geometry.getAttribute('position');
+    for (const t of [0,0.5,1]) {
+      disc.update(t);
+      const cap = (top: boolean) => Array.from({ length: 181 }, (_,i) =>
+        new Vector3().fromBufferAttribute(p,top ? 17*i : p.count-1-17*i));
+      verify(cap(true), 'FJ3165', 1, 0.16, 0.72);
+      verify(cap(false), 'FJ3168', -1, 0.16, 0.72);
+    }
+    disc.dispose();
   });
 });

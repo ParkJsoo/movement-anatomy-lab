@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { fitSoleus } from './footTopics';
 import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
 import { type Focus, type Surface } from './atlas';
@@ -125,6 +126,14 @@ export function AtlasView(props: Props) {
       let topic: Condition | undefined;
       let previousFrame = -1;
       let resetView = latest.current.resetView;
+      const soleus = meshes.find(mesh => mesh.name === 'FJ1437')!;
+      const originalSoleus = soleus.geometry;
+      const restoreSoleus = () => {
+        if (soleus.geometry === originalSoleus) return;
+        soleus.geometry.dispose();
+        soleus.geometry = originalSoleus;
+      };
+      cleanup.push(restoreSoleus);
       const biceps = meshes.find(mesh => mesh.name === 'FJ1478')!;
       const attribute = biceps.geometry.getAttribute('position');
       const initial = attribute.array.slice();
@@ -159,7 +168,9 @@ export function AtlasView(props: Props) {
         if (topic !== condition) {
           if (guide) { world.remove(guide.group); guide.dispose(); }
           if (topic?.id === 'slap') liftAnchor(0);
+          restoreSoleus();
           topic = condition;
+          if (topic?.id === 'achilles') soleus.geometry = fitSoleus(originalSoleus);
           previousFrame = -1;
           if (topic && topic.structures.some(id => !items.some(s => s.id === id))) throw Error();
           guide = topic ? conditionShape(topic.id, meshes.find(m => m.name === 'FJ1405')?.geometry) : undefined;

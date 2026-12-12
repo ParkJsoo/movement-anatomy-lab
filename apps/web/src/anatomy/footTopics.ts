@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { detachedFaces, fitTendon } from './achillesFit';
+export { fitSoleus } from './achillesFit';
 import type { Condition } from './conditions';
 
 const hindfoot = ['FJ3360', 'FJ3385', 'FJ3387', 'FJ3366'];
@@ -46,27 +48,34 @@ export const footTopics: Condition[] = [
   },
 ];
 
-// Keep the atlas insertion and calf interface fixed. Bisect long edges through
+// Fit the calf and heel once, then hold both interfaces fixed. Bisect edges through
 // the shaft so the bulge follows the local section instead of a few long facets.
 function tendon(original: T.BufferGeometry) {
   const source = original.getAttribute('position');
   const index = original.index;
-  if (!source || !index) throw new Error('아킬레스건의 원본 표면이 필요합니다.');
+  if (!source || index?.count !== 11646) throw new Error('아킬레스건의 원본 표면이 필요합니다.');
   const points = Array.from({ length: source.count }, (_, i) =>
     new T.Vector3().fromBufferAttribute(source, i).multiplyScalar(1000));
+  fitTendon(points);
   const edges = new Map<string, number>();
   const faces: number[] = [];
+  // Only bisect edges within the animation interval. Neighbouring triangles
+  // must make the same decision about their shared edge, including at both ends.
+  function span(a: number, b: number) {
+    const top = Math.max(a, b), bottom = Math.min(a, b);
+    return bottom >= 26 || top <= -24 ? 0 : top - bottom;
+  }
   function split(a: number, b: number, c: number) {
     // Split the edge spanning the greatest height first, so the recursion
     // reduces the height range even on very narrow triangles.
     const ya = points[a].y, yb = points[b].y, yc = points[c].y;
-    const low = Math.min(ya, yb, yc), high = Math.max(ya, yb, yc);
-    if (low >= 26 || high <= -24 || high - low <= 3) {
+    const longest = Math.max(span(ya, yb), span(yb, yc), span(yc, ya));
+    if (longest <= 4) {
       faces.push(a, b, c);
       return;
     }
-    if (Math.abs(yb - yc) === high - low) [a, b, c] = [b, c, a];
-    else if (Math.abs(yc - ya) === high - low) [a, b, c] = [c, a, b];
+    if (span(yb, yc) === longest) [a, b, c] = [b, c, a];
+    else if (span(yc, ya) === longest) [a, b, c] = [c, a, b];
     const key = a < b ? a + '/' + b : b + '/' + a;
     let m = edges.get(key);
     if (m === undefined) {
@@ -76,7 +85,9 @@ function tendon(original: T.BufferGeometry) {
     split(a, m, c);
     split(m, b, c);
   }
-  for (let i = 0; i < index.count; i += 3) split(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  for (let i = 0; i < index.count; i += 3) {
+    if (!detachedFaces.has(i / 3)) split(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  }
   const delta = points.map(({ x, y, z }) => {
     const w = Math.max(0, 1 - ((y - 1) / 25) ** 2) ** 2;
     return new T.Vector3((x + 58) * 0.2 * w, 0, (z - (37.7 + 0.16 * y) - 2) * w);
@@ -87,7 +98,8 @@ function tendon(original: T.BufferGeometry) {
 // Right central band, simplified up to the metatarsal heads. The first row
 // follows the plantar surface of the medial tubercle at z=48 mm. The bands
 // diverge toward each MTP joint; the plantar plates and distal slips are omitted.
-const heelY = [-67.79, -68.04, -68.27, -68.43, -68.49, -68.5, -68.47, -68.41, -68.36, -68.23, -67.89];
+const heelY = [-67.745, -67.993, -68.241, -68.39, -68.438, -68.448, -68.41, -68.358, -68.306, -68.273, -67.856];
+// The ninth interval straddles a ridge of the heel. Follow the ridge at x=-64.627.
 const borders = [[-88, 186], [-106.5, 180.5], [-121.5, 174.5], [-131, 166.5], [-138.5, 154], [-145.5, 139]];
 const heads = [[-97, 183], [-116, 178], [-127, 171], [-135, 162], [-142, 146]];
 
@@ -115,7 +127,7 @@ function fascia() {
         }
         const axis = (n: number) => lerp(borders[digit][n], borders[digit + 1][n], j / 2);
         const inset = (1 - j) * [6.8, 4.6, 4, 3.8, 3.4][digit];
-        const x = lerp(-56 - k, lerp(axis(0), heads[digit][0] + inset, branch), t);
+        const x = lerp(k === 9 ? -64.627 : -56 - k, lerp(axis(0), heads[digit][0] + inset, branch), t);
         const z = lerp(48, lerp(axis(1), heads[digit][1] + 0.5 * inset, branch), t);
         const y = i === 0 ? heelY[k] : -68.78 + 5 * arch - 2 * smoothstep(t, 0.6, 1);
         const thickening = 5 * Math.max(0, 1 - ((z - 59) / 28) ** 2) ** 2;

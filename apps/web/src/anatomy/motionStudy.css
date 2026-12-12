@@ -52,3 +52,15 @@
   .motion-controls button { min-height: 44px; }
   .motion-areas a { min-height: 44px; }
 }
+
+.class-scenes { margin-block: 12px; overflow-wrap: anywhere; }
+.class-scenes details { border: 1px solid #c9d9cd; background: #fff; padding: 0 14px; border-radius: 8px; }
+.class-scenes summary { cursor: pointer; padding-block: 12px; font-weight: 650; color: #235c50; }
+.class-scenes nav, .class-scenes form { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+.class-scenes nav { align-items: center; padding: 8px 14px; background: #e1eee7; }
+.class-scenes label { flex: 1 1 210px; min-width: 0; display: grid; gap: 5px; }
+.class-scenes input { min-width: 0; font: inherit; padding: 9px; border: 1px solid #99aca3; border-radius: 6px; }
+.class-scenes ol { padding-left: 22px; }
+.class-scenes a { display: inline-flex; align-items: center; min-height: 42px; text-decoration: underline; margin-right: auto; }
+.class-scenes [role=status]:not(:empty) { margin-block: 12px; }
+.class-scenes [aria-current=step] { font-weight: bold; }

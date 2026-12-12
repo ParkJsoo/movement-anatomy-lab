@@ -3,6 +3,7 @@ import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyView
 import { LAYERS, type Layer } from './content';
 import { assertStudyStructureNotes, loadCatalog, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
+import { ClassScenes, classScene } from './ClassScenes';
 import { MotionPlayback } from './MotionPlayback';
 import { PhysiologyLessons } from './PhysiologyLessons';
 import { StudyDirectory, studyPath } from './StudyDirectory';
@@ -46,6 +47,7 @@ export default function MotionStudy() {
       <a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
       <div className="anatomy-heading"><div><h1>{study?.label ?? '운동 장면'}</h1><p>{study?.region ?? '부위와 운동을 골라 해부 구조의 움직임을 살펴보세요.'}</p></div></div>
+      {!study && <ClassScenes />}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
       {error && <div role="alert"><p>{error}</p><button onClick={retry}>목록 다시 불러오기</button></div>}
       {configuredCatalog && !catalog && !error && <p role="status">운동 목록을 불러오는 중…</p>}
@@ -78,23 +80,33 @@ function LoadedStudy({ study, url }: { study: Study; url: URL }) {
       });
     return () => controller.abort();
   }, [study, url, attempt]);
-  if (clips) return <StudyPlayer study={study} clips={clips} />;
+  if (clips) {
+    const item = new URLSearchParams(window.location.search).get('item');
+    try {
+      const initial = item === null ? undefined : classScene(study, clips, item);
+      return <StudyPlayer study={study} clips={clips} initial={initial} current={item ?? undefined} />;
+    } catch (error) {
+      return <><p role="alert">{errorMessage(error)}</p><ClassScenes /></>;
+    }
+  }
   if (error) return <div role="alert"><p>{error}</p><button onClick={() => setAttempt(attempt + 1)}>장면 다시 불러오기</button></div>;
   return <p role="status">두 운동의 3D 표면과 프레임을 확인하는 중…</p>;
 }
 
-function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, MotionClip] }) {
-  const [frame, setFrame] = useState(0);
+function StudyPlayer({ study, clips, initial, current }: {
+  study: Study; clips: [MotionClip, MotionClip]; initial?: MotionScene; current?: string;
+}) {
+  const [frame, setFrame] = useState(initial?.frame ?? 0);
   const [playing, setPlaying] = useState(false);
-  const [variant, setVariant] = useState<0 | 1>(0);
-  const [compare, setCompare] = useState(false);
-  const [isolated, setIsolated] = useState(false);
-  const [layers, setLayers] = useState<Layer[]>(allLayers);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? 0);
+  const [compare, setCompare] = useState(initial?.compare ?? false);
+  const [isolated, setIsolated] = useState(initial?.isolated ?? false);
+  const [layers, setLayers] = useState<Layer[]>(initial?.layers ?? allLayers);
+  const [selected, setSelected] = useState<string | null>(initial?.selected ?? null);
   const [notice, setNotice] = useState('');
   const first = useRef<ViewerHandle>(null);
   const second = useRef<ViewerHandle>(null);
-  const camera = useRef<CameraState | null>(null);
+  const camera = useRef<CameraState | null>(initial?.camera ?? null);
   const refs = [first, second] as const;
   const motionBounds = useMemo(() => mergeBounds(clips[0].bounds, clips[1].bounds), [clips]);
   const master = clips[variant];
@@ -144,11 +156,14 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
     camera.current = primary.viewer.camera();
     if (camera.current) refs[1 - primary.index].current?.view(camera.current);
   };
+  const snapshot = () => {
+    const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
+        frame, variant, compare, selected, isolated, layers, camera: refs[variant].current?.camera() ?? camera.current };
+    return validateMotionScene(scene, study, clips);
+  };
   const save = () => {
     try {
-      const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
-        frame, variant, compare, selected, isolated, layers, camera: refs[variant].current?.camera() ?? camera.current };
-      validateMotionScene(scene, study, clips);
+      const scene = snapshot();
       localStorage.setItem(MOTION_SCENE_KEY, JSON.stringify(scene));
       setNotice('이 브라우저에 운동 장면을 저장했습니다.');
     } catch (error) { setNotice(errorMessage(error)); }
@@ -167,6 +182,7 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
   };
 
   return <>
+    <ClassScenes current={current} capture={{ snapshot, title: study.label + ' · ' + step.label, pause: () => setPlaying(false) }} />
     <p className="motion-observation">{study.observation}</p>
     <div className="motion-controls" aria-label="운동 조건">
       {study.clips.map((source, index) => <button key={source.identity.clip} aria-pressed={!compare && index === variant}

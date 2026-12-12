@@ -1,0 +1,181 @@
+import { LAYERS, type Layer, type Vec3 } from './content';
+
+export interface MotionIdentity { clip: string; asset: string; explanation: string }
+export interface MotionSource { manifest: string; manifestSha256: string; identity: MotionIdentity; label: string; condition: string; starts: number[] }
+export interface MotionAttribution { credit: string; source: string; license: string; licenseUrl: string; changes: string }
+export interface Study {
+  id: string; label: string; region: string; observation: string;
+  phases: { label: string; explanation: string }[];
+  clips: [MotionSource, MotionSource];
+  attributions: MotionAttribution[];
+}
+export interface MotionStructure { id: string; name: string; layer: Layer; count: number; indices: number[] }
+export interface MotionClip {
+  identity: MotionIdentity; frameCount: number; fps: number; structures: MotionStructure[];
+  bounds: [Vec3, Vec3];
+  writeWorldPositions: (id: string, frame: number, output: Float32Array) => void;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const positiveInt = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+const hash = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const webLink = (value: unknown): value is string => {
+  if (!isText(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch { return false; }
+};
+const identity = (value: unknown): value is MotionIdentity => isRecord(value) &&
+  isText(value.clip) && isText(value.asset) && isText(value.explanation);
+export const sameIdentity = (a: MotionIdentity, b: MotionIdentity) =>
+  a.clip === b.clip && a.asset === b.asset && a.explanation === b.explanation;
+
+const maxPackBytes = 96 * 1024 * 1024;
+const layout = 'structure order of mesh.json, then frame, vertex, XYZ; signed Int16 little-endian';
+
+function packUrl(base: URL, file: string): URL {
+  const url = new URL(file, base);
+  if (!['http:', 'https:'].includes(url.protocol) || url.origin !== base.origin || url.username || url.password)
+    throw new Error('클립은 카탈로그와 같은 서버에서 불러와야 합니다.');
+  return url;
+}
+
+async function fetchFile(url: URL, signal: AbortSignal) {
+  const response = await fetch(url, { signal, redirect: 'error' });
+  if (!response.ok) throw new Error('운동 장면 파일을 불러오지 못했습니다.');
+  return response;
+}
+
+export function parseCatalog(value: unknown): Study[] {
+  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.studies) || !value.studies.length)
+    throw new Error('지원하지 않는 운동 목록입니다.');
+  const ids = new Set<string>();
+  for (const study of value.studies) {
+    if (!isRecord(study) || !isText(study.id) || ids.has(study.id) ||
+      !isText(study.label) || !isText(study.region) || !isText(study.observation) ||
+      !Array.isArray(study.phases) || !study.phases.length || !study.phases.every(
+        phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation)) ||
+      !Array.isArray(study.clips) || study.clips.length !== 2 ||
+      !Array.isArray(study.attributions) || !study.attributions.length || !study.attributions.every(
+        entry => isRecord(entry) && isText(entry.credit) && webLink(entry.source) &&
+          isText(entry.license) && webLink(entry.licenseUrl) && isText(entry.changes)))
+      throw new Error('운동·단계·비교 정보가 올바르지 않습니다.');
+    for (const clip of study.clips) {
+      const starts = isRecord(clip) ? clip.starts : null;
+      if (!isRecord(clip) || !isText(clip.manifest) || !hash(clip.manifestSha256) || !identity(clip.identity) ||
+        !isText(clip.label) || !isText(clip.condition) || !Array.isArray(starts) ||
+        starts.length !== study.phases.length || starts[0] !== 0 ||
+        !starts.slice(1).every((start, index) => positiveInt(start) && start > starts[index]))
+        throw new Error('클립의 비교 조건 또는 단계 시점이 올바르지 않습니다.');
+    }
+    if (study.clips[0].identity.clip === study.clips[1].identity.clip)
+      throw new Error('비교하려면 서로 다른 두 클립이 필요합니다.');
+    ids.add(study.id);
+  }
+  return value.studies as Study[];
+}
+
+export async function loadCatalog(url: URL, signal: AbortSignal) {
+  return parseCatalog(await (await fetchFile(packUrl(url, url.href), signal)).json());
+}
+
+export function decodeMotion(source: MotionSource, manifest: unknown, topology: unknown, buffer: ArrayBuffer): MotionClip {
+  if (!isRecord(manifest) || manifest.schemaVersion !== 1 || manifest.layout !== layout ||
+    !identity(manifest.identity) || !sameIdentity(source.identity, manifest.identity) ||
+    !positiveInt(manifest.frameCount) || manifest.frameCount < 2 || !positiveInt(manifest.fps) ||
+    !positiveInt(manifest.coordinateScale) || source.starts.at(-1)! >= manifest.frameCount ||
+    !Array.isArray(topology) || !topology.length || buffer.byteLength > maxPackBytes)
+    throw new Error('클립의 버전·좌표·단계 정보가 올바르지 않습니다.');
+  const { identity: version, frameCount, fps, coordinateScale } = manifest;
+  const offsets = new Map<string, { offset: number; components: number }>();
+  let bytes = 0;
+  const structures: MotionStructure[] = topology.map(structure => {
+    if (!isRecord(structure) || !isText(structure.id) || offsets.has(structure.id) ||
+      !isText(structure.name) || !positiveInt(structure.count) ||
+      !isText(structure.sourceLayer) || !Object.hasOwn(LAYERS, structure.sourceLayer) ||
+      !Array.isArray(structure.idx) || !structure.idx.length || structure.idx.length % 3 !== 0)
+      throw new Error('클립의 구조 정보가 올바르지 않습니다.');
+    const count = structure.count;
+    if (!structure.idx.every(index => Number.isInteger(index) && index >= 0 && index < count))
+      throw new Error('클립의 표면 인덱스가 올바르지 않습니다.');
+    const components = count * 3;
+    offsets.set(structure.id, { offset: bytes, components });
+    bytes += components * frameCount * 2;
+    if (bytes > buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
+    return { id: structure.id, name: structure.name, layer: structure.sourceLayer as Layer, count, indices: structure.idx };
+  });
+  if (bytes !== buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
+  const data = new DataView(buffer);
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (let offset = 0; offset < bytes; offset += 6) {
+    const x = data.getInt16(offset, true);
+    const y = data.getInt16(offset + 4, true);
+    const z = -data.getInt16(offset + 2, true);
+    min[0] = Math.min(min[0], x); max[0] = Math.max(max[0], x);
+    min[1] = Math.min(min[1], y); max[1] = Math.max(max[1], y);
+    min[2] = Math.min(min[2], z); max[2] = Math.max(max[2], z);
+  }
+  const toUnits = (p: Vec3): Vec3 => [p[0] / coordinateScale, p[1] / coordinateScale, p[2] / coordinateScale];
+  return {
+    identity: version, frameCount, fps, structures, bounds: [toUnits(min), toUnits(max)],
+    writeWorldPositions(id, frame, output) {
+      const record = offsets.get(id);
+      if (!record || !Number.isInteger(frame) || frame < 0 || frame >= frameCount || output.length !== record.components)
+        throw new Error('해당 구조나 프레임을 열 수 없습니다.');
+      const start = record.offset + frame * record.components * 2;
+      for (let i = 0; i < output.length; i += 3) {
+        const position = start + i * 2;
+        output[i] = data.getInt16(position, true) / coordinateScale;
+        output[i + 1] = data.getInt16(position + 4, true) / coordinateScale;
+        output[i + 2] = -data.getInt16(position + 2, true) / coordinateScale;
+      }
+    },
+  };
+}
+
+async function digestOf(data: ArrayBuffer) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: AbortSignal): Promise<MotionClip> {
+  const url = packUrl(catalogUrl, source.manifest);
+  const decoder = new TextDecoder();
+  const manifestData = await (await fetchFile(url, signal)).arrayBuffer();
+  if (await digestOf(manifestData) !== source.manifestSha256)
+    throw new Error('클립 목록에 고정된 파일 목록과 다릅니다.');
+  const manifest: unknown = JSON.parse(decoder.decode(manifestData));
+  if (!isRecord(manifest) || !identity(manifest.identity) || !sameIdentity(source.identity, manifest.identity))
+    throw new Error('목록에 고정된 클립 버전을 찾을 수 없습니다.');
+  const files = manifest.files;
+  if (!isRecord(files)) throw new Error('클립의 파일 검증 정보가 없습니다.');
+  const [mesh, samples] = await Promise.all(['mesh.json', 'motion.bin'].map(async file => {
+    const entry = files[file];
+    if (!isRecord(entry) || !hash(entry.sha256) || !positiveInt(entry.bytes) || entry.bytes > maxPackBytes)
+      throw new Error('클립의 파일 검증 정보가 올바르지 않습니다.');
+    const data = await (await fetchFile(packUrl(url, file), signal)).arrayBuffer();
+    if (data.byteLength !== entry.bytes || await digestOf(data) !== entry.sha256)
+      throw new Error('클립 파일이 등록된 버전과 다릅니다.');
+    return data;
+  }));
+  return decodeMotion(source, manifest, JSON.parse(decoder.decode(mesh)), samples);
+}
+
+export function phaseForFrame(starts: number[], frame: number) {
+  for (let phase = starts.length - 1; phase > 0; phase--) {
+    if (starts[phase] <= frame) return phase;
+  }
+  return 0;
+}
+
+export function matchingFrame(from: number[], fromCount: number, to: number[], toCount: number, frame: number) {
+  const phase = phaseForFrame(from, frame);
+  const fromEnd = (from[phase + 1] ?? fromCount) - 1;
+  const toEnd = (to[phase + 1] ?? toCount) - 1;
+  const fraction = fromEnd === from[phase] ? 0 : (frame - from[phase]) / (fromEnd - from[phase]);
+  return Math.round(to[phase] + fraction * (toEnd - to[phase]));
+}

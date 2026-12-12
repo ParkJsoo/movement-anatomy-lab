@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { decodeMotion, matchingFrame, parseCatalog, phaseForFrame } from './motion';
+import { motionStudyVersion, validateMotionScene } from './motionScene';
+
+const identity = { clip: 'standing-test-v1', asset: 'test-surface-v1', explanation: 'test-explanation-v1' };
+const source = { identity, manifestSha256: 'a'.repeat(64), manifest: 'standing/motion-manifest.json', label: '서서', condition: '무릎을 편 자세', starts: [0, 1] };
+const alternate = { ...source, identity: { ...identity, clip: 'seated-test-v1' }, label: '앉아서' };
+const manifest = {
+  identity, schemaVersion: 1, frameCount: 2, fps: 24, coordinateScale: 2,
+  layout: 'structure order of mesh.json, then frame, vertex, XYZ; signed Int16 little-endian',
+};
+const attributions = [{ credit: '테스트 자산', source: 'https://example.com/source', license: '테스트 라이선스',
+  licenseUrl: 'https://example.com/license', changes: '좌표 테스트' }];
+const topology = [
+  { id: 'A', name: '테스트 뼈', sourceLayer: 'bones', count: 3, idx: [0, 1, 2] },
+  { id: 'B', name: '테스트 힘줄', sourceLayer: 'tendons', count: 3, idx: [0, 1, 2] },
+];
+const samples = () => {
+  const buffer = new ArrayBuffer(2 * 2 * 3 * 3 * 2);
+  const view = new DataView(buffer);
+  for (let i = 0; i < buffer.byteLength / 2; i++) view.setInt16(2 * i, i + 1, true);
+  return buffer;
+};
+
+describe('운동 클립', () => {
+  it('구조-프레임 순서의 little-endian 위치를 3D 좌표계로 읽는다', () => {
+    const motion = decodeMotion(source, manifest, topology, samples());
+    const positions = new Float32Array(9);
+    motion.writeWorldPositions('B', 1, positions);
+    expect(Array.from(positions.slice(0, 3))).toEqual([14, 15, -14.5]);
+    expect(() => motion.writeWorldPositions('B', 2, positions)).toThrow();
+  });
+
+  it('버전·단계·인덱스·크기가 서로 일치하는 파일만 연다', () => {
+    expect(() => decodeMotion(alternate, manifest, topology, samples())).toThrow();
+    expect(() => decodeMotion({ ...source, starts: [0, 2] }, manifest, topology, samples())).toThrow();
+    expect(() => decodeMotion(source, manifest, [{ ...topology[0], idx: [0, 1, 3] }], samples())).toThrow();
+    expect(() => decodeMotion(source, manifest, topology, samples().slice(0, -2))).toThrow();
+  });
+
+  it('재생 비율에 관계없이 두 클립을 같은 단계 안에 둔다', () => {
+    const first = [0, 1, 14, 20, 29];
+    const second = [0, 2, 7, 10, 35];
+    expect(matchingFrame(first, 30, second, 37, 14)).toBe(7);
+    expect(matchingFrame(first, 30, second, 37, 19)).toBe(9);
+    for (let frame = 0; frame < 30; frame++) {
+      const paired = matchingFrame(first, 30, second, 37, frame);
+      expect(phaseForFrame(second, paired)).toBe(phaseForFrame(first, frame));
+    }
+  });
+
+  it('카탈로그가 서로 다른 클립과 순서가 있는 단계 목록을 갖도록 한다', () => {
+    const study = { id: 'test', label: '테스트', region: '테스트 부위', observation: '테스트 데이터', attributions,
+      phases: [{ label: '시작', explanation: '설명' }, { label: '종료', explanation: '설명' }] };
+    expect(parseCatalog({ version: 1, studies: [{ ...study, clips: [source, alternate] }] })).toHaveLength(1);
+    expect(() => parseCatalog({ version: 1, studies: [{ ...study, clips: [source, source] }] })).toThrow();
+    expect(() => parseCatalog({ version: 1, studies: [{ ...study, clips: [source, { ...alternate, starts: [0, 0] }] }] })).toThrow();
+  });
+
+  it('장면 재열기는 순서와 각 클립의 설명 버전 및 선택 표시 상태를 보존한다', () => {
+    const a = decodeMotion(source, manifest, topology, samples());
+    const b = decodeMotion(alternate, { ...manifest, identity: alternate.identity }, topology, samples());
+    const study = { id: 'test', label: '테스트', region: '테스트 부위', observation: '테스트 설명', attributions,
+      phases: [{ label: '시작', explanation: '설명' }, { label: '종료', explanation: '설명' }],
+      clips: [source, alternate] as [typeof source, typeof alternate] };
+    const scene = { version: 1, study: 'test', content: motionStudyVersion(study), clips: [a.identity, b.identity], frame: 1, variant: 1,
+      compare: true, selected: 'B', layers: ['tendons'], camera: null };
+    expect(validateMotionScene(scene, study, [a, b])).toEqual(scene);
+    expect(() => validateMotionScene(scene, study, [b, a])).toThrow();
+    expect(() => validateMotionScene(scene, { ...study, clips: [source, { ...alternate, manifestSha256: 'b'.repeat(64) }] }, [a, b])).toThrow();
+    expect(() => validateMotionScene(scene, { ...study, phases: [{ label: '시작', explanation: '바뀐 설명' }] }, [a, b])).toThrow();
+    expect(() => validateMotionScene(scene, { ...study, clips: [{ ...source, starts: [0] }, alternate] }, [a, b])).toThrow();
+    expect(() => validateMotionScene({ ...scene, layers: ['bones'] }, study, [a, b])).toThrow();
+    expect(() => validateMotionScene(scene, study, [a, { ...b, identity: { ...b.identity, explanation: 'updated' } }])).toThrow();
+  });
+});

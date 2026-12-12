@@ -2,7 +2,7 @@
 
 [한국어](README.md)
 
-An educational tool in development for exploring movement anatomy and physiology concepts. It currently provides **static exploration of real right-leg anatomical surfaces**. The movement production and review gate (A0) for heel raises remains incomplete. Movement playback, exercise comparison, and the complete A1 product are not available.
+An educational tool in development for exploring movement anatomy and physiology concepts. The bundled content provides **static exploration of real right-leg anatomical surfaces**. A reviewed set of movement clips for distribution is not bundled.
 
 The existing oxygen uptake (VO₂) experiment lab is preserved. Its Python engine uses exact segment solutions and requires no external API key or measured data.
 
@@ -26,6 +26,8 @@ Open the [anatomy explorer](http://127.0.0.1:5173/anatomy) and enter through the
 After local installation, exploration uses bundled assets without an external network connection. Opening source links requires internet access. The source is BodyParts3D Release 4.0; see [asset rights, conversion, and rebuilding](public-docs/en/anatomy-assets.md). The surfaces and connection explanations have not passed human anatomical or movement review, and no learning or clinical effectiveness is claimed.
 
 The [authoring guide](public-docs/en/anatomy-authoring.md) covers editing attachment regions, joint frames, and contact proxies in Blender and capturing phase surfaces from the saved source. This tool does not automatically generate a reviewed movement clip.
+
+To open separately prepared content at `/anatomy/studies`, set `VITE_ANATOMY_STUDIES_URL` to its exercise catalog. The player compares two 3D clips by phase, supports structure and layer selection, and reopens scenes with the same content versions. The catalog is a [Study-format](apps/web/src/anatomy/motion.ts) `{ "version": 1, "studies": [...] }` document. SHA-256 checks cover each clip manifest and the surface and frame files listed in it. Host the catalog and clips on the same server, and allow the web app via CORS if it is on another origin. Access the app over HTTPS or localhost.
 
 Separate browser checks for anatomy:
 

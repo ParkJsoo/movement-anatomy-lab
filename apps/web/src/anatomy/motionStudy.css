@@ -1,0 +1,33 @@
+.motion-main { max-width: 1320px; padding-bottom: 32px; }
+.motion-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); list-style: none; padding: 0; gap: 16px; }
+.motion-directory a { display: grid; gap: 8px; padding: 20px; text-decoration: none; background: #edf3ed; border: 1px solid #ccdcd1; border-radius: 8px; }
+.motion-directory strong { font-size: 22px; }
+.motion-observation { background: #f4f0e1; border-left: 3px solid #967948; padding: 12px 15px; line-height: 1.6; }
+.motion-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.motion-controls button[aria-current=step] { background: #e1eee7; color: #145747; border-color: #609583; }
+.motion-viewers { display: grid; gap: 12px; }
+.motion-viewers.comparing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.motion-view { min-width: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid #d4ded3; border-radius: 8px; overflow: hidden; }
+.motion-view h2, .motion-view p { margin: 0; padding: 10px 16px 0; }
+.motion-view h2, .motion-details h2 { font-size: 17px; }
+.motion-view p { padding-bottom: 12px; line-height: 1.6; }
+.motion-view .anatomy-viewer-shell { margin-top: auto; }
+.motion-view .anatomy-canvas { height: clamp(310px, 52vh, 520px); }
+.motion-scrub { display: flex; flex: 1 1 250px; align-items: center; gap: 10px; }
+.motion-scrub input { flex: 1; min-width: 0; accent-color: #267861; }
+.motion-details { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin: 20px 0; }
+.motion-details section { background: white; padding: 16px; border-radius: 8px; border: 1px solid #d4ded3; }
+.motion-details p { margin: 10px 0 0; line-height: 1.7; }
+.motion-structures fieldset { padding: 8px 0; border: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.motion-structures input[type=checkbox] { width: 16px; min-height: 16px; margin: 0 5px 0 0; vertical-align: middle; accent-color: #267861; }
+.motion-structures select { display: block; width: 100%; min-height: 42px; margin-top: 6px; border: 1px solid #b8cabf; background: #fff; }
+.motion-notice { min-height: 24px; }
+.motion-attribution { color: #36564b; font-size: 12px; padding-block: 10px; border-top: 1px solid #d4ded3; }
+.motion-attribution h2 { font-size: 14px; }
+.motion-attribution p { margin: 4px 0 10px; }
+@media (max-width: 720px) {
+  .motion-playback { position: sticky; top: 0; z-index: 1; padding: 8px 0; background: #f7f8f4; }
+  .motion-viewers.comparing, .motion-details { grid-template-columns: 1fr; }
+  .motion-view .anatomy-canvas { height: 340px; }
+  .motion-controls button { min-height: 44px; }
+}

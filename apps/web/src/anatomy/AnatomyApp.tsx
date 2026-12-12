@@ -69,6 +69,7 @@ export default function AnatomyApp() {
     <main className="anatomy-main">
       <div className="anatomy-heading"><div><p className="anatomy-eyebrow">움직임을 이해하는 구조 탐색</p><h1>{entered ? '종아리와 발목의 연결' : '어디부터 살펴볼까요?'}</h1><p>실제 해부 표면에서 구조를 선택하고, 연결과 설명을 함께 살펴보세요.</p></div><span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span></div>
       {!entered ? <section className="anatomy-start" aria-label="부위와 운동 선택">
+        {import.meta.env.VITE_ANATOMY_STUDIES_URL && <div className="anatomy-scope"><a href="/anatomy/studies">연결된 운동 장면 열기</a></div>}
         <div><h2>부위로 보기</h2><button className="anatomy-region" onClick={() => setEntered(true)}><span>골반·하지</span><strong>종아리 · 발목 · 발</strong><span>뼈 · 비복근 · 가자미근 · 아킬레스건 <b>→</b></span></button><p>대퇴골을 포함해 비복근의 근위 연결을 함께 확인합니다. 전신 지도는 아직 제공하지 않습니다.</p></div>
         <div><h2>운동으로 보기</h2><button className="anatomy-region secondary" onClick={() => setEntered(true)}><span>제작 중</span><strong>서서 뒤꿈치 들기</strong><span>관련 구조와 설명 보기 <b>→</b></span></button><p>움직임·부착부·접촉 검수가 끝나지 않아 운동 재생은 제공하지 않습니다.</p></div>
         <div className="anatomy-scope"><h2>현재 지원 범위</h2><p>실제 BodyParts3D mesh의 정적 탐색, 구조 선택, 층 표시, 생리 개념, 정적 장면 저장·복원. A0의 동작 제작·검수와 A1 제품은 아직 완료되지 않았습니다.</p><p>팔꿈치 굽힘·스쿼트·앉아서 뒤꿈치 들기와 운동 간 비교는 준비 중입니다.</p></div>

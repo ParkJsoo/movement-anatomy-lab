@@ -3,12 +3,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { AnatomyAsset, Layer, Vec3 } from './content';
 import type { CameraState } from './scene';
+import type { MotionClip } from './motion';
 
 export type ViewPreset = 'front' | 'back' | 'side' | 'fit';
 export interface ViewerHandle { camera: () => CameraState | null; view: (preset: ViewPreset | CameraState) => void }
 interface Props {
-  asset: AnatomyAsset; selected: string | null; layers: Layer[]; isolated: boolean;
+  asset: AnatomyAsset | MotionClip; selected: string | null; layers: Layer[]; isolated: boolean;
+  pose?: number;
+  motionBounds?: [Vec3, Vec3];
   onPick: (id: string) => void;
+  onCamera?: (camera: CameraState) => void;
 }
 const colors: Record<Layer, number> = { bones: 0xe3ddca, superficial: 0xae625b, deep: 0x895d62, tendons: 0xe8cf91 };
 // Display transform only: retain source vertex positions and topology in the asset.
@@ -47,7 +51,8 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       renderer.setClearColor(0xeff2ed);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       const canvas = renderer.domElement;
-      canvas.setAttribute('aria-label', '오른쪽 다리의 해부 표면. 드래그로 회전하고 스크롤로 확대합니다. 구조는 목록에서도 선택할 수 있습니다.');
+      const motion = 'writeWorldPositions' in props.asset ? props.asset : null;
+      canvas.setAttribute('aria-label', motion ? '운동 중 해부 구조의 3D 표면. 드래그로 회전하고 구조를 선택할 수 있습니다.' : '오른쪽 다리의 해부 표면. 드래그로 회전하고 스크롤로 확대합니다. 구조는 목록에서도 선택할 수 있습니다.');
       canvas.setAttribute('role', 'img');
       container.appendChild(canvas);
       const scene = new THREE.Scene();
@@ -63,13 +68,23 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       rim.position.set(-500, 400, -700); scene.add(rim);
       const meshes = new Map<string, THREE.Mesh>();
       const bounds = new THREE.Box3();
-      for (const structure of props.asset.manifest.structures) {
-        const data = props.asset.meshes.get(structure.id)!;
-        const positions = new Float32Array(data.positions.length);
-        for (let i = 0; i < positions.length; i += 3) positions.set(sourceToWorld(data.positions.slice(i, i + 3) as Vec3), i);
+      const asset = props.asset;
+      const structures = 'manifest' in asset ? asset.manifest.structures.map(structure => ({
+        ...structure, count: structure.vertexCount, indices: asset.meshes.get(structure.id)!.indices,
+      })) : asset.structures;
+      for (const structure of structures) {
+        const positions = new Float32Array(structure.count * 3);
+        if ('meshes' in asset) {
+          const data = asset.meshes.get(structure.id)!;
+          for (let i = 0; i < positions.length; i += 3) positions.set(sourceToWorld(data.positions.slice(i, i + 3) as Vec3), i);
+        } else {
+          asset.writeWorldPositions(structure.id, 0, positions);
+        }
         const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        geometry.setIndex(data.indices); geometry.computeVertexNormals(); geometry.computeBoundingBox();
+        const attribute = new THREE.BufferAttribute(positions, 3);
+        if (motion) attribute.setUsage(THREE.DynamicDrawUsage);
+        geometry.setAttribute('position', attribute);
+        geometry.setIndex(structure.indices); geometry.computeVertexNormals(); geometry.computeBoundingBox();
         geometries.push(geometry);
         const material = new THREE.MeshStandardMaterial({ color: colors[structure.layer], roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
         materials.push(material);
@@ -80,38 +95,69 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       }
       const center = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
+      const renderedPoses = new Map<string, number>();
       const render = () => {
         if (disposed || frame) return;
         frame = requestAnimationFrame(() => {
           frame = 0;
-          for (const structure of latest.current.asset.manifest.structures) {
+          for (const structure of structures) {
             const mesh = meshes.get(structure.id)!;
             mesh.visible = latest.current.layers.includes(structure.layer) && (!latest.current.isolated || latest.current.selected === structure.id);
             const selected = latest.current.selected === structure.id;
             const material = mesh.material as THREE.MeshStandardMaterial;
             material.color.setHex(selected ? 0x218b85 : colors[structure.layer]);
             material.emissive.setHex(selected ? 0x07332d : 0x000000);
+            const pose = latest.current.pose ?? 0;
+            if (motion && mesh.visible && renderedPoses.get(structure.id) !== pose) {
+              const attribute = mesh.geometry.getAttribute('position');
+              motion.writeWorldPositions(structure.id, pose, attribute.array as Float32Array);
+              attribute.needsUpdate = true;
+              mesh.geometry.computeVertexNormals();
+              mesh.geometry.computeBoundingBox();
+              mesh.geometry.computeBoundingSphere();
+              renderedPoses.set(structure.id, pose);
+            }
           }
           renderer!.render(scene, camera);
           canvas.dataset.triangles = String(renderer!.info.render.triangles);
         });
       };
+      let applyingView = false;
       const view: ViewerHandle['view'] = preset => {
         if (typeof preset !== 'string') {
           camera.position.fromArray(preset.position); controls!.target.fromArray(preset.target);
         } else {
           // Focus on calf and ankle; the complete femur remains available with Fit.
+          const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1) : preset === 'side' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-0.25, 0.12, -1).normalize();
           const focus = center.clone();
           let height = size.y;
-          if (preset !== 'fit') { height *= 0.62; focus.y = bounds.min.y + height / 2; }
-          const distance = Math.max(height / (2 * Math.tan(THREE.MathUtils.degToRad(17.5))), size.x / (2 * camera.aspect * Math.tan(THREE.MathUtils.degToRad(17.5)))) * 1.25;
-          const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1) : preset === 'side' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-0.25, 0.12, -1).normalize();
+          let width = size.x;
+          let depth = 0;
+          if (motion) {
+            const [min, max] = latest.current.motionBounds ?? motion.bounds;
+            const extent = new THREE.Vector3().fromArray(max).sub(new THREE.Vector3().fromArray(min));
+            focus.fromArray(min).addScaledVector(extent, 0.5);
+            const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
+            const up = direction.clone().cross(right).normalize();
+            const projectedLength = (axis: THREE.Vector3) =>
+              Math.abs(axis.x) * extent.x + Math.abs(axis.y) * extent.y + Math.abs(axis.z) * extent.z;
+            width = projectedLength(right); height = projectedLength(up); depth = projectedLength(direction);
+          } else if (preset !== 'fit') {
+            height *= 0.62; focus.y = bounds.min.y + height / 2;
+          }
+          const distance = Math.max(height, width / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(17.5))) * 1.25 + depth / 2;
           controls!.target.copy(focus); camera.position.copy(focus).addScaledVector(direction, distance);
         }
-        controls!.update(); render();
+        applyingView = true;
+        controls!.update();
+        applyingView = false;
+        lastCamera.current = { position: camera.position.toArray() as Vec3, target: controls!.target.toArray() as Vec3 };
+        render();
       };
       const remember = () => {
-        lastCamera.current = { position: camera.position.toArray() as Vec3, target: controls!.target.toArray() as Vec3 }; render();
+        lastCamera.current = { position: camera.position.toArray() as Vec3, target: controls!.target.toArray() as Vec3 };
+        if (!applyingView) latest.current.onCamera?.(lastCamera.current);
+        render();
       };
       controls.addEventListener('change', remember);
       let pointer: { x: number; y: number } | null = null;
@@ -152,10 +198,10 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       renderer?.dispose(); renderer?.domElement.remove(); runtime.current = null;
     };
   }, [props.asset, attempt]);
-  useEffect(() => { runtime.current?.render(); }, [props.selected, props.layers, props.isolated]);
+  useEffect(() => { runtime.current?.render(); }, [props.selected, props.layers, props.isolated, props.pose]);
   return <div className="anatomy-viewer-shell">
     <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
     {error && <div className="anatomy-render-error" role="alert"><p>{error}</p><button onClick={() => setAttempt(n => n + 1)}>3D 다시 시도</button></div>}
-    {!error && <div className="anatomy-viewer-note">오른쪽 · 정적 해부 표면<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
+    {!error && <div className="anatomy-viewer-note">{'manifest' in props.asset ? '오른쪽 · 정적 해부 표면' : '운동 장면'}<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
   </div>;
 });

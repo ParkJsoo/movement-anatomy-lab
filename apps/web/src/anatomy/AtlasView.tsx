@@ -8,11 +8,12 @@ import { positionTip } from './malletFinger';
 import { attachCalf } from './footTopics';
 import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
-import { type Focus, type Surface } from './atlas';
+import { type AtlasCamera, type Focus, type Surface } from './atlas';
 import { bindTap } from './bindTap';
 
 interface Props {
   focus: Focus;
+  onCamera?: (view: AtlasCamera) => void;
   condition?: Condition;
   frame?: number;
   resetView?: number;
@@ -159,6 +160,10 @@ export function AtlasView(props: Props) {
         if (viewport.x !== container.clientWidth || viewport.y !== h) renderer.setSize(container.clientWidth,h);
         render();
       };
+      const remember = () => latest.current.onCamera?.({
+        position: camera.position.toArray(), target: controls.target.toArray(), zoom: camera.zoom,
+      });
+      controls.addEventListener('change', remember);
       controls.addEventListener('change', render);
       update.current = () => {
         const { selected, visible } = latest.current;
@@ -205,11 +210,15 @@ export function AtlasView(props: Props) {
           previousFrame = frame;
         } else if (!condition && latest.current.focus !== focus) {
           focus = latest.current.focus;
-          controls.target.fromArray(focus.center);
-          camera.position.copy(controls.target);
-          camera.position.z += focus.back ? -3400 : 3400;
-          camera.zoom = 1;
+          controls.target.fromArray(focus.camera?.target ?? focus.center);
+          if (focus.camera) camera.position.fromArray(focus.camera.position);
+          else {
+            camera.position.copy(controls.target);
+            camera.position.z += focus.back ? -3400 : 3400;
+          }
+          camera.zoom = focus.camera?.zoom ?? 1;
           controls.update();
+          remember();
           size();
         }
         const adjust = latest.current.adjust;

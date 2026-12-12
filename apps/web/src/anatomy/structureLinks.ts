@@ -1,0 +1,72 @@
+import type { MotionClip, MotionSource, Study } from './motion';
+
+function links(source: MotionSource): Record<string,string> | undefined {
+  const index = source.atlasIndex;
+  if (!index || index.manifestSha256 !== source.manifestSha256 ||
+      !index.links || typeof index.links !== 'object' || Array.isArray(index.links)) return;
+  // Only reviewed aliases may connect surfaces from different sources.
+  for (const [atlas, motion] of Object.entries(index.links)) {
+    if (!/^FJ\d+M?$/.test(atlas) || !(motion === atlas || (atlas === 'FJ1433' && motion === 'UM_rectus'))) return;
+  }
+  return index.links;
+}
+
+export function atlasFor(source: MotionSource, motionId: string) {
+  return Object.entries(links(source) ?? {}).find(([, id]) => id === motionId)?.[0];
+}
+
+export function selectionOnMap(study: Study, clips: MotionClip[], shown: readonly number[], selected: string) {
+  for (const i of shown) {
+    if (!clips[i].structures.some(item => item.id === selected)) continue;
+    const atlasId = atlasFor(study.clips[i], selected);
+    if (atlasId) return atlasId;
+  }
+}
+
+export function studiesFor(studies: Study[], atlasId: string) {
+  return studies.flatMap(study => {
+    const variants = ([0,1] as const).filter(v => {
+      const valid = links(study.clips[v]);
+      return valid && Object.hasOwn(valid, atlasId);
+    });
+    if (!variants.length) return [];
+    const params = new URLSearchParams({ study:study.id, structure:atlasId,
+      variant: study.clips[variants[0]].manifestSha256 });
+    return [{ study, params, variants }];
+  });
+}
+
+export function linkedSelection(study: Study, clips: [MotionClip, MotionClip], params: URLSearchParams) {
+  if (!params.has('structure') && !params.has('variant')) return;
+  const atlasId = params.get('structure') ?? '';
+  const variant = ([0,1] as const).filter(v => study.clips[v].manifestSha256 === params.get('variant'));
+  if (params.get('study') === study.id && variant.length === 1 && ['study','structure','variant'].every(k => params.getAll(k).length === 1)) {
+    const index = variant[0];
+    const map = links(study.clips[index]);
+    if (map && Object.hasOwn(map, atlasId)) {
+      const selected = map[atlasId];
+      if (clips[index].structures.some(item => item.id === selected)) return { variant:index, selected };
+    }
+  }
+  throw Error('선택한 구조를 이 운동 판본에서 확인할 수 없습니다. 전신 지도에서 다시 선택하세요.');
+}
+
+// Keep view state on the originating browser history entry only. Never
+// include camera coordinates or saved content in shareable URLs.
+export function rememberVisit(data: object) {
+  history.replaceState({ ...history.state, anatomyVisit: { url: location.href, ...data } }, '');
+}
+
+export function previousVisit() {
+  // A reload should open the requested URL, including the original favorite.
+  const entry = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+  if (entry && entry.type !== 'back_forward') return;
+  const visit = history.state?.anatomyVisit;
+  return visit?.url === location.href ? visit : undefined;
+}
+
+export function cameFrom(path: string) {
+  if (!document.referrer || history.length < 2) return false;
+  const ref = new URL(document.referrer);
+  return ref.origin === location.origin && ref.pathname === path;
+}

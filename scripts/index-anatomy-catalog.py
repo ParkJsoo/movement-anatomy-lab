@@ -17,6 +17,7 @@ BAND_LAYERS = {"FJ1405": {"tendons"}, "FJ1405M": {"tendons"}}
 ALTERNATES = {"UM_rectus": "FJ1433"}
 # Only strip verified legacy names. Parentheses can also mean "partial".
 LEGACY = {
+    "FJ1418": "대둔근", "FJ1418M": "대둔근",
     "FJ3365": "대퇴골", "FJ3381": "슬개골", "FJ3387": "경골", "FJ3366": "비골",
     "FJ3384": "견갑골", "FJ3362": "쇄골", "FJ3368": "상완골", "FJ3391": "척골",
     "FJ3349": "요골", "FJ3383": "주상골", "FJ3374": "월상골", "FJ3382": "두상골",

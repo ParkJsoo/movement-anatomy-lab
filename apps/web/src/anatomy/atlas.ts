@@ -5,7 +5,16 @@ export const atlasPath = '/anatomy/atlas';
 export const areas = BODY_GROUPS.flatMap(group => group.areas.map(area => ({ ...area })));
 export type Area = BodyAreaId | 'all';
 export type Surface = { id: string; fit: Focus; label: string; en: string; area: BodyAreaId; side: 'left' | 'right' | ''; layer: 'muscle' | 'bone' | 'band' };
-export type Focus = { center: Vec3; span: number; back?: boolean };
+export type AtlasCamera = { position: Vec3; target: Vec3; zoom: number };
+export type Focus = { center: Vec3; span: number; back?: boolean; camera?: AtlasCamera };
+
+export function validCamera(value: AtlasCamera | undefined) {
+  const vector = (a: Vec3) => Array.isArray(a) && a.length === 3 &&
+    a.every(n => Number.isFinite(n) && Math.abs(n) <= 100000);
+  return value && vector(value.position) && vector(value.target) &&
+    value.position.some((n,i) => n !== value.target[i]) &&
+    Number.isFinite(value.zoom) && value.zoom >= 0.2 && value.zoom <= 30;
+}
 
 // Camera centres in display millimetres. These are viewing presets, not joint landmarks.
 const framing: Record<Area, [number,number,number,number,boolean?]> = {

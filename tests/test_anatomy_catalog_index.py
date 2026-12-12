@@ -93,3 +93,10 @@ def test_encoding_failure_leaves_destination_available(catalog):
     with pytest.raises(ValueError):
         index["index_catalog"](path, output)
     assert not output.exists()
+
+
+def test_gluteus_alias_keeps_side():
+    rows = [{"id": "FJ1418", "name": "오른쪽 큰볼기근(대둔근)", "sourceLayer": "superficial"}]
+    assert index["match"](rows, atlas) == {"FJ1418": "FJ1418"}
+    with pytest.raises(ValueError):
+        index["match"]([rows[0] | {"id": "FJ1418M"}], atlas)

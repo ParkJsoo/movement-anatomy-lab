@@ -99,3 +99,14 @@ describe('전신 구조 검색', () => {
     expect(view).not.toHaveAttribute('data-selected');
   });
 });
+
+it('좌우 구조가 동시에 지정된 주소에서 첫 번째 구조를 임의로 고르지 않는다', () => {
+  history.replaceState(null, '', '/anatomy/atlas?structure=FJ1418&structure=FJ1418M');
+  try {
+    render(<BodyAtlas />);
+    expect(screen.getByRole('alert')).toHaveTextContent('해당 구조를 찾지 못했습니다');
+    expect(screen.getByTestId('view')).not.toHaveAttribute('data-selected');
+  } finally {
+    history.replaceState(null, '', '/');
+  }
+});

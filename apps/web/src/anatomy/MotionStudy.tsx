@@ -1,3 +1,5 @@
+import { selectionOnMap, linkedSelection, rememberVisit, previousVisit, cameFrom } from './structureLinks';
+import { atlasPath } from './atlas';
 import { Maximize, Minimize, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +37,9 @@ export default function MotionStudy() {
   const study = hash ? target?.study : catalog?.studies.find(study => study.id === selected);
   return <div className="anatomy-app">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
-      <a href="/anatomy/atlas">전신 지도</a><a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
+      {cameFrom(atlasPath) && params.has('structure')
+        ? <button onClick={() => history.back()}>전신 지도로 돌아가기</button>
+        : <a href="/anatomy/atlas">전신 지도</a>}<a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
       {!study && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
@@ -73,11 +77,15 @@ function LoadedStudy({ study, url, target }: { study: Study; url: URL; target: E
     return () => controller.abort();
   }, [study, url, attempt]);
   if (clips) {
-    const item = new URLSearchParams(window.location.search).get('item');
+    const params = new URLSearchParams(window.location.search);
+    const item = params.get('item');
     try {
-      const initial = item !== null || new URLSearchParams(window.location.search).get('saved') === '1'
-        ? favoriteScene(study, clips, item) : undefined;
-      return <StudyPlayer target={target} study={study} clips={clips} initial={initial} current={item ?? undefined} />;
+      const saved = item !== null || params.get('saved') === '1';
+      const link = !saved && !target ? linkedSelection(study, clips, params) : undefined;
+      const previous = previousVisit()?.scene;
+      const initial = previous ? validateMotionScene(previous, study, clips) :
+        saved ? favoriteScene(study, clips, item) : undefined;
+      return <StudyPlayer target={target} study={study} clips={clips} initial={initial} link={link} current={item ?? undefined} />;
     } catch (error) {
       return <><p role="alert">{errorMessage(error)}</p><Favorites /></>;
     }
@@ -86,19 +94,20 @@ function LoadedStudy({ study, url, target }: { study: Study; url: URL; target: E
   return <p role="status">두 운동의 3D 표면과 프레임을 확인하는 중…</p>;
 }
 
-function StudyPlayer({ study, clips, initial, current, target }: {
+function StudyPlayer({ study, clips, initial, current, target, link }: {
+  link?: ReturnType<typeof linkedSelection>;
   target: ExerciseTarget | null;
   study: Study; clips: [MotionClip, MotionClip]; initial?: MotionScene; current?: string;
 }) {
   const [frame, setFrame] = useState(initial?.frame ?? (target ? study.clips[target.variant].starts[target.phase] : 0));
-  const [labels, setLabels] = useState(true);
+  const [labels, setLabels] = useState(() => previousVisit()?.labels !== false);
   const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? target?.variant ?? 0);
+  const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? link?.variant ?? target?.variant ?? 0);
   const [compare, setCompare] = useState(initial?.compare ?? false);
   const [isolated, setIsolated] = useState(initial?.isolated ?? false);
   const [layers, setLayers] = useState<MotionLayer[]>(initial?.layers ?? allLayers);
-  const [selected, setSelected] = useState<string | null>(initial ? initial.selected : study.initialStructure ?? null);
+  const [selected, setSelected] = useState<string | null>(initial ? initial.selected : link?.selected ?? study.initialStructure ?? null);
   const room = useRef<HTMLDivElement>(null);
   const expandButton = useRef<HTMLButtonElement>(null);
   const [requestedLesson, setRequestedLesson] = useState<LessonLink | null>(null);
@@ -126,6 +135,7 @@ function StudyPlayer({ study, clips, initial, current, target }: {
   const shown = compare ? [0, 1] as const : [variant];
   const structures = [...new Map(shown.flatMap(index => clips[index].structures).map(s => [s.id, s])).values()];
   const selection = structures.find(s => s.id === selected);
+  const atlasId = selected && selectionOnMap(study, clips, shown, selected);
   const step = study.phases[phase];
   const fragment = exerciseFragment({ study, variant, phase });
   const linkedStructures = structures.filter(structure => step.structureNotes?.some(note => note.structureId === structure.id));
@@ -304,7 +314,10 @@ function StudyPlayer({ study, clips, initial, current, target }: {
             <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}
         </section>
         <div className="room-rail">
-          <StructurePanel study={study} phase={phase} structures={structures} selection={selection} layers={layers}
+          <StructurePanel atlasId={atlasId} leave={() => {
+              setPlaying(false);
+              rememberVisit({ scene: snapshot(), labels });
+            }} study={study} phase={phase} structures={structures} selection={selection} layers={layers}
             isolated={isolated} pick={pick} clear={clearSelection} seek={i => seek(starts[i])} zoom={zoom}
             isolate={() => {
               if (!isolated && selection) reveal(selection.id);

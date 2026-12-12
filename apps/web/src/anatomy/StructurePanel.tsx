@@ -1,6 +1,7 @@
 import { MOTION_LAYERS, type MotionLayer, type MotionStructure, type Study } from './motion';
 
 interface Props {
+  atlasId?: string | null; leave?: () => void;
   study: Study; phase: number; structures: MotionStructure[]; selection?: MotionStructure;
   layers: MotionLayer[]; isolated: boolean;
   pick: (id: string) => void; clear: () => void; seek: (index: number) => void;
@@ -8,7 +9,7 @@ interface Props {
   reset: () => void;
 }
 
-export function StructurePanel({ study, phase, structures, selection, layers, isolated,
+export function StructurePanel({ atlasId, leave, study, phase, structures, selection, layers, isolated,
   pick, clear, seek, zoom, isolate, toggleLayer, reset }: Props) {
   const groups = (['superficial','deep','tendons','bones','ligaments','discs'] as const)
     .map(layer => ({ layer, items: structures.filter(s => s.layer === layer) })).filter(g => g.items.length);
@@ -18,7 +19,7 @@ export function StructurePanel({ study, phase, structures, selection, layers, is
   const alternatives = study.phases.flatMap((p,i) => p.structureNotes?.some(n => n.structureId === selection?.id) ? [i] : []);
   return <section className="motion-structures" aria-label="이 장면의 구조">
     <div className="room-selection">
-      <label>구조 찾기<select value={selection?.id ?? ''} onChange={e => e.target.value ? pick(e.target.value) : clear()}>
+      <label>구조 찾기<select aria-label="구조 찾기" value={selection?.id ?? ''} onChange={e => e.target.value ? pick(e.target.value) : clear()}>
         <option value="">전체 구조 {structures.length}개</option>
         {groups.map(({layer,items}) => <optgroup key={layer} label={MOTION_LAYERS[layer]}>
           {items.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}
@@ -28,6 +29,8 @@ export function StructurePanel({ study, phase, structures, selection, layers, is
     {selection ? <div className="motion-structure-note" aria-label="선택 구조 설명" role="region" aria-live="polite">
       <small>{MOTION_LAYERS[selection.layer]} · {step.label}</small>
       <h3>{selection.name}</h3>
+      {atlasId && <a className="structure-map" onClick={leave}
+        href={'/anatomy/atlas?' + new URLSearchParams({structure:atlasId})}>전신에서 위치 보기 →</a>}
       {note ? <>
         <p>{note.observation}</p><p>{note.anatomy}</p>
         <a href={note.reference.url} target="_blank" rel="noreferrer">{note.reference.label} ↗</a>

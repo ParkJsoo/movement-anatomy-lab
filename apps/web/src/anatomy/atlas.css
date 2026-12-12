@@ -67,3 +67,11 @@
   .atlas-grid .atlas-selection button { padding-inline: 6px; flex: 1 0 auto; font-size: 13px; }
   .atlas-grid .atlas-panel > .atlas-row button { padding-inline: 8px; }
 }
+
+.surface-exercises { border-top: 1px solid #cfddd5; margin-top: 12px; padding-top: 12px; }
+.surface-exercises h2 { font-size: 15px; margin-bottom: 6px; }
+.surface-exercises a, .motion-structure-note .structure-map {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; color: #145448;
+  background: white; margin: 4px 6px 0 0; font-size: 14px; font-weight: 600; border: 1px solid #bfd5cb;
+  border-radius: 7px; text-decoration: none; }
+.surface-exercises a:hover, .motion-structure-note .structure-map:hover { background: #dcefe7; }

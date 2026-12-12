@@ -8,7 +8,10 @@ export function mergeBounds(a: Bounds, b: Bounds): Bounds {
 }
 
 export interface MotionIdentity { clip: string; asset: string; explanation: string }
-export interface MotionSource { manifest: string; manifestSha256: string; identity: MotionIdentity; label: string; condition: string; starts: number[] }
+export interface MotionSource {
+  atlasIndex?: { manifestSha256: string; links: Record<string,string> };
+  manifest: string; manifestSha256: string; identity: MotionIdentity; label: string; condition: string; starts: number[];
+}
 export interface MotionAttribution { credit: string; source: string; license: string; licenseUrl: string; changes: string }
 export interface StructureNote {
   structureId: string; anatomy: string; observation: string;

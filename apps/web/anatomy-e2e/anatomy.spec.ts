@@ -409,3 +409,35 @@ test('전신에서 구용어·영어로 좌우를 구분해 선택하고 확대�
   await expect(menu).toHaveValue('');
   await expect(page.getByLabel('부위', {exact:true})).toHaveValue('all');
 });
+
+test('지도에서 손목 두 운동을 찾고 운동과 지도를 왕복해 비교 시점과 격리를 유지한다', async ({page}) => {
+  test.skip(!process.env.ANATOMY_INDEX_TEST, '두 손목 운동의 지도 색인이 있는 환경에서 실행');
+  await page.goto('/anatomy/atlas');
+  const search = page.getByRole('combobox',{name:'전신 구조 검색'});
+  await expect(search).toBeEnabled({timeout:15000});
+  await search.fill('오른쪽 짧은노쪽손목폄근');
+  await search.press('Enter');
+  const links = page.getByRole('region',{name:'선택한 구조가 표시되는 운동'});
+  await expect(links.getByRole('link',{name:/손목 옆으로 기울이기/})).toBeVisible();
+  await page.getByRole('button',{name:'선택만 보기'}).click();
+  await links.getByRole('link',{name:/손목 굽힘과 폄/}).click();
+  const select = page.getByLabel('구조 찾기',{exact:true});
+  await expect(select).toHaveValue('FJ1489');
+  await page.getByRole('button',{name:'두 조건 비교'}).click();
+  await page.getByRole('slider').press('ArrowRight');
+  await expect(page.getByRole('slider')).toHaveValue('1');
+  const labels = page.getByRole('button',{name:'이름표', exact:true});
+  await labels.click();
+  await page.getByRole('link',{name:/전신에서 위치 보기/}).click();
+  await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true');
+  await expect(select).toHaveValue('FJ1489');
+  await page.getByRole('button',{name:'운동으로 돌아가기'}).click();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
+  await expect(page.getByRole('slider')).toHaveValue('1');
+  await expect(select).toHaveValue('FJ1489');
+  await expect(labels).toHaveAttribute('aria-pressed','false');
+  await page.getByRole('button',{name:'전신 지도로 돌아가기'}).click();
+  await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true');
+  await expect(select).toHaveValue('FJ1489');
+  await expect(page.getByRole('button',{name:'선택만 보기'})).toHaveAttribute('aria-pressed','true');
+});

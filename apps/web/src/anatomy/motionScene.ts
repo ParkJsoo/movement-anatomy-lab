@@ -1,3 +1,4 @@
+import { validDisplay, type Display } from './surfaceDisplay';
 import type { Vec3 } from './content';
 import { MOTION_LAYERS, type MotionLayer, sameIdentity, type MotionClip, type MotionIdentity, type Study } from './motion';
 import { PHYSIOLOGY_VERSION } from './physiology';
@@ -9,6 +10,7 @@ export interface MotionScene {
   version: 1; study: string; content: string; clips: [MotionIdentity, MotionIdentity];
   frame: number; variant: 0 | 1; compare: boolean; selected: string | null; layers: MotionLayer[];
   isolated?: boolean;
+  display?: Display;
   camera: CameraState | null;
 }
 
@@ -50,6 +52,9 @@ export function validateMotionScene(value: unknown, study: Study, clips: [Motion
   if (scene.selected !== null && !visible.some(clip => clip.structures.some(
     structure => structure.id === scene.selected && scene.layers.includes(structure.layer))))
     throw new Error('저장한 구조가 현재 표시층에 없습니다.');
+  if (scene.display !== undefined &&
+      !validDisplay(scene.display, new Set(clips.flatMap(clip => clip.structures.map(s => s.id))), scene.selected))
+    throw new Error('저장한 구조별 표시 설정이 현재 장면과 다릅니다.');
   const camera = scene.camera;
   if (camera !== null && (!camera || !vector(camera.position) || !vector(camera.target) ||
     Math.hypot(...camera.position.map((component, i) => component - camera.target[i])) < 1))

@@ -1,3 +1,4 @@
+import { allSolid, showSurface } from './surfaceDisplay';
 import { selectionOnMap, linkedSelection, rememberVisit, previousVisit, cameFrom } from './structureLinks';
 import { atlasPath } from './atlas';
 import { Maximize, Minimize, Tag } from 'lucide-react';
@@ -105,6 +106,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
   const [playing, setPlaying] = useState(false);
   const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? link?.variant ?? target?.variant ?? 0);
   const [compare, setCompare] = useState(initial?.compare ?? false);
+  const [display, setDisplay] = useState(initial?.display ?? allSolid);
   const [isolated, setIsolated] = useState(initial?.isolated ?? false);
   const [layers, setLayers] = useState<MotionLayer[]>(initial?.layers ?? allLayers);
   const [selected, setSelected] = useState<string | null>(initial ? initial.selected : link?.selected ?? study.initialStructure ?? null);
@@ -125,8 +127,8 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
     const ids = new Set(study.frameStructures);
     if (selected && !ids.has(selected)) return;
     const framing = clips.flatMap(clip => clip.structures.filter(s => ids.has(s.id)));
-    if (framing.some(s => layers.includes(s.layer))) return framing.map(s => s.bounds).reduce(mergeBounds);
-  }, [clips, study.frameStructures, selected, layers]);
+    if (framing.some(s => layers.includes(s.layer) && !display.hidden.includes(s.id))) return framing.map(s => s.bounds).reduce(mergeBounds);
+  }, [clips, study.frameStructures, selected, layers, display.hidden]);
   const master = clips[variant];
   const starts = study.clips[variant].starts;
   const lastFrame = master.frameCount - 1;
@@ -168,6 +170,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
     const structure = structures.find(s => s.id === id);
     if (!structure) return;
     setPlaying(false);
+    setDisplay(current => showSurface(current, id));
     setSelected(id);
     // Automatic views refit on selection. A restored or hand-positioned
     // camera stays put unless a newly requested structure is out of view.
@@ -184,7 +187,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
   useEffect(() => {
     if (jumpId) setCamera('fit');
   }, [jumpId]);
-  const focusIds = structures.filter(s => study.focusStructures?.includes(s.id) && layers.includes(s.layer)).map(s => s.id);
+  const focusIds = structures.filter(s => study.focusStructures?.includes(s.id) && !display.hidden.includes(s.id) && layers.includes(s.layer)).map(s => s.id);
   const zoom = (ids: string[]) => {
     setPlaying(false);
     const visible = shown.flatMap(index => {
@@ -208,7 +211,10 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
   };
   const snapshot = () => {
     const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
-        frame, variant, compare, selected, isolated, layers, camera: refs[variant].current?.camera() ?? camera.current };
+        frame, variant, compare, selected, isolated, layers,
+        ...(display.hidden.length || display.faded.length ? {
+          display:{hidden:[...display.hidden].sort(), faded:[...display.faded].sort()},
+        } : {}), camera: refs[variant].current?.camera() ?? camera.current };
     return validateMotionScene(scene, study, clips);
   };
   const jumpTo = (selector: string) => {
@@ -286,9 +292,11 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
             {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
               {compare && <h2>{study.clips[index].label}</h2>}
               <AnatomyViewer asset={clips[index]} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} frameBounds={frameBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
-                initialView={startView} showLabel={labels} layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
+                initialView={startView} display={display} showLabel={labels} layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
                 onCamera={angle => { autoView.current = null; camera.current = angle; refs[1 - index].current?.view(angle); }} />
-              <p>{isolated && !clips[index].structures.some(s => s.id === selected) &&
+              <p>{!isolated && !clips[index].structures.some(s => layers.includes(s.layer) && !display.hidden.includes(s.id)) &&
+                <strong>보이는 구조가 없습니다. 전체 구조 보기를 눌러 복원하세요. </strong>}
+                {isolated && !clips[index].structures.some(s => s.id === selected) &&
                 <strong>이 장면에는 선택한 구조가 없습니다. </strong>}{study.clips[index].condition}</p>
             </section>)}
           </div>
@@ -314,7 +322,11 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
             <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}
         </section>
         <div className="room-rail">
-          <StructurePanel atlasId={atlasId} leave={() => {
+          <StructurePanel display={display} change={next => {
+              setPlaying(false);
+              setDisplay(next);
+              if (selected && next.hidden.includes(selected)) clearSelection();
+            }} atlasId={atlasId} leave={() => {
               setPlaying(false);
               rememberVisit({ scene: snapshot(), labels });
             }} study={study} phase={phase} structures={structures} selection={selection} layers={layers}
@@ -328,7 +340,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
               setIsolated(false);
               setLayers(layers.includes(layer) ? layers.filter(item => item !== layer) : [...layers, layer]);
             }}
-            reset={() => { setLayers(allLayers); setIsolated(false); setCamera('fit'); }} />
+            reset={() => { setDisplay(allSolid); setLayers(allLayers); setIsolated(false); setCamera('fit'); }} />
           <section className="motion-phase"><h2>운동 단계</h2>
             <div className="motion-controls">{study.phases.map((step, index) => <button key={index}
               aria-current={index === phase ? 'step' : undefined} onClick={() => seek(starts[index])}>{step.label}</button>)}</div>
@@ -356,6 +368,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
               setFrame(study.clips[answer.variant].starts[answer.phase]);
               setCompare(answer.kind === 'compare');
               setIsolated(false);
+              setDisplay(allSolid);
               setLayers(allLayers);
               const keepSelection = clips[answer.variant].structures.some(s => s.id === selected);
               setSelected(answer.kind === 'structure' ? answer.structure : keepSelection ? selected : null);

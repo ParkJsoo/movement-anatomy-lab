@@ -419,6 +419,7 @@ test('지도에서 손목 두 운동을 찾고 운동과 지도를 왕복해 비
   await search.press('Enter');
   const links = page.getByRole('region',{name:'선택한 구조가 표시되는 운동'});
   await expect(links.getByRole('link',{name:/손목 옆으로 기울이기/})).toBeVisible();
+  await page.getByRole('button',{name:'반투명'}).click();
   await page.getByRole('button',{name:'선택만 보기'}).click();
   await links.getByRole('link',{name:/손목 굽힘과 폄/}).click();
   const select = page.getByLabel('구조 찾기',{exact:true});
@@ -439,6 +440,7 @@ test('지도에서 손목 두 운동을 찾고 운동과 지도를 왕복해 비
   await page.getByRole('button',{name:'전신 지도로 돌아가기'}).click();
   await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true');
   await expect(select).toHaveValue('FJ1489');
+  await expect(page.getByRole('button',{name:'반투명'})).toHaveAttribute('aria-pressed','true');
   await expect(page.getByRole('button',{name:'선택만 보기'})).toHaveAttribute('aria-pressed','true');
 });
 
@@ -472,7 +474,7 @@ test('지도 재시도에서 사라진 구조의 격리를 해제하고 새 선�
   await expect(partial).toBeVisible();
   await expect(menu).toHaveValue('');
   await expect(page.locator('.atlas-selection')).toHaveCount(0);
-  await expect(page.getByText(/표시층이 모두/)).toHaveCount(0);
+  await expect(page.getByText(/현재 보이는 구조가 없습니다/)).toHaveCount(0);
   await expect(page.getByRole('checkbox',{name:'뼈'})).toBeChecked();
   await expect(page.getByRole('checkbox',{name:'척추사이원반'})).toHaveCount(0);
   await page.reload();
@@ -482,4 +484,61 @@ test('지도 재시도에서 사라진 구조의 격리를 해제하고 새 선�
   await expect(page.locator('.atlas-canvas[data-ready=true]')).toBeVisible();
   await expect(partial).toHaveCount(0);
   await expect(menu).toHaveValue('FJ1418');
+});
+
+test('전신에서 한 근육을 반투명하게 하고 다른 구조를 개별로 숨긴 뒤 복원한다', async ({page}) => {
+  await page.goto('/anatomy/atlas?structure=FJ1418');
+  const menu = page.getByLabel('구조 찾기',{exact:true});
+  const button = (name:string) => page.getByRole('button',{name,exact:true});
+  await expect(menu).toHaveValue('FJ1418');
+  const canvas = page.locator('.atlas-canvas canvas');
+  const box = (await canvas.boundingBox())!;
+  // Posterior view, where the right gluteus maximus covers gluteus medius.
+  const span = Math.min(box.width,box.height);
+  const position = {x:box.width/2 + span*.216, y:box.height/2 - span*.16};
+  await canvas.click({position});
+  await expect(menu).toHaveValue('FJ1418');
+  await button('반투명').click();
+  await canvas.click({position});
+  await expect(menu).toHaveValue('FJ1419');
+  await button('이 구조 숨기기').click();
+  await expect(menu).toHaveValue('');
+  await expect(menu.locator('[value=FJ1419]')).toContainText('숨김');
+  await expect(menu.locator('[value=FJ1418]')).toContainText('반투명');
+  await menu.selectOption('FJ1419');
+  await expect(menu.locator('[value=FJ1419]')).not.toContainText('숨김');
+  await button('개별 표시 복원 (1)').click();
+  await expect(menu.locator('[value=FJ1418]')).not.toContainText('반투명');
+});
+
+test('두 조건의 개별 숨김과 반투명을 즐겨찾기에 저장하고 재개방한다', async ({page}) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST, '스쿼트를 포함한 카탈로그에서 실행');
+  await page.goto('/anatomy/studies?study=squat');
+  const menu = page.getByLabel('구조 찾기',{exact:true});
+  const button = (name:string) => page.getByRole('button',{name,exact:true});
+  await button('두 조건 비교').click();
+  const panes = page.locator('.motion-view canvas');
+  await expect(panes).toHaveCount(2);
+  const triangles = () => panes.evaluateAll(nodes => nodes.map(c => Number(c.getAttribute('data-triangles'))));
+  await expect.poll(async () => (await triangles()).every(n => n > 0)).toBe(true);
+  const before = await triangles();
+  await menu.selectOption('FJ3381');
+  await button('이 구조 숨기기').click();
+  await expect.poll(async () => (await triangles()).every((n,i) => n > 0 && n < before[i])).toBe(true);
+  await menu.selectOption('FJ3365');
+  await button('반투명').click();
+  await button('장면 저장').click();
+  await button('전체 구조 보기').click();
+  await openFavorite(page);
+  await expect(menu).toHaveValue('FJ3365');
+  await expect(button('반투명')).toHaveAttribute('aria-pressed','true');
+  await expect(menu.locator('[value=FJ3381]')).toContainText('숨김');
+  await button('개별 표시 복원 (2)').click();
+  await expect.poll(triangles).toEqual(before);
+  await button('이 구조 숨기기').click();
+  await page.locator('.scene-questions summary').click();
+  await button('두 조건이 어떻게 다른가요?').click();
+  await page.getByRole('button',{name:/장면 열기 · 두 조건/}).click();
+  await expect(menu.locator('[value=FJ3365]')).not.toContainText('숨김');
+  await expect.poll(triangles).toEqual(before);
 });

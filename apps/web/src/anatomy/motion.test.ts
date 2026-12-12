@@ -210,6 +210,12 @@ describe('운동 클립', () => {
     const scene = { version: 1, study: 'test', content: motionStudyVersion(study), clips: [a.identity, b.identity], frame: 1, variant: 1,
       compare: true, selected: 'B', layers: ['tendons'], camera: null };
     expect(validateMotionScene(scene, study, [a, b])).toEqual(scene);
+    const display = { hidden:['A'], faded:['B'] };
+    expect(validateMotionScene({ ...scene, display }, study, [a,b]).display).toEqual(display);
+    for (const bad of [null, {}, { ...display, hidden:['A','A'] }, { ...display, faded:['A'] },
+      { ...display, hidden:['C'] }, { hidden:['B'], faded:[] }]) {
+      expect(() => validateMotionScene({ ...scene, display:bad }, study, [a,b])).toThrow(/표시 설정/);
+    }
     expect(validateMotionScene(scene, { ...study, bodyAreas: ['calf'] }, [a, b])).toEqual(scene);
     expect(motionStudyVersion(study)).toBe(JSON.stringify([
       study.label, study.region, study.observation,

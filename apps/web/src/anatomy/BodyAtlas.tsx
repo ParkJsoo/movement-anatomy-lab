@@ -1,3 +1,5 @@
+import { allSolid, showSurface, validDisplay } from './surfaceDisplay';
+import { DisplayControls } from './DisplayControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cameFrom, previousVisit, rememberVisit, studiesFor } from './structureLinks';
 import { BODY_GROUPS } from './bodyAreas';
@@ -25,6 +27,7 @@ export default function BodyAtlas() {
   const [solo, setSolo] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [left, setLeft] = useState(false);
+  const [display, setDisplay] = useState(allSolid);
   const [shown, setShown] = useState(Object.keys(layers));
   const pose = useRef<AtlasCamera | null>(null);
   const [restored, setRestored] = useState<AtlasCamera>();
@@ -39,15 +42,17 @@ export default function BodyAtlas() {
   const alternative = selected && alternativeName(selected.label);
   const region = areas.find(item => item.id === area)?.label ?? '전신';
   const structures = items.filter(item => area === 'all' || item.area === area);
-  const visible = new Set(items.filter(item => shown.includes(item.layer) && (!solo || selected?.id === item.id)).map(item => item.id));
+  const visible = new Set(items.filter(item => shown.includes(item.layer) && !display.hidden.includes(item.id) && (!solo || selected?.id === item.id)).map(item => item.id));
   const studies = catalog?.studies.filter(study => (area === 'all' || study.bodyAreas?.includes(area)) &&
     !exact.some(row => row.study === study));
 
   function leave() {
-    rememberVisit({ map: { selected:selected?.id, solo, zoomed, shown, pose:pose.current } });
+    rememberVisit({ map: { selected:selected?.id, solo, zoomed, shown, display, pose:pose.current } });
   }
   useEffect(() => {
     if (!items.length) return;
+    const ids = new Set(items.map(item => item.id));
+    if (!validDisplay(display, ids, selected?.id ?? null)) setDisplay(allSolid);
     if (shown.length && !items.some(item => shown.includes(item.layer))) {
       setShown(Object.keys(layers));
     }
@@ -69,12 +74,13 @@ export default function BodyAtlas() {
     if (saved && validCamera(saved.pose) && Array.isArray(saved.shown) &&
         saved.shown.every((layer: unknown) => typeof layer === 'string' && Object.hasOwn(layers, layer)) &&
         saved.shown.includes(item.layer)) {
+      if (validDisplay(saved.display, ids, item.id)) setDisplay(saved.display);
       setShown(saved.shown);
       setSolo(saved.solo === true);
       setZoomed(saved.zoomed === true);
       setRestored(saved.pose);
     }
-  }, [items, linked, selected, shown]);
+  }, [items, linked, selected, shown, display]);
 
   function clear() {
     setRestored(undefined);
@@ -84,6 +90,7 @@ export default function BodyAtlas() {
     setZoomed(false);
   }
   function go(next: Area, otherSide = left) {
+    setDisplay(allSolid);
     setArea(next);
     setLeft(otherSide);
     setFocus(focusFor(next, otherSide));
@@ -92,6 +99,7 @@ export default function BodyAtlas() {
   }
   function pick(item: Surface, fromList = false) {
     entered.current = true;
+    setDisplay(current => showSurface(current, item.id));
     setRestored(undefined);
     setProblem('');
     const otherSide = item.side === 'left';
@@ -128,7 +136,8 @@ export default function BodyAtlas() {
             <button onClick={() => go('all', false)}>전체 복원</button>
           </div>
           {problem && <p role="alert">{problem}</p>}
-          <AtlasView focus={view} onCamera={state => { pose.current = state; }} visible={visible} selected={selected?.id ?? null} onSelect={pick} onLoad={setItems} />
+          <AtlasView display={display} focus={view} onCamera={state => { pose.current = state; }} visible={visible} selected={selected?.id ?? null} onSelect={pick} onLoad={setItems} />
+          {!selected && <DisplayControls display={display} change={setDisplay} />}
           {selected && <div className="atlas-selection">
             <div role="status">
               <strong>{displayName(selected)}{alternative && ' (' + alternative + ')'}</strong>
@@ -139,6 +148,13 @@ export default function BodyAtlas() {
               <button aria-pressed={solo} onClick={() => { setRestored(undefined); setSolo(!solo); }}>선택만 보기</button>
               <button onClick={clear}>선택 해제</button>
             </div>
+            <DisplayControls display={display} selection={selected.id} change={next => {
+              setDisplay(next);
+              if (next.hidden.includes(selected.id)) {
+                clear();
+                setRestored(pose.current ?? undefined);
+              }
+            }} />
             {catalog && <section className="surface-exercises" aria-label="선택한 구조가 표시되는 운동">
               <h2>이 구조가 보이는 운동</h2>
               {exact.length ? exact.map(({study,params,variants}) =>
@@ -155,7 +171,7 @@ export default function BodyAtlas() {
               <button aria-pressed={left} onClick={() => go(area, true)}>왼쪽</button>
             </>}
           </div>
-          {!visible.size && items.length > 0 && <p role="status">표시층이 모두 꺼져 있습니다. 전체 복원으로 돌아가세요.</p>}
+          {!visible.size && items.length > 0 && <p role="status">현재 보이는 구조가 없습니다. 전체 복원을 눌러 다시 표시하세요.</p>}
           <p>드래그로 회전하고 두 손가락이나 스크롤로 확대하세요.</p>
         </section>
         <aside>
@@ -173,7 +189,7 @@ export default function BodyAtlas() {
               else clear();
             }}>
               <option value="">구조 선택</option>
-              {structures.map(s => <option value={s.id} key={s.id}>{displayName(s)}</option>)}
+              {structures.map(s => <option value={s.id} key={s.id}>{displayName(s)}{display.hidden.includes(s.id) ? ' · 숨김' : display.faded.includes(s.id) ? ' · 반투명' : ''}</option>)}
             </select>
           </label>
           <p>청록색은 선택한 구조입니다. 목록에는 주요 구조만 포함하며, 각 구조는 대표 부위 한 곳에 분류했습니다.</p>

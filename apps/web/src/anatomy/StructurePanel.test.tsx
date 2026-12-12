@@ -11,7 +11,7 @@ it('선택한 구조에 설명이 있는 구간만 연결하고 다른 시점의
   const muscle = {id:'muscle',name:'표시 근육',layer:'deep'} as MotionStructure;
   const bone = {id:'bone',name:'이웃 뼈',layer:'bones'} as MotionStructure;
   const seek = vi.fn(), pick = vi.fn();
-  const props = {study,structures:[muscle,bone],layers:[],isolated:false,seek,pick,
+  const props = {display:{hidden:[],faded:[]},change:vi.fn(),study,structures:[muscle,bone],layers:[],isolated:false,seek,pick,
     clear:vi.fn(),zoom:vi.fn(),isolate:vi.fn(),toggleLayer:vi.fn(),reset:vi.fn()};
   const view = render(<StructurePanel {...props} phase={0} />);
   fireEvent.click(screen.getByRole('button',{name:'표시 근육'}));

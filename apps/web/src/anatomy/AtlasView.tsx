@@ -1,3 +1,4 @@
+import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
 import { meshPin, changePoint, obstructed } from './MeshPin';
 import { StillImage } from './StillImage';
 import { useEffect, useRef, useState } from 'react';
@@ -23,6 +24,7 @@ interface Props {
   onFailure?: () => void;
   selected: string | null;
   visible: Set<string>;
+  display?: Display;
   onLoad: (items: Surface[]) => void;
   onSelect: (item: Surface) => void;
 }
@@ -280,13 +282,7 @@ export function AtlasView(props: Props) {
             && !(topic?.id === 'achilles' && item.id === 'FJ1405');
           const fade = hide ? 1 : topic?.id === 'carpal' ? (item.id === 'FJ1471' ? .8 : .76)
             : topic?.fade?.includes(item.id) ? .82 : 0;
-          mesh.material.opacity = 1-zoom*fade;
-          const transparent = fade * zoom > 0;
-          if (mesh.material.transparent !== transparent) {
-            mesh.material.transparent = transparent;
-            mesh.material.depthWrite = !transparent;
-            mesh.material.needsUpdate = true;
-          }
+          setOpacity(mesh.material, !topic && latest.current.display?.faded.includes(item.id) ? .25 : 1-zoom*fade);
           mesh.material.color.setHex(item.id === selected ? 0x098a87 : tint[item.layer]);
         });
         render();
@@ -296,7 +292,7 @@ export function AtlasView(props: Props) {
         const box = canvas.getBoundingClientRect();
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)*2/box.width-1,1-(e.clientY-box.top)*2/box.height), camera);
-        const hit = ray.intersectObjects(meshes.filter(mesh => mesh.visible), false)[0];
+        const hit = pickSurface(ray.intersectObjects(meshes.filter(mesh => mesh.visible), false), latest.current.display);
         const item = hit && items.find(s => s.id === hit.object.name);
         if (item) latest.current.onSelect(item);
       }));
@@ -316,7 +312,7 @@ export function AtlasView(props: Props) {
       cancelAnimationFrame(raf);
     };
   }, [attempt]);
-  useEffect(() => { update.current?.(); }, [props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust]);
+  useEffect(() => { update.current?.(); }, [props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust]);
   return <>
     {incomplete && status === 'ready' && <p role="alert">추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
       <button onClick={() => { setStatus('loading'); setAttempt(n => n+1); }}>다시 시도</button></p>}

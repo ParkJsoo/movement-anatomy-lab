@@ -109,3 +109,7 @@
 .anatomy-app .scene-questions form button:hover:not(:disabled),
 .anatomy-app .scene-answer button:hover:not(:disabled) { background: #0c4538; color: white; }
 .scene-questions[open]:has(.answer-observation) + .motion-observation { display: none; }
+
+.surface-display { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.anatomy-app .surface-display button { min-height: 44px; padding-inline: 10px; font-size: 14px; }
+.surface-display button:nth-child(3) { margin-inline-start: auto; }

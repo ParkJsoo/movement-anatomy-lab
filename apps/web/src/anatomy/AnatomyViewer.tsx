@@ -1,3 +1,4 @@
+import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
 import { bindTap } from './bindTap';
 import { meshPin, obstructed } from './MeshPin';
 import { StillImage } from './StillImage';
@@ -20,6 +21,7 @@ export interface ViewerHandle {
 interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
   initialView?: ViewPreset; showLabel?: boolean; pose?: number; phase?: number; phaseLabel?: string;
+  display?: Display;
   motionBounds?: Bounds; frameBounds?: Bounds;
   onPick: (id: string) => void;
   onCamera?: (camera: CameraState) => void;
@@ -123,6 +125,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         materials.push(material);
         const mesh = new THREE.Mesh(geometry, material);
         mesh.userData.structureId = structure.id;
+        mesh.name = structure.id;
         meshes.set(structure.id, mesh); scene.add(mesh);
         bounds.union(geometry.boundingBox!);
       }
@@ -150,9 +153,11 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           frame = 0;
           for (const structure of structures) {
             const mesh = meshes.get(structure.id)!;
-            mesh.visible = latest.current.layers.includes(structure.layer) && (!latest.current.isolated || latest.current.selected === structure.id);
+            mesh.visible = latest.current.layers.includes(structure.layer) &&
+              !latest.current.display?.hidden.includes(structure.id) && (!latest.current.isolated || latest.current.selected === structure.id);
             const selected = latest.current.selected === structure.id;
             const material = mesh.material as THREE.MeshStandardMaterial;
+            setOpacity(material, latest.current.display?.faded.includes(structure.id) ? .25 : 1);
             material.color.setHex(selected ? 0x218b85 : colors[structure.layer]);
             material.emissive.setHex(selected ? 0x07332d : 0x000000);
             if (mesh.visible) setPose(structure.id, mesh);
@@ -249,7 +254,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         const rect = canvas.getBoundingClientRect();
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1), camera);
-        const hit = ray.intersectObjects([...meshes.values()].filter(m => m.visible))[0];
+        const hit = pickSurface(ray.intersectObjects([...meshes.values()].filter(m => m.visible)), latest.current.display);
         if (hit) latest.current.onPick(hit.object.userData.structureId);
       }));
       const lost = (e: Event) => { e.preventDefault(); setReady(false); setError('3D 연결이 중단되었습니다. 선택과 카메라를 보존했습니다. 다시 시도하거나 구조 목록과 설명을 이용하세요.'); };
@@ -279,7 +284,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       renderer?.dispose(); renderer?.domElement.remove(); runtime.current = null;
     };
   }, [props.asset, attempt]);
-  useEffect(() => { runtime.current?.render(); }, [props.selected, props.layers, props.isolated, props.pose, props.showLabel]);
+  useEffect(() => { runtime.current?.render(); }, [props.display, props.selected, props.layers, props.isolated, props.pose, props.showLabel]);
   return <div className="anatomy-viewer-shell">
     <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
     {error && <div className="anatomy-render-error" role="alert"><p>{error}</p>

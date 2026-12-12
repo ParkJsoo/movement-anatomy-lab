@@ -1,3 +1,5 @@
+import { muscleFact } from './muscleFacts';
+import { selectionOnMap } from './structureLinks';
 import { validDisplay, type Display } from './surfaceDisplay';
 import type { Vec3 } from './content';
 import { MOTION_LAYERS, type MotionLayer, sameIdentity, type MotionClip, type MotionIdentity, type Study } from './motion';
@@ -11,7 +13,13 @@ export interface MotionScene {
   frame: number; variant: 0 | 1; compare: boolean; selected: string | null; layers: MotionLayer[];
   isolated?: boolean;
   display?: Display;
+  muscleReference?: string;
   camera: CameraState | null;
+}
+
+export function muscleReference(atlasId: string | null | undefined) {
+  const fact = muscleFact(atlasId);
+  return fact ? JSON.stringify([atlasId, fact]) : undefined;
 }
 
 function vector(value: unknown): value is Vec3 {
@@ -55,6 +63,11 @@ export function validateMotionScene(value: unknown, study: Study, clips: [Motion
   if (scene.display !== undefined &&
       !validDisplay(scene.display, new Set(clips.flatMap(clip => clip.structures.map(s => s.id))), scene.selected))
     throw new Error('저장한 구조별 표시 설정이 현재 장면과 다릅니다.');
+  if (scene.muscleReference !== undefined) {
+    const id = scene.selected && selectionOnMap(study, clips, scene.compare ? [0,1] : [scene.variant], scene.selected);
+    if (!id || scene.muscleReference !== muscleReference(id))
+      throw new Error('저장한 근육 설명의 판본이 다릅니다. 기존 장면은 보존됩니다.');
+  }
   const camera = scene.camera;
   if (camera !== null && (!camera || !vector(camera.position) || !vector(camera.target) ||
     Math.hypot(...camera.position.map((component, i) => component - camera.target[i])) < 1))

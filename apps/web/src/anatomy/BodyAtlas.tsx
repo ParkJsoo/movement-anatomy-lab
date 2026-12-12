@@ -1,3 +1,4 @@
+import { MuscleAttachment } from './MuscleAttachment';
 import { DepthControls } from './DepthControls';
 import { depthFocus, depthGroups, depthView, type Depth } from './muscleDepth';
 import { allSolid, showSurface, validDisplay } from './surfaceDisplay';
@@ -227,6 +228,7 @@ export default function BodyAtlas() {
                 }
               }} />
             </>}
+            <MuscleAttachment id={selected.id} />
             {catalog && <section className="surface-exercises" aria-label="선택한 구조가 표시되는 운동">
               <h2>이 구조가 보이는 운동</h2>
               {exact.length ? exact.map(({study,params,variants}) =>

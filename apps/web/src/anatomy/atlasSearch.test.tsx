@@ -1,3 +1,4 @@
+import { muscleFact } from './muscleFacts';
 import { depthFocus, depthGroups, depthView } from './muscleDepth';
 import { readFileSync } from 'node:fs';
 import { useEffect, type ComponentProps } from 'react';
@@ -37,6 +38,20 @@ describe('전신 구조 검색', () => {
       const matches = search(area.label);
       expect(matches).toEqual(expect.arrayContaining(items.filter(s => s.area === area.id).map(s => s.id)));
     }
+  });
+
+  it('근육 정보가 있는 좌우 표면의 이름과 갈래, 자료 링크를 확인한다', () => {
+    const supported = items.filter(item => muscleFact(item.id));
+    expect(supported).toHaveLength(64);
+    for (const item of supported) {
+      const card = muscleFact(item.id)!;
+      expect(item.layer).toBe('muscle');
+      expect(card.name).toBe(item.label);
+      expect(new URL(card.url).protocol).toBe('https:');
+      expect([card.action,card.insertion,card.origin].every(v => v.trim().length > 0)).toBe(true);
+    }
+    expect(muscleFact('FJ3365')).toBeUndefined();
+    expect(muscleFact('constructor')).toBeUndefined();
   });
 
   it('좌우, 갈래, 구용어와 척추 번호를 구분한다', () => {

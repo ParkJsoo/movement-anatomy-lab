@@ -113,3 +113,11 @@
 .surface-display { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .anatomy-app .surface-display button { min-height: 44px; padding-inline: 10px; font-size: 14px; }
 .surface-display button:nth-child(3) { margin-inline-start: auto; }
+
+.muscle-attachment { margin-block: 10px; padding-block: 2px; border-block: 1px solid #c9ddd3; font-size: 14px; }
+.muscle-attachment summary { cursor:pointer; min-height:44px; line-height:1.5; padding-block:12px; color:#17574d; font-weight:650; }
+.muscle-attachment dl { display:grid; grid-template-columns:auto 1fr; gap:8px 12px; line-height:1.6; margin:2px 0 10px; }
+.muscle-attachment dt { color:#155548; font-weight:650; }
+.muscle-attachment dd { margin:0; word-break:keep-all; overflow-wrap:anywhere; }
+.anatomy-app .muscle-attachment p { margin: 6px 0; font-size:13px; line-height:1.55; color:#52655d; }
+.muscle-attachment a { display:inline-block; min-height:44px; padding-block:10px; text-decoration:underline; }

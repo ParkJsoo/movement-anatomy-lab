@@ -24,6 +24,6 @@ it('선택한 구조에 설명이 있는 구간만 연결하고 다른 시점의
   expect(screen.getByText('굴곡 구간 설명')).toBeInTheDocument();
   expect(screen.getByRole('link')).toHaveAttribute('href','https://example.com');
   view.rerender(<StructurePanel {...props} phase={1} selection={bone}/>);
-  expect(screen.getByText(/위치와 움직임만/)).toBeInTheDocument();
+  expect(screen.getByText(/단계별 설명이 없습니다/)).toBeInTheDocument();
   expect(screen.queryByRole('link')).toBeNull();
 });

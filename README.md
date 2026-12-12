@@ -29,6 +29,8 @@ npm --prefix apps/web run dev
 
 [전신 지도](apps/web/src/anatomy/BodyAtlas.tsx)는 `/anatomy/atlas`에서 엽니다. 한글·영어·구용어로 구조를 찾을 수 있습니다. ‘대둔근’이나 ‘gluteus maximus’를 검색해 좌우를 고른 뒤 **선택 구조 확대** 또는 **선택만 보기**를 누르세요. 부위나 구조를 선택하고 뼈·근육·힘줄과 지지띠를 켜고 끌 수 있습니다. 지도는 주요 구조의 위치를 보여 주는 정적 모델입니다. 운동 비교 링크는 연결된 카탈로그에 따라 표시합니다. [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). 4.0 축소 원본에서 기본 표면 269개와 추가 근육 표면 90개, 척추사이원반 8개를 선별하고 좌표계와 형식을 변환했습니다. 오른쪽 목빗근에 섞인 반대편 삼각형 20개를 제외했습니다. 원본 압축 파일과 두 IS-A 대응표가 있는 폴더로 `python3 scripts/build-body-atlas.py --source-dir SOURCE_DIR`을 실행하면 기본 GLB를 다시 만들 수 있습니다. 같은 명령에 `--additional`을 붙이면 전신 지도 전용 `body-extra.glb`를 생성합니다. 추가 파일을 읽지 못해도 기본 지도를 사용할 수 있습니다.
 
+근육을 선택한 뒤 **기시·정지와 기능**을 펼치면 자료가 있는 근육의 주요 부착 부위와 일반적인 기능, 출처를 확인할 수 있습니다. 운동 장면의 단계별 설명은 별도로 표시합니다.
+
 **근육 깊이**에서 부위를 고르거나 구조를 검색한 다음 **겉과 속 비교**를 누르세요. 왼쪽과 오른쪽을 바꾸거나 겉 근육을 반투명하게 해 안쪽을 볼 수 있습니다. 비교에 포함된 근육 사이의 상대적인 깊이를 보여 줍니다. **주변 구조 보기**로 뼈와 다른 근육을 다시 표시합니다.
 
 지도와 운동에서 구조를 선택하고 **반투명**을 누르면 그 아래의 구조를 직접 누를 수 있습니다. **이 구조 숨기기**로 가린 구조는 목록에서 다시 선택하거나 **개별 표시 복원**으로 되돌리세요. 운동 장면을 저장하면 이 설정도 함께 저장합니다.

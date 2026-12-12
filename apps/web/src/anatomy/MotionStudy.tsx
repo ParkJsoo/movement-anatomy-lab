@@ -6,7 +6,7 @@ import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
-import { motionStudyVersion, validateMotionScene, type MotionScene } from './motionScene';
+import { muscleReference, motionStudyVersion, validateMotionScene, type MotionScene } from './motionScene';
 import { Favorites, favoriteScene } from './Favorites';
 import { StructurePanel } from './StructurePanel';
 import { MotionPlayback } from './MotionPlayback';
@@ -211,7 +211,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
   };
   const snapshot = () => {
     const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
-        frame, variant, compare, selected, isolated, layers,
+        frame, variant, compare, selected, isolated, layers, muscleReference:muscleReference(atlasId),
         ...(display.hidden.length || display.faded.length ? {
           display:{hidden:[...display.hidden].sort(), faded:[...display.faded].sort()},
         } : {}), camera: refs[variant].current?.camera() ?? camera.current };

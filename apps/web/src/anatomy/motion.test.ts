@@ -1,6 +1,7 @@
+import type { Study } from './motion';
 import { describe, expect, it } from 'vitest';
 import { assertStudyStructureNotes, decodeMotion, matchingFrame, mergeBounds, parseCatalog, phaseForFrame } from './motion';
-import { motionStudyVersion, validateMotionScene } from './motionScene';
+import { muscleReference, motionStudyVersion, validateMotionScene } from './motionScene';
 
 const identity = { clip: 'standing-test-v1', asset: 'test-surface-v1', explanation: 'test-explanation-v1' };
 const source = { identity, manifestSha256: 'a'.repeat(64), manifest: 'standing/motion-manifest.json', label: '서서', condition: '무릎을 편 자세', starts: [0, 1] };
@@ -210,6 +211,13 @@ describe('운동 클립', () => {
     const scene = { version: 1, study: 'test', content: motionStudyVersion(study), clips: [a.identity, b.identity], frame: 1, variant: 1,
       compare: true, selected: 'B', layers: ['tendons'], camera: null };
     expect(validateMotionScene(scene, study, [a, b])).toEqual(scene);
+    const indexedStudy: Study = {...study, clips:[source, {...alternate,
+      atlasIndex:{manifestSha256:alternate.manifestSha256,links:{FJ1418:'FJ1418'}}}]};
+    const glute = {...b, structures:[{...b.structures[1],id:'FJ1418',layer:'superficial' as const}]};
+    const withCard = {...scene, selected:'FJ1418',layers:['superficial'],muscleReference:muscleReference('FJ1418')};
+    expect(validateMotionScene(withCard,indexedStudy,[a,glute])).toEqual(withCard);
+    expect(() => validateMotionScene({...withCard,muscleReference:muscleReference('FJ1419')},indexedStudy,[a,glute])).toThrow(/판본/);
+    expect(() => validateMotionScene(withCard,study,[a,glute])).toThrow(/판본/);
     const display = { hidden:['A'], faded:['B'] };
     expect(validateMotionScene({ ...scene, display }, study, [a,b]).display).toEqual(display);
     for (const bad of [null, {}, { ...display, hidden:['A','A'] }, { ...display, faded:['A'] },

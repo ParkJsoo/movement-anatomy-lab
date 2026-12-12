@@ -570,3 +570,23 @@ test('겉과 속 비교에서 좌우·겹침을 바꾸고 다른 부위를 검�
   await expect(depth).toHaveValue('');
   await expect(page.getByLabel('구조 찾기',{exact:true})).toHaveValue('FJ3365');
 });
+
+test('지도와 운동에서 같은 근육의 부착과 기능을 확인하고 저장한 설명을 복원한다', async ({page}) => {
+  test.skip(!process.env.ANATOMY_INDEX_TEST, '구조 색인이 있는 손목 운동 필요');
+  await page.goto('/anatomy/atlas?structure=FJ1489');
+  const card = page.locator('.muscle-attachment');
+  await card.locator('summary').click();
+  await expect(card.locator('dd')).toHaveCount(3);
+  await expect(card.locator('dd').nth(1)).toContainText('셋째 손허리뼈');
+  const details = await card.locator('dl').innerText();
+  await page.locator('.surface-exercises').getByRole('link',{name:/손목 굽힘과 폄/}).click();
+  await card.locator('summary').click();
+  await expect(card.locator('dl')).toHaveText(details,{useInnerText:true});
+  await expect(card.getByRole('link')).toHaveAttribute('href',/extensor-carpi-radialis-brevis$/);
+  await page.getByRole('button',{name:'장면 저장'}).click();
+  await openFavorite(page);
+  await card.locator('summary').click();
+  await expect(card.locator('dl')).toHaveText(details,{useInnerText:true});
+  await page.getByLabel('구조 찾기',{exact:true}).selectOption('FJ3349');
+  await expect(card).toHaveCount(0);
+});

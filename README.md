@@ -27,6 +27,8 @@ npm --prefix apps/web run dev
 
 부착영역·관절 좌표계·접촉면을 Blender에서 편집하고 저장된 저작본의 단계별 표면을 추출하는 [제작 도구 안내](public-docs/ko/anatomy-authoring.md)도 제공합니다. 이 도구는 검수된 운동 클립을 자동 생성하지 않습니다.
 
+[전신 지도](apps/web/src/anatomy/BodyAtlas.tsx)는 `/anatomy/atlas`에서 엽니다. 부위나 구조를 선택하고 뼈·근육·힘줄과 지지띠를 켜고 끌 수 있습니다. 지도는 주요 구조의 위치를 보여 주는 정적 모델입니다. 운동 비교 링크는 연결된 카탈로그에 따라 표시합니다. [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). 4.0 축소 원본에서 269개 구조를 선별하고 좌표계와 형식을 변환했습니다. 오른쪽 목빗근에 섞인 반대편 삼각형 20개를 제외했습니다. 원본 압축 파일과 두 IS-A 대응표가 있는 폴더로 `python3 scripts/build-body-atlas.py --source-dir SOURCE_DIR`을 실행하면 GLB를 다시 만들 수 있습니다.
+
 별도로 준비한 콘텐츠는 `VITE_ANATOMY_STUDIES_URL`을 운동 카탈로그 URL로 설정하면 `/anatomy/studies`에서 열 수 있습니다. 부위 또는 운동 이름으로 찾아갈 수 있으며, 부위별 화면에는 정적 탐색 링크와 운동 장면이 구분되어 표시됩니다. 두 3D 클립의 단계별 비교, 구조 선택·확대·단독 보기와 층 표시, 같은 파일 버전의 장면 다시 열기를 지원합니다. 카탈로그는 [Study 형식](apps/web/src/anatomy/motion.ts)의 `{ "version": 1, "studies": [...] }` 문서입니다. 선택 항목 `bodyAreas`에 [부위 ID](apps/web/src/anatomy/bodyAreas.ts)를 붙이면 해당 부위에서도 운동을 찾을 수 있습니다. 각 클립의 파일 목록과 거기에 지정된 표면·프레임 파일에는 SHA-256 검증이 적용됩니다. 카탈로그와 클립은 같은 서버에서 제공하며, 웹 앱과 다른 출처라면 웹 앱을 CORS로 허용해야 합니다. 브라우저에서 HTTPS 또는 로컬호스트를 사용하세요.
 
 **수업 장면 묶음**에서 수업 이름과 선택 사항인 장면 제목을 입력하고 현재 운동 장면을 추가하세요. 여러 운동에서 같은 수업 이름을 쓰면 장면을 한데 모아 순서를 바꾸고 이전·다음 장면으로 이동할 수 있습니다. 목록은 현재 브라우저에만 저장됩니다. 기존 단일 저장과 별개이며 운동·자산·설명 버전이 달라진 장면은 복원하지 않습니다.

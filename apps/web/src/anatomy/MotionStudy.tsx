@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { LAYERS, type Layer } from './content';
-import { assertStudyStructureNotes, loadCatalog, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
+import { assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
 import { ClassScenes, classScene } from './ClassScenes';
 import { MotionPlayback } from './MotionPlayback';
@@ -11,32 +11,10 @@ import type { CameraState } from './scene';
 import './anatomy.css';
 import './motionStudy.css';
 
-const configuredCatalog = import.meta.env.VITE_ANATOMY_STUDIES_URL as string | undefined;
+import { configuredCatalog, errorMessage, useStudies } from './useStudies';
+
 const allLayers = Object.keys(LAYERS) as Layer[];
 const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['fit', '전체 맞춤']];
-const errorMessage = (error: unknown) => error instanceof Error ? error.message : '운동 장면을 열지 못했습니다.';
-
-function useStudies() {
-  const [catalog, setCatalog] = useState<{ studies: Study[]; url: URL } | null>(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!configuredCatalog) return;
-    const controller = new AbortController();
-    setError('');
-    try {
-      const url = new URL(configuredCatalog, window.location.origin);
-      loadCatalog(url, controller.signal).then(studies => {
-        if (!controller.signal.aborted) setCatalog({ studies, url });
-      }).catch(error => {
-        if (!controller.signal.aborted) setError(errorMessage(error));
-      });
-    } catch (error) { setError(errorMessage(error)); }
-    return () => controller.abort();
-  }, [attempt]);
-  return { catalog, error, retry: () => setAttempt(attempt + 1) };
-}
-
 export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
   const params = new URLSearchParams(window.location.search);
@@ -44,7 +22,7 @@ export default function MotionStudy() {
   const study = catalog?.studies.find(study => study.id === selected);
   return <div className="anatomy-app">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
-      <a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
+      <a href="/anatomy/atlas">전신 지도</a><a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
       <div className="anatomy-heading"><div><h1>{study?.label ?? '운동 장면'}</h1><p>{study?.region ?? '부위와 운동을 골라 해부 구조의 움직임을 살펴보세요.'}</p></div></div>
       {!study && <ClassScenes />}

@@ -1,0 +1,33 @@
+.atlas main { max-width: 1230px; margin: auto; padding: 18px 24px; }
+.atlas-heading, .atlas-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.atlas-heading { margin-bottom: 18px; }
+.atlas-heading h1 { font-size: 26px; }
+.atlas-heading span { color: #5a7067; }
+.atlas-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 20px; align-items: start; }
+.atlas aside, .atlas-panel { min-width: 0; padding: 20px; background: white; border: 1px solid #d7e0db; border-radius: 12px; }
+.atlas-stage { position: relative; margin: 12px 0; overflow: hidden; border-radius: 8px; background: #edf1ed; }
+.atlas-stage > :not(.atlas-canvas) { position: absolute; inset: 0; display: grid; place-content: center; background: #edf1ed; }
+.atlas-canvas { height: clamp(380px,60vh,720px); }
+.atlas-canvas canvas { display: block; }
+.atlas h2 { font-size: 19px; }
+.atlas-row { margin-block: 8px; }
+.atlas-row label { min-height: 40px; display: inline-flex; align-items: center; gap: 5px; }
+.atlas-row input { width: 16px; height: 16px; accent-color: #196358; }
+.atlas select { color: inherit; background: #fff; padding: 8px; font: inherit; border: 1px solid #c4d6cd; border-radius: 6px; }
+.atlas aside select { display: block; width: 100%; margin: 6px 0 10px; }
+.atlas p, .atlas footer { color: #52655d; line-height: 1.7; }
+.atlas footer { margin-block: 16px; font-size: 13px; }
+.atlas footer a { text-decoration: underline; }
+.atlas hr { border: 0; border-top: 1px solid #dae3db; margin: 20px 0; }
+.atlas-link { display: block; padding: 12px; border-radius: 6px; background: #e8f1eb; margin-top: 10px; font-weight: 600; }
+@media (max-width: 760px) {
+  .atlas main { padding: 12px; }
+  .atlas-grid { grid-template-columns: 1fr; gap: 12px; }
+  .atlas-panel, .atlas aside { padding: 12px; }
+  .atlas-canvas { height: clamp(280px,44svh,440px); }
+  .atlas-row { gap: 6px; }
+  .atlas-heading { margin-bottom: 10px; }
+  .atlas-heading h1 { font-size: 21px; }
+  .atlas .atlas-row button { min-height: 44px; }
+}
+.atlas .atlas-row select { width: auto; min-height: 44px; }

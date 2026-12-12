@@ -75,6 +75,7 @@ export default function AnatomyApp() {
       {!entered ? <section className="anatomy-start" aria-label="부위와 운동 선택">
         <div>
           <h2>부위로 보기</h2>
+          <a className="anatomy-directory-link" href="/anatomy/atlas">3D 전신 지도 열기 →</a>
           <button className="anatomy-region" onClick={() => setEntered(true)}>
             <span>골반·하지</span><strong>종아리 · 발목 · 발</strong><span>오른쪽 다리의 정적 구조 살펴보기 <b>→</b></span>
           </button>

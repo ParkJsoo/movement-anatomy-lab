@@ -1,0 +1,90 @@
+import { expect, test } from '@playwright/test';
+
+test('이전 판본 즐겨찾기와 지도 왕복, 보관 파일 손상과 재시도', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_ARCHIVE_TEST, '원래 팔꿈치 굽힘과 보강판이 함께 제공되는 목록에서 실행');
+  test.setTimeout(90000);
+  const key = 'movement-anatomy.classes.v1';
+  const legacy = 'movement-anatomy.motion-scene.v1';
+  const path = '/anatomy/studies?study=elbow-flexion';
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const menu = page.getByLabel('구조 찾기', { exact: true });
+  const slider = page.getByRole('slider');
+  const panes = page.locator('.motion-view [data-ready=true]');
+  const version = page.getByText(/저장 당시 판본/);
+  let serveOld = true;
+  let corrupt = false;
+  let archiveRequests = 0;
+  await page.route('**/catalog.json', async route => {
+    if (!serveOld) return route.continue();
+    const url = new URL('original-indexed.json', route.request().url()).href;
+    await route.fulfill({ response: await route.fetch({ url }) });
+  });
+  await page.route('**/original-indexed.json', async route => {
+    archiveRequests++;
+    if (corrupt) return route.fulfill({ response: await route.fetch(), body: '{}' });
+    await route.continue();
+  });
+  await page.goto(path);
+  await expect(panes).toHaveCount(1, { timeout: 20000 });
+  await expect(menu.locator('option[value=FJ1487]')).toHaveCount(0);
+  await button('두 조건 비교').click();
+  await expect(panes).toHaveCount(2);
+  await button('옆').click();
+  await slider.press('ArrowRight');
+  await menu.selectOption('FJ3349');
+  await button('반투명').click();
+  await menu.selectOption('FJ1486');
+  await button('장면 저장').click();
+  const original = await page.evaluate(k => localStorage.getItem(k), key);
+  const saved = JSON.parse(original!).entries[0].scene;
+  await page.evaluate(([k, value]) => localStorage.setItem(k, value), [legacy, JSON.stringify(saved)]);
+  serveOld = false;
+  await button('즐겨찾기 1').click();
+  await page.getByRole('dialog').getByRole('link').filter({ hasText: '팔꿈치 굽힘' }).click();
+  await expect(version).toBeVisible({ timeout: 20000 });
+  await expect(panes).toHaveCount(2);
+  await expect(menu).toHaveValue('FJ1486');
+  await expect(menu.locator('option[value=FJ1487]')).toHaveCount(0);
+  await expect(menu.locator('option[value=FJ3349]')).toContainText('반투명');
+  await expect(slider).toHaveValue('1');
+  await expect(page.getByText('운동 단계 링크', { exact: true })).toHaveCount(0);
+  await slider.press('ArrowRight');
+  await page.getByRole('link', { name: /전신에서 위치 보기/ }).click();
+  await expect(menu).toHaveValue('FJ1486', { timeout: 15000 });
+  await button('운동으로 돌아가기').click();
+  await expect(version).toBeVisible({ timeout: 20000 });
+  await expect(panes).toHaveCount(2);
+  await expect(slider).toHaveValue('2');
+  await expect(menu).toHaveValue('FJ1486');
+  await expect(menu.locator('option[value=FJ3349]')).toContainText('반투명');
+
+  corrupt = true;
+  await page.goto(path + '&saved=1');
+  await expect(page.getByRole('alert')).toContainText('보관 목록');
+  await expect(panes).toHaveCount(0);
+  corrupt = false;
+  await button('장면 다시 불러오기').click();
+  await expect(version).toBeVisible({ timeout: 20000 });
+  await expect(slider).toHaveValue('1');
+  await expect(menu).toHaveValue('FJ1486');
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k)!);
+    s.clips[1].asset += '-changed';
+    localStorage.setItem(k, JSON.stringify(s));
+  }, legacy);
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('저장 내용은 보존');
+  await expect(panes).toHaveCount(0);
+  expect(await page.evaluate(k => localStorage.getItem(k), key)).toEqual(original);
+  const before = archiveRequests;
+  for (const suffix of ['saved=0&saved=1', 'saved=1&saved=0']) {
+    await page.goto(path + '&' + suffix);
+    await expect(page.getByRole('alert')).toContainText('저장 장면 주소');
+    await expect(panes).toHaveCount(0);
+  }
+  await page.goto(path);
+  await expect(panes).toHaveCount(1, { timeout: 20000 });
+  await expect(menu.locator('option[value=FJ1487]')).toHaveCount(1);
+  await expect(version).toHaveCount(0);
+  expect(archiveRequests).toBe(before);
+});

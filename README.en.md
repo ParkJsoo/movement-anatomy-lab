@@ -55,7 +55,7 @@ Copy a link from **운동 단계 링크** (Exercise phase link) to open a confir
 
 If 3D is unavailable, the body map and calf view show fixed reference images, and the injury guides show an image for each step. Motion clips can optionally provide a representative pose for each phase. Place JPEG files starting at `phase-0.jpg` in phase order next to the clip manifest and list each file’s `bytes` and `sha256` under `files` in that manifest. Each image is limited to 2 MiB. Stills do not reflect camera or layer changes.
 
-**장면 저장** (Save scene) adds the current exercise, phase and frame to **즐겨찾기** (Favorites) in this browser with an automatic title. Open or remove scenes from the list. Existing group links still work and the previous single save remains available separately. If exercise, asset or explanation versions differ, the original save is preserved and will not open.
+**장면 저장** (Save scene) adds the current exercise, phase and frame to **즐겨찾기** (Favorites) in this browser with an automatic title. Open or remove scenes from the list. Existing group links still work and the previous single save remains available separately. If the exercise, assets or explanations have changed, the viewer can open the matching saved edition from a [catalog archive](public-docs/en/anatomy-authoring.md). If it cannot verify that edition, it preserves the save and explains why.
 
 Clip manifest `schemaVersion` 1 uses scaled Int16 coordinates. To preserve small gaps at attachment surfaces, use version 2 with `coordinateScale: 1` and store millimetres as Float32. Both formats use little-endian values ordered by structure, frame, vertex, then XYZ. Float32 doubles the coordinate file size for the same structures and frame count.
 

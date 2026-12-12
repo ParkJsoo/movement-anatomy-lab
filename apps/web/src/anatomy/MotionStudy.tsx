@@ -6,8 +6,8 @@ import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
-import { muscleReference, motionStudyVersion, validateMotionScene, type MotionScene } from './motionScene';
-import { Favorites, favoriteScene } from './Favorites';
+import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateMotionScene, type MotionScene } from './motionScene';
+import { Favorites, readFavorite } from './Favorites';
 import { StructurePanel } from './StructurePanel';
 import { MotionPlayback } from './MotionPlayback';
 import { SceneQuestions } from './SceneQuestions';
@@ -36,70 +36,78 @@ export default function MotionStudy() {
   }, []);
   const target = catalog && !window.location.search && hash ? resolveExercise(catalog.studies, hash) : null;
   const study = hash ? target?.study : catalog?.studies.find(study => study.id === selected);
+  const saved = params.has('item') || params.has('saved');
+  const requested = study?.id ?? (!hash && saved ? selected : null);
   return <div className="anatomy-app">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
       {cameFrom(atlasPath) && params.has('structure')
         ? <button onClick={() => history.back()}>전신 지도로 돌아가기</button>
         : <a href="/anatomy/atlas">전신 지도</a>}<a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
-      {!study && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
+      {!(catalog && requested) && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
       {error && <div role="alert"><p>{error}</p><button onClick={retry}>목록 다시 불러오기</button></div>}
       {!catalog && (!configuredCatalog || error) && <StudyDirectory studies={[]} />}
       {configuredCatalog && !catalog && !error && <p role="status">운동 목록을 불러오는 중…</p>}
-      {catalog && !study && <>
+      {catalog && !requested && <>
         {hash && <p role="alert">운동 연결을 열 수 없습니다. 운동과 단계, 콘텐츠 버전을 확인하세요. 아래에서 다른 운동을 선택할 수 있습니다.</p>}
         {!hash && selected && <p role="alert">목록에 없는 운동입니다.</p>}
         <StudyDirectory studies={catalog.studies} catalogUrl={catalog.url} startWithExercises={params.get('view') !== 'area'} />
       </>}
-      {catalog && study && <LoadedStudy key={JSON.stringify([study.id, hash])} target={target} study={study} url={catalog.url} />}
+      {catalog && requested && <LoadedStudy key={JSON.stringify([requested, hash])} target={target}
+        id={requested} current={study} url={catalog.url} archives={catalog.archives} />}
     </main>
   </div>;
 }
 
-function LoadedStudy({ study, url, target }: { study: Study; url: URL; target: ExerciseTarget | null }) {
-  const [clips, setClips] = useState<[MotionClip, MotionClip] | null>(null);
+interface PlayerProps {
+  link?: ReturnType<typeof linkedSelection>;
+  target: ExerciseTarget | null;
+  study: Study; clips: [MotionClip, MotionClip]; initial?: MotionScene; current?: string; archived?: string;
+}
+
+function LoadedStudy({ id, current, archives, url, target }: {
+  id: string; current?: Study; archives: unknown; url: URL; target: ExerciseTarget | null;
+}) {
+  const [player, setPlayer] = useState<PlayerProps | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
     setError('');
-    Promise.all([loadMotion(study.clips[0], url, controller.signal), loadMotion(study.clips[1], url, controller.signal)])
-      .then(value => {
-        if (controller.signal.aborted) return;
-        assertStudyStructureNotes(study, value);
-        setClips(value);
-      })
-      .catch(error => {
-        if (controller.signal.aborted) return;
-        controller.abort();
-        setError(errorMessage(error));
-      });
-    return () => controller.abort();
-  }, [study, url, attempt]);
-  if (clips) {
-    const params = new URLSearchParams(window.location.search);
-    const item = params.get('item');
-    try {
-      const saved = item !== null || params.get('saved') === '1';
-      const link = !saved && !target ? linkedSelection(study, clips, params) : undefined;
+    async function load() {
+      const params = new URLSearchParams(window.location.search);
+      const item = savedItem(params);
       const previous = previousVisit()?.scene;
-      const initial = previous ? validateMotionScene(previous, study, clips) :
-        saved ? favoriteScene(study, clips, item) : undefined;
-      return <StudyPlayer target={target} study={study} clips={clips} initial={initial} link={link} current={item ?? undefined} />;
-    } catch (error) {
-      return <><p role="alert">{errorMessage(error)}</p><Favorites /></>;
+      const restoring = item !== undefined || previous !== undefined;
+      const raw = previous !== undefined ? previous : item !== undefined ? readFavorite(item) : undefined;
+      const edition = restoring ? await savedEdition(raw, id, current, archives, url, signal) : { study: current, url, archived: undefined };
+      const study = edition.study;
+      if (!study) throw Error('목록에 없는 운동입니다.');
+      signal.throwIfAborted();
+      const clips = await Promise.all([
+        loadMotion(study.clips[0], edition.url, signal), loadMotion(study.clips[1], edition.url, signal),
+      ]);
+      signal.throwIfAborted();
+      assertStudyStructureNotes(study, clips);
+      const initial = restoring ? validateMotionScene(raw, study, clips) : undefined;
+      const link = item === undefined && !target ? linkedSelection(study, clips, params) : undefined;
+      setPlayer({ study, clips, initial, target, link, current: item ?? undefined, archived: edition.archived });
     }
-  }
-  if (error) return <div role="alert"><p>{error}</p><button onClick={() => setAttempt(attempt + 1)}>장면 다시 불러오기</button></div>;
+    load().catch(error => {
+      if (signal.aborted) return;
+      controller.abort();
+      setError(errorMessage(error));
+    });
+    return () => controller.abort();
+  }, [id, current, archives, url, target, attempt]);
+  if (player) return <StudyPlayer {...player} />;
+  if (error) return <><div role="alert"><p>{error}</p><button onClick={() => setAttempt(attempt + 1)}>장면 다시 불러오기</button></div><Favorites /></>;
   return <p role="status">두 운동의 3D 표면과 프레임을 확인하는 중…</p>;
 }
 
-function StudyPlayer({ study, clips, initial, current, target, link }: {
-  link?: ReturnType<typeof linkedSelection>;
-  target: ExerciseTarget | null;
-  study: Study; clips: [MotionClip, MotionClip]; initial?: MotionScene; current?: string;
-}) {
+function StudyPlayer({ study, clips, initial, current, target, link, archived }: PlayerProps) {
   const [frame, setFrame] = useState(initial?.frame ?? (target ? study.clips[target.variant].starts[target.phase] : 0));
   const [labels, setLabels] = useState(() => previousVisit()?.labels !== false);
   const [expanded, setExpanded] = useState(false);
@@ -262,7 +270,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
   return <>
     <div ref={room} className={'study-room' + (expanded ? ' expanded' : '')}>
       <header className="room-heading">
-        <div><p>{study.region}</p><h1>{study.label}</h1></div>
+        <div><p>{study.region}{archived && <strong> · 저장 당시 판본 · {archived.slice(0, 8)}</strong>}</p><h1>{study.label}</h1></div>
         <div className="room-actions">
           <Favorites current={current} capture={{snapshot,title,pause:()=>setPlaying(false)}} />
           <button ref={expandButton} onClick={expand} aria-pressed={expanded}>
@@ -381,7 +389,7 @@ function StudyPlayer({ study, clips, initial, current, target, link }: {
           <p className="motion-observation">{study.observation}</p>
         </div>
         <div>
-          {resolveExercise([study], fragment) && <details className="exercise-link" onToggle={event => {
+          {!archived && resolveExercise([study], fragment) && <details className="exercise-link" onToggle={event => {
             if (event.currentTarget.open) setPlaying(false);
           }}>
             <summary>운동 단계 링크</summary>

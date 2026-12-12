@@ -157,12 +157,35 @@ export function parseCatalog(value: unknown): Study[] {
   return value.studies as Study[];
 }
 
-export async function loadCatalog(url: URL, signal: AbortSignal) {
+// Read the optional inventory only for a saved edition missing from the
+// current catalog. URLs from localStorage and query strings are never used.
+export function archiveCatalogs(value: unknown, base: URL) {
+  if (value === undefined) return [];
+  const paths = new Set([base.pathname]);
+  const hashes = new Set<string>();
+  if (!Array.isArray(value) || value.length > 8) throw Error('보관 목록 정보가 올바르지 않습니다.');
+  return value.map(item => {
+    if (!isRecord(item) || !isText(item.catalog) || !/^[a-zA-Z0-9_-]+\.json$/.test(item.catalog) || !hash(item.sha256))
+      throw Error('보관 목록의 파일명이나 검증 정보가 올바르지 않습니다.');
+    const url = packUrl(base, item.catalog);
+    if (paths.has(url.pathname) || hashes.has(item.sha256)) throw Error('보관 목록 정보가 중복되었습니다.');
+    paths.add(url.pathname);
+    hashes.add(item.sha256);
+    return { url, sha256: item.sha256 };
+  });
+}
+
+export async function loadCatalog(url: URL, signal: AbortSignal, expected?: string) {
   const response = await fetchFile(packUrl(url, url.href), signal);
-  if (import.meta.env.VITE_SCENE_MODEL !== '1') return parseCatalog(await response.json());
-  const data = await response.arrayBuffer();
-  const catalogSha256 = await digestOf(data);
-  return parseCatalog(JSON.parse(new TextDecoder().decode(data))).map(study => ({ ...study, catalogSha256 }));
+  const data = expected || import.meta.env.VITE_SCENE_MODEL === '1' ? await response.arrayBuffer() : undefined;
+  const catalogSha256 = data && await digestOf(data);
+  if (expected && catalogSha256 !== expected) throw Error('보관 목록의 판본을 확인할 수 없습니다.');
+  const value: unknown = data ? JSON.parse(new TextDecoder().decode(data)) : await response.json();
+  const studies = parseCatalog(value);
+  return {
+    studies: catalogSha256 ? studies.map(study => ({ ...study, catalogSha256 })) : studies,
+    archives: !expected && isRecord(value) ? value.archives : undefined,
+  };
 }
 
 // Fixed heel and forefoot landmarks in unscaled source millimetres.

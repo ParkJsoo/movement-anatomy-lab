@@ -32,17 +32,21 @@ function link(entry: Entry) {
   return studyPath + '?' + new URLSearchParams({ study: entry.scene.study, item: entry.id });
 }
 
-export function favoriteScene(study: Study, clips: [MotionClip, MotionClip], id: string | null) {
+export function readFavorite(id: string | null): unknown {
   if (id === null) {
     const raw = localStorage.getItem(MOTION_SCENE_KEY);
     if (!raw) throw Error('이 브라우저에 이전 저장 장면이 없습니다.');
-    return validateMotionScene(JSON.parse(raw), study, clips);
+    return JSON.parse(raw);
   }
   const library = readLibrary();
   if (library.error) throw Error(library.error);
   const entry = library.entries.find(item => item.id === id);
   if (!entry) throw Error('이 브라우저에 해당 저장 장면이 없습니다.');
-  return validateMotionScene(entry.scene, study, clips);
+  return entry.scene;
+}
+
+export function favoriteScene(study: Study, clips: [MotionClip, MotionClip], id: string | null) {
+  return validateMotionScene(readFavorite(id), study, clips);
 }
 
 interface Capture { snapshot: () => MotionScene; title: string; pause: () => void }

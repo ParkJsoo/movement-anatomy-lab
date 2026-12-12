@@ -72,3 +72,9 @@ python3 scripts/index-anatomy-catalog.py path/to/catalog.json path/to/indexed.js
 ```
 
 Each clip's `manifest` must be a relative file path inside the catalog directory. The tool verifies the SHA-256 hashes of the clip manifest and `mesh.json`. For each condition, `atlasIndex.manifestSha256` identifies the clip version and `links` maps body map surface IDs to movement surface IDs. Conflicts in side, name or structure type stop generation. Structures without a corresponding map surface are skipped. Generate a new file when the clips or map change. The index records surface membership. Muscle roles and attachment accuracy require separate review.
+
+## Serving saved editions
+
+Keep the previous catalog and all clip files it references intact. The optional top-level `archives` field in the current catalog is an array of up to eight objects. Set each object's `catalog` to a filename in the same directory, such as `previous.json`, and `sha256` to the SHA-256 of the entire JSON file in 64 lowercase hexadecimal characters. Use only ASCII letters, digits, underscores and hyphens before the `.json` extension. Each filename and digest must be unique.
+
+Only saved scenes that differ from the current edition trigger archive checks, in array order. The exercise ID, both clip editions and the explanations must match. The saved state and actual files must also pass validation. Nested archives are ignored. Missing or damaged archives leave the original save intact. The viewer identifies an archived scene with **저장 당시 판본** (Saved edition) and the first eight characters of its catalog digest.

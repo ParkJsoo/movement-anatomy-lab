@@ -2,7 +2,7 @@ import { muscleFact } from './muscleFacts';
 import { selectionOnMap } from './structureLinks';
 import { validDisplay, type Display } from './surfaceDisplay';
 import type { Vec3 } from './content';
-import { MOTION_LAYERS, type MotionLayer, sameIdentity, type MotionClip, type MotionIdentity, type Study } from './motion';
+import { archiveCatalogs, loadCatalog, MOTION_LAYERS, type MotionLayer, sameIdentity, type MotionClip, type MotionIdentity, type Study } from './motion';
 import { PHYSIOLOGY_VERSION } from './physiology';
 import type { CameraState } from './scene';
 
@@ -43,12 +43,46 @@ export function motionStudyVersion(study: Study) {
   return JSON.stringify(content);
 }
 
+const mismatch = '저장한 운동과 버전이 현재 장면과 다릅니다. 저장 내용은 보존됩니다.';
+
+// undefined opens a regular study, null addresses the legacy single save.
+export function savedItem(params: URLSearchParams) {
+  if (!params.has('saved') && !params.has('item')) return undefined;
+  const item = params.get('item');
+  if (params.getAll('study').length !== 1 || !params.get('study')?.trim() ||
+      params.getAll('item').length + params.getAll('saved').length !== 1 ||
+      (item === null ? params.get('saved') !== '1' : !item.trim()) ||
+      params.has('structure') || params.has('variant')) throw Error('저장 장면 주소가 올바르지 않습니다.');
+  return item;
+}
+
+function matchesEdition(scene: MotionScene, study: Study) {
+  return scene.version === 1 && scene.study === study.id && scene.content === motionStudyVersion(study) &&
+    Array.isArray(scene.clips) && scene.clips.length === 2 &&
+    study.clips.every((clip, index) => !!scene.clips[index] && sameIdentity(clip.identity, scene.clips[index]));
+}
+
+// Decide which two clips to download from the pinned metadata. Never fall
+// back to another edition on a failed file check or invalid viewing state.
+export async function savedEdition(value: unknown, id: string, current: Study | undefined,
+  archives: unknown, url: URL, signal: AbortSignal): Promise<{ study: Study; url: URL; archived?: string }> {
+  const scene = value as MotionScene;
+  if (!scene || scene.version !== 1 || scene.study !== id) throw Error(mismatch);
+  if (current && matchesEdition(scene, current)) return { study: current, url };
+  for (const entry of archiveCatalogs(archives, url)) {
+    signal.throwIfAborted();
+    const { studies } = await loadCatalog(entry.url, signal, entry.sha256);
+    const study = studies.find(item => item.id === id);
+    if (study && matchesEdition(scene, study)) return { study, url: entry.url, archived: entry.sha256 };
+  }
+  throw Error(mismatch);
+}
+
 export function validateMotionScene(value: unknown, study: Study, clips: [MotionClip, MotionClip]): MotionScene {
   if (!value || typeof value !== 'object') throw new Error('저장 장면의 형식이 올바르지 않습니다.');
   const scene = value as MotionScene;
-  if (scene.version !== 1 || scene.study !== study.id || scene.content !== motionStudyVersion(study) || !Array.isArray(scene.clips) || scene.clips.length !== 2 ||
-    !clips.every((clip, index) => !!scene.clips[index] && sameIdentity(clip.identity, scene.clips[index])))
-    throw new Error('저장한 운동과 버전이 현재 장면과 다릅니다. 저장 내용은 보존됩니다.');
+  if (!matchesEdition(scene, study) || !clips.every((clip, index) => sameIdentity(clip.identity, scene.clips[index])))
+    throw new Error(mismatch);
   if ((scene.variant !== 0 && scene.variant !== 1) ||
     !Number.isInteger(scene.frame) || scene.frame < 0 || scene.frame >= clips[scene.variant].frameCount || typeof scene.compare !== 'boolean' ||
     !Array.isArray(scene.layers) || new Set(scene.layers).size !== scene.layers.length ||

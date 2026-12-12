@@ -5,7 +5,7 @@ export const configuredCatalog = import.meta.env.VITE_ANATOMY_STUDIES_URL as str
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : '운동 장면을 열지 못했습니다.';
 
 export function useStudies() {
-  const [catalog, setCatalog] = useState<{ studies: Study[]; url: URL } | null>(null);
+  const [catalog, setCatalog] = useState<{ studies: Study[]; url: URL; archives?: unknown } | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -14,8 +14,8 @@ export function useStudies() {
     setError('');
     try {
       const url = new URL(configuredCatalog, window.location.origin);
-      loadCatalog(url, controller.signal).then(studies => {
-        if (!controller.signal.aborted) setCatalog({ studies, url });
+      loadCatalog(url, controller.signal).then(data => {
+        if (!controller.signal.aborted) setCatalog({ ...data, url });
       }).catch(error => {
         if (!controller.signal.aborted) setError(errorMessage(error));
       });

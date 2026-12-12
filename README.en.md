@@ -29,6 +29,8 @@ The [authoring guide](public-docs/en/anatomy-authoring.md) covers editing attach
 
 To open separately prepared content at `/anatomy/studies`, set `VITE_ANATOMY_STUDIES_URL` to its exercise catalog. Browse by body area or exercise name, with separate links for static exploration and motion scenes in the body-area index. The player compares two 3D clips by phase, supports structure selection, zoom and isolation as well as layer selection, and reopens scenes with the same content versions. The catalog is a [Study-format](apps/web/src/anatomy/motion.ts) `{ "version": 1, "studies": [...] }` document. Use the optional `bodyAreas` field to list the [area IDs](apps/web/src/anatomy/bodyAreas.ts) where an exercise appears. SHA-256 checks cover each clip manifest and the surface and frame files listed in it. Host the catalog and clips on the same server, and allow the web app via CORS if it is on another origin. Access the app over HTTPS or localhost.
 
+Clip manifest `schemaVersion` 1 uses scaled Int16 coordinates. To preserve small gaps at attachment surfaces, use version 2 with `coordinateScale: 1` and store millimetres as Float32. Both formats use little-endian values ordered by structure, frame, vertex, then XYZ. Float32 doubles the coordinate file size for the same structures and frame count.
+
 Catalog phases can link to three lessons on force and muscle length, sarcomere filament sliding, and the force demand of an illustrative load.
 
 Use the optional `structureNotes` field on a phase to associate a structure ID with an anatomy note, an observation cue, and a reference link. Readers can select the structure from that phase. Changing the notes also changes the saved scene's content version.

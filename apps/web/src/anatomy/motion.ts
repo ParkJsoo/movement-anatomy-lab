@@ -80,7 +80,11 @@ export const sameIdentity = (a: MotionIdentity, b: MotionIdentity) =>
   a.clip === b.clip && a.asset === b.asset && a.explanation === b.explanation;
 
 const maxPackBytes = 96 * 1024 * 1024;
-const layout = 'structure order of mesh.json, then frame, vertex, XYZ; signed Int16 little-endian';
+const layoutPrefix = 'structure order of mesh.json, then frame, vertex, XYZ; ';
+const integerLayout = layoutPrefix + 'signed Int16 little-endian';
+const floatLayout = layoutPrefix + 'Float32 little-endian';
+// Keep floating-point samples within the original unscaled Int16 coordinate envelope.
+const maxCoordinateMm = 32768;
 
 function packUrl(base: URL, file: string): URL {
   const url = new URL(file, base);
@@ -130,13 +134,21 @@ export async function loadCatalog(url: URL, signal: AbortSignal) {
 }
 
 export function decodeMotion(source: MotionSource, manifest: unknown, topology: unknown, buffer: ArrayBuffer): MotionClip {
-  if (!isRecord(manifest) || manifest.schemaVersion !== 1 || manifest.layout !== layout ||
+  if (!isRecord(manifest) ||
     !identity(manifest.identity) || !sameIdentity(source.identity, manifest.identity) ||
     !positiveInt(manifest.frameCount) || manifest.frameCount < 2 || !positiveInt(manifest.fps) ||
     !positiveInt(manifest.coordinateScale) || source.starts.at(-1)! >= manifest.frameCount ||
     !Array.isArray(topology) || !topology.length || buffer.byteLength > maxPackBytes)
     throw new Error('클립의 버전·좌표·단계 정보가 올바르지 않습니다.');
   const { identity: version, frameCount, fps, coordinateScale } = manifest;
+  const quantized = manifest.schemaVersion === 1 && manifest.layout === integerLayout;
+  const precise = manifest.schemaVersion === 2 && manifest.layout === floatLayout && coordinateScale === 1;
+  if (!quantized && !precise) throw new Error('지원하지 않는 클립 좌표 형식입니다.');
+  const data = new DataView(buffer);
+  const stride = precise ? Float32Array.BYTES_PER_ELEMENT : Int16Array.BYTES_PER_ELEMENT;
+  const read = precise
+    ? (offset: number) => data.getFloat32(offset, true)
+    : (offset: number) => data.getInt16(offset, true) / coordinateScale;
   const offsets = new Map<string, { offset: number; components: number }>();
   let bytes = 0;
   const structures: MotionStructure[] = topology.map(structure => {
@@ -150,35 +162,35 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
       throw new Error('클립의 표면 인덱스가 올바르지 않습니다.');
     const components = count * 3;
     offsets.set(structure.id, { offset: bytes, components });
-    bytes += components * frameCount * 2;
+    bytes += components * frameCount * stride;
     if (bytes > buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
     return { id: structure.id, name: structure.name, layer: structure.sourceLayer as Layer, count, indices: structure.idx };
   });
   if (bytes !== buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
-  const data = new DataView(buffer);
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-  for (let offset = 0; offset < bytes; offset += 6) {
-    const x = data.getInt16(offset, true);
-    const y = data.getInt16(offset + 4, true);
-    const z = -data.getInt16(offset + 2, true);
+  for (let offset = 0; offset < bytes; offset += 3 * stride) {
+    const x = read(offset);
+    const y = read(offset + 2 * stride);
+    const z = -read(offset + stride);
+    if (precise && !(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= maxCoordinateMm))
+      throw new Error('클립의 좌표가 유효 범위를 벗어났습니다.');
     min[0] = Math.min(min[0], x); max[0] = Math.max(max[0], x);
     min[1] = Math.min(min[1], y); max[1] = Math.max(max[1], y);
     min[2] = Math.min(min[2], z); max[2] = Math.max(max[2], z);
   }
-  const toUnits = (p: Vec3): Vec3 => [p[0] / coordinateScale, p[1] / coordinateScale, p[2] / coordinateScale];
   return {
-    identity: version, frameCount, fps, structures, bounds: [toUnits(min), toUnits(max)],
+    identity: version, frameCount, fps, structures, bounds: [min, max],
     writeWorldPositions(id, frame, output) {
       const record = offsets.get(id);
       if (!record || !Number.isInteger(frame) || frame < 0 || frame >= frameCount || output.length !== record.components)
         throw new Error('해당 구조나 프레임을 열 수 없습니다.');
-      const start = record.offset + frame * record.components * 2;
+      const start = record.offset + frame * record.components * stride;
       for (let i = 0; i < output.length; i += 3) {
-        const position = start + i * 2;
-        output[i] = data.getInt16(position, true) / coordinateScale;
-        output[i + 1] = data.getInt16(position + 4, true) / coordinateScale;
-        output[i + 2] = -data.getInt16(position + 2, true) / coordinateScale;
+        const position = start + i * stride;
+        output[i] = read(position);
+        output[i + 1] = read(position + 2 * stride);
+        output[i + 2] = -read(position + stride);
       }
     },
   };

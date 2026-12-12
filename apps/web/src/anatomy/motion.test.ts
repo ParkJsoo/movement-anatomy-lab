@@ -9,6 +9,10 @@ const manifest = {
   identity, schemaVersion: 1, frameCount: 2, fps: 24, coordinateScale: 2,
   layout: 'structure order of mesh.json, then frame, vertex, XYZ; signed Int16 little-endian',
 };
+const preciseManifest = {
+  ...manifest, schemaVersion: 2, coordinateScale: 1,
+  layout: 'structure order of mesh.json, then frame, vertex, XYZ; Float32 little-endian',
+};
 const attributions = [{ credit: '테스트 자산', source: 'https://example.com/source', license: '테스트 라이선스',
   licenseUrl: 'https://example.com/license', changes: '좌표 테스트' }];
 const topology = [
@@ -23,6 +27,36 @@ const samples = () => {
 };
 
 describe('운동 클립', () => {
+  it('기울어진 부착면 사이의 작은 간격을 구조와 프레임별로 보존한다', () => {
+    // The first surface lies on z = x / 2. Rounding both meshes to 1/32 mm
+    // moves the second surface through it at x = 0.02 mm.
+    const bone = [0, 0, 0, 2, 0, 1, 0, 2, 0];
+    const tendon = [0.02, 0.1, 0.013, 1, 0.1, 0.503, 0.02, 0.8, 0.013];
+    const buffer = new ArrayBuffer(36 * 4);
+    const data = new DataView(buffer);
+    [...bone, ...bone, ...bone, ...tendon].forEach((value, i) => data.setFloat32(i * 4, value, true));
+    const motion = decodeMotion(source, preciseManifest, topology, buffer);
+    expect(motion.bounds).toEqual([[0, 0, -2], [2, 1, -0]]);
+    const positions = new Float32Array(9);
+    motion.writeWorldPositions('B', 1, positions);
+    for (let i = 0; i < positions.length; i += 3) {
+      expect(positions[i + 1] - positions[i] / 2).toBeCloseTo(0.003, 6);
+      expect(positions[i + 2]).toBe(Math.fround(-tendon[i + 1]));
+    }
+  });
+
+  it('좌표 부호화와 버전, 크기, 배율이 맞지 않거나 잘못된 실수 좌표가 있으면 거부한다', () => {
+    const buffer = new ArrayBuffer(36 * 4);
+    expect(() => decodeMotion(source, preciseManifest, topology, samples())).toThrow();
+    expect(() => decodeMotion(source, { ...preciseManifest, schemaVersion: 1 }, topology, buffer)).toThrow();
+    expect(() => decodeMotion(source, { ...manifest, schemaVersion: 2 }, topology, samples())).toThrow();
+    expect(() => decodeMotion(source, { ...preciseManifest, coordinateScale: 32 }, topology, buffer)).toThrow();
+    for (const invalid of [NaN, Infinity, -Infinity, 1e35]) {
+      new DataView(buffer).setFloat32(buffer.byteLength - 4, invalid, true);
+      expect(() => decodeMotion(source, preciseManifest, topology, buffer)).toThrow();
+    }
+  });
+
   it('구조-프레임 순서의 little-endian 위치를 3D 좌표계로 읽는다', () => {
     const motion = decodeMotion(source, manifest, topology, samples());
     const positions = new Float32Array(9);

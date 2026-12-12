@@ -1,3 +1,4 @@
+import { bindTap } from './bindTap';
 import { meshPin, obstructed } from './MeshPin';
 import { StillImage } from './StillImage';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -244,20 +245,16 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           target: target.toArray() as Vec3 });
       };
       controls.addEventListener('change', remember);
-      let pointer: { x: number; y: number } | null = null;
-      const down = (e: PointerEvent) => { pointer = { x: e.clientX, y: e.clientY }; };
-      const up = (e: PointerEvent) => {
-        if (!pointer || Math.hypot(pointer.x - e.clientX, pointer.y - e.clientY) > 5) return;
-        pointer = null;
+      cleanups.push(bindTap(canvas, e => {
         const rect = canvas.getBoundingClientRect();
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1), camera);
         const hit = ray.intersectObjects([...meshes.values()].filter(m => m.visible))[0];
         if (hit) latest.current.onPick(hit.object.userData.structureId);
-      };
+      }));
       const lost = (e: Event) => { e.preventDefault(); setReady(false); setError('3D 연결이 중단되었습니다. 선택과 카메라를 보존했습니다. 다시 시도하거나 구조 목록과 설명을 이용하세요.'); };
-      canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointerup', up); canvas.addEventListener('webglcontextlost', lost);
-      cleanups.push(() => { canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('webglcontextlost', lost); });
+      canvas.addEventListener('webglcontextlost', lost);
+      cleanups.push(() => { canvas.removeEventListener('webglcontextlost', lost); });
       runtime.current = { render, camera, controls, view, focus, structureBounds };
       resize = new ResizeObserver(() => {
         const width = container.clientWidth; const height = container.clientHeight;

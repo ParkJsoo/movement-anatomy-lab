@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from physiology import SimulationRequest, simulate
 from physiology.schema import MODEL_ID, MODEL_VERSION, SCHEMA_VERSION
+from services.api.scene_questions import ask
 from services.api.assistant import AssistantPlanRequest, AssistantPlanResponse, plan
 
 MAX_REQUEST_BYTES = 65_536
@@ -49,6 +50,7 @@ class BodyLimit:
 app = FastAPI(title="Exercise Physiology Lab", version=MODEL_VERSION,
               docs_url="/api-docs", redoc_url=None)
 app.add_middleware(BodyLimit)
+app.post('/v1/anatomy/questions')(ask)
 
 
 @app.exception_handler(RequestValidationError)

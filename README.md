@@ -33,6 +33,8 @@ npm --prefix apps/web run dev
 
 별도로 준비한 콘텐츠는 `VITE_ANATOMY_STUDIES_URL`을 운동 카탈로그 URL로 설정하면 `/anatomy/studies`에서 열 수 있습니다. 부위 또는 운동 이름으로 찾아갈 수 있으며, 부위별 화면에는 정적 탐색 링크와 운동 장면이 구분되어 표시됩니다. 두 3D 클립의 단계별 비교, 구조 선택·확대·단독 보기와 층 표시, 같은 파일 버전의 장면 다시 열기를 지원합니다. 카탈로그는 [Study 형식](apps/web/src/anatomy/motion.ts)의 `{ "version": 1, "studies": [...] }` 문서입니다. 선택 항목 `bodyAreas`에 [부위 ID](apps/web/src/anatomy/bodyAreas.ts)를 붙이면 해당 부위에서도 운동을 찾을 수 있습니다. 각 클립의 파일 목록과 거기에 지정된 표면·프레임 파일에는 SHA-256 검증이 적용됩니다. 카탈로그와 클립은 같은 서버에서 제공하며, 웹 앱과 다른 출처라면 웹 앱을 CORS로 허용해야 합니다. 브라우저에서 HTTPS 또는 로컬호스트를 사용하세요.
 
+선택 기능인 `POST /v1/anatomy/questions`는 현재 운동에 등록된 설명을 찾습니다. API를 실행할 때 `ANATOMY_CATALOG`에 웹과 같은 로컬 카탈로그 파일의 절대 경로를 지정하세요. 같은 컴퓨터에 Ollama와 [Qwen3 4B](https://ollama.com/library/qwen3:4b) 모델이 필요합니다. [서버 코드](services/api/scene_questions.py)에 지정한 모델 지문과 일치해야 합니다. `ANATOMY_OLLAMA_PORT`의 기본값은 11434입니다. 카탈로그가 없거나 모델을 확인할 수 없으면 503을 반환합니다. 질문과 장면 정보는 로컬 추론에 사용합니다. 서버는 로컬호스트에서만 실행하고 개인정보를 입력하지 마세요.
+
 운동 장면은 포함된 구조에 따라 표시층이 달라집니다. 인대와 척추사이원반을 각각 표시하려면 구조의 `sourceLayer`를 `ligaments` 또는 `discs`로 지정하세요. 두 조건에 공통인 구조 ID를 `focusStructures` 배열에 넣으면 **관절 확대**로 해당 구조를 함께 볼 수 있습니다.
 
 확정한 운동을 열려면 **운동 단계 링크**에서 주소를 복사하세요. 계획 도구에서도 같은 카탈로그를 기준으로 `/anatomy/studies#` 뒤에 `URLSearchParams`로 인코딩한 세 필드를 붙일 수 있습니다. `exercise`는 운동의 `id`, `variant`는 선택한 클립의 `manifestSha256`, `phase`는 단계의 `label`입니다. 단계의 첫 프레임에서 일시 정지합니다. 주소에 회원·건강 정보나 외부 파일 주소를 넣지 마세요. 다른 버전이나 모호한 단계는 열지 않습니다.

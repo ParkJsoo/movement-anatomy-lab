@@ -9,6 +9,7 @@ import { StudyDirectory, studyPath } from './StudyDirectory';
 import type { CameraState } from './scene';
 import './anatomy.css';
 import './motionStudy.css';
+import { exerciseFragment, resolveExercise, type ExerciseTarget } from './exerciseLink';
 
 import { configuredCatalog, errorMessage, useStudies } from './useStudies';
 
@@ -18,7 +19,14 @@ export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
   const params = new URLSearchParams(window.location.search);
   const selected = params.get('study');
-  const study = catalog?.studies.find(study => study.id === selected);
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const changed = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', changed);
+    return () => window.removeEventListener('hashchange', changed);
+  }, []);
+  const target = catalog && !window.location.search && hash ? resolveExercise(catalog.studies, hash) : null;
+  const study = hash ? target?.study : catalog?.studies.find(study => study.id === selected);
   return <div className="anatomy-app">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
       <a href="/anatomy/atlas">전신 지도</a><a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
@@ -30,15 +38,16 @@ export default function MotionStudy() {
       {!catalog && (!configuredCatalog || error) && <StudyDirectory studies={[]} />}
       {configuredCatalog && !catalog && !error && <p role="status">운동 목록을 불러오는 중…</p>}
       {catalog && !study && <>
-        {selected && <p role="alert">목록에 없는 운동입니다.</p>}
+        {hash && <p role="alert">운동 연결을 열 수 없습니다. 운동과 단계, 콘텐츠 버전을 확인하세요. 아래에서 다른 운동을 선택할 수 있습니다.</p>}
+        {!hash && selected && <p role="alert">목록에 없는 운동입니다.</p>}
         <StudyDirectory studies={catalog.studies} startWithExercises={params.get('view') === 'exercise'} />
       </>}
-      {catalog && study && <LoadedStudy key={study.id} study={study} url={catalog.url} />}
+      {catalog && study && <LoadedStudy key={JSON.stringify([study.id, hash])} target={target} study={study} url={catalog.url} />}
     </main>
   </div>;
 }
 
-function LoadedStudy({ study, url }: { study: Study; url: URL }) {
+function LoadedStudy({ study, url, target }: { study: Study; url: URL; target: ExerciseTarget | null }) {
   const [clips, setClips] = useState<[MotionClip, MotionClip] | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -62,7 +71,7 @@ function LoadedStudy({ study, url }: { study: Study; url: URL }) {
     const item = new URLSearchParams(window.location.search).get('item');
     try {
       const initial = item === null ? undefined : classScene(study, clips, item);
-      return <StudyPlayer study={study} clips={clips} initial={initial} current={item ?? undefined} />;
+      return <StudyPlayer target={target} study={study} clips={clips} initial={initial} current={item ?? undefined} />;
     } catch (error) {
       return <><p role="alert">{errorMessage(error)}</p><ClassScenes /></>;
     }
@@ -71,12 +80,13 @@ function LoadedStudy({ study, url }: { study: Study; url: URL }) {
   return <p role="status">두 운동의 3D 표면과 프레임을 확인하는 중…</p>;
 }
 
-function StudyPlayer({ study, clips, initial, current }: {
+function StudyPlayer({ study, clips, initial, current, target }: {
+  target: ExerciseTarget | null;
   study: Study; clips: [MotionClip, MotionClip]; initial?: MotionScene; current?: string;
 }) {
-  const [frame, setFrame] = useState(initial?.frame ?? 0);
+  const [frame, setFrame] = useState(initial?.frame ?? (target ? study.clips[target.variant].starts[target.phase] : 0));
   const [playing, setPlaying] = useState(false);
-  const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? 0);
+  const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? target?.variant ?? 0);
   const [compare, setCompare] = useState(initial?.compare ?? false);
   const [isolated, setIsolated] = useState(initial?.isolated ?? false);
   const [layers, setLayers] = useState<MotionLayer[]>(initial?.layers ?? allLayers);
@@ -96,6 +106,7 @@ function StudyPlayer({ study, clips, initial, current }: {
   const structures = [...new Map(shown.flatMap(index => clips[index].structures).map(s => [s.id, s])).values()];
   const selection = structures.find(s => s.id === selected);
   const step = study.phases[phase];
+  const fragment = exerciseFragment({ study, variant, phase });
   const linkedStructures = structures.filter(structure => step.structureNotes?.some(note => note.structureId === structure.id));
   const note = step.structureNotes?.find(note => note.structureId === selection?.id);
   const seek = (next: number) => { setPlaying(false); setFrame(Math.max(0, Math.min(lastFrame, next))); };
@@ -164,6 +175,7 @@ function StudyPlayer({ study, clips, initial, current }: {
 
   return <>
     <ClassScenes current={current} capture={{ snapshot, title: study.label + ' · ' + step.label, pause: () => setPlaying(false) }} />
+    {target && <p className="linked-entry">연결한 시작 장면 · {study.clips[target.variant].label} · {study.phases[target.phase].label}</p>}
     <p className="motion-observation">{study.observation}</p>
     <div className="motion-controls" aria-label="운동 조건">
       {study.clips.map((source, index) => <button key={source.identity.clip} aria-pressed={!compare && index === variant}
@@ -234,6 +246,15 @@ function StudyPlayer({ study, clips, initial, current }: {
       </section>
     </div>
     <div className="motion-controls"><button onClick={save}>장면 저장</button><button onClick={reopen}>저장 장면 열기</button></div>
+    {resolveExercise([study], fragment) && <details className="exercise-link" onToggle={event => {
+      if (event.currentTarget.open) setPlaying(false);
+    }}>
+      <summary>운동 단계 링크</summary>
+      <p>이 링크는 {study.clips[variant].label} 조건의 {step.label} 단계 처음을 엽니다. 구조 선택이나 수업 정보는 포함하지 않습니다.</p>
+      <input readOnly aria-label="운동 단계 주소" onFocus={event => event.currentTarget.select()}
+        value={window.location.origin + studyPath + fragment} />
+      <a target="_blank" rel="noreferrer" href={studyPath + fragment}>새 창에서 단계 열기</a>
+    </details>}
     <p className="motion-notice" role="status">{notice}</p>
     <footer className="motion-attribution">
       <h2>해부 자산 출처</h2>

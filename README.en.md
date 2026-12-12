@@ -35,6 +35,8 @@ To open separately prepared content at `/anatomy/studies`, set `VITE_ANATOMY_STU
 
 Exercise scenes show layer controls for the structures present. Use `ligaments` or `discs` as a structure’s `sourceLayer` to show ligaments or intervertebral discs separately. List structure IDs shared by both clips in `focusStructures` to enable **관절 확대** (Zoom to joint).
 
+Copy a link from **운동 단계 링크** (Exercise phase link) to open a confirmed exercise. A planning tool using the same catalog can append three URLSearchParams-encoded fields to `/anatomy/studies#`. Use the study `id` as `exercise`, the chosen clip’s `manifestSha256` as `variant` and the phase `label` as `phase`. Playback starts paused at the first frame of that phase. Omit personal data, health details and external file URLs. Mismatched versions and ambiguous phases are rejected.
+
 If 3D is unavailable, the body map and calf view show fixed reference images, and the injury guides show an image for each step. Motion clips can optionally provide a representative pose for each phase. Place JPEG files starting at `phase-0.jpg` in phase order next to the clip manifest and list each file’s `bytes` and `sha256` under `files` in that manifest. Each image is limited to 2 MiB. Stills do not reflect camera or layer changes.
 
 Open **수업 장면 묶음** (Class scenes) and enter a class name and an optional scene title. Use the same name across exercises to group, reorder and step through scenes. The list stays in this browser, separate from the single saved scene. Scenes cannot be restored if the exercise, asset or explanation version has changed.

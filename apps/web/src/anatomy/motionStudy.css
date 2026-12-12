@@ -66,3 +66,9 @@
 .class-scenes a { display: inline-flex; align-items: center; min-height: 42px; text-decoration: underline; margin-right: auto; }
 .class-scenes [role=status]:not(:empty) { margin-block: 12px; }
 .class-scenes [aria-current=step] { font-weight: bold; }
+
+.exercise-link { background: white; padding: 0 16px; border: 1px solid #d4ded3; border-radius: 8px; }
+.exercise-link summary, .exercise-link a { cursor: pointer; padding: 13px 0; color: #235c50; font-weight: 650; }
+.exercise-link input { width: 100%; padding: 10px; font: inherit; }
+.exercise-link a { display: inline-block; text-decoration: underline; }
+.linked-entry { color: #235c50; font-weight: 650; }

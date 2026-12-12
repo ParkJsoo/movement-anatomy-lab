@@ -34,7 +34,10 @@ export function meshPin(host: HTMLElement) {
       const px = (x+1)*width/2;
       const py = (1-y)*height/2;
       const shift = x > 0 ? -1 : 1;
-      const left = shift > 0 ? Math.min(width-12, px+width*.12) : Math.max(12, px-width*.12);
+      // Leave room for a muscle name even near the centre of a narrow
+      // comparison pane. Move the label end of the line, never its anchor.
+      const room = panel === 'full' ? Math.min(110, Math.max(0, width - 10)) : 7;
+      const left = shift > 0 ? Math.min(width-room-5, px+width*.12) : Math.max(room+5, px-width*.12);
       const top = py > height*.43 ? py - height*.21 : py + height*.22;
       root.style.transform = `translate(${panel === 'right' ? width : 0}px, 0)`;
       root.classList.toggle('pin-covered', covered);

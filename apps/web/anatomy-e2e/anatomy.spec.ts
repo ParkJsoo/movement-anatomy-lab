@@ -317,7 +317,10 @@ test('두 운동의 전체 이동 범위로 손을 맞추고 위에서 본 회�
   await expect(page.locator('.motion-view .mesh-pin:visible')).toHaveCount(2);
   await page.goto('/anatomy/studies?study=trunk-rotation');
   await page.locator('.motion-view [data-ready=true]').waitFor();
-  await expect(page.getByLabel('구조 찾기')).toHaveValue('FJ3154');
+  const picker = page.getByLabel('구조 찾기');
+  // Older scenes start at T10. The longer thoracic segment starts at T5.
+  const firstThoracic = await picker.locator('option[value="FJ3169"]').count() ? 'FJ3169' : 'FJ3154';
+  await expect(picker).toHaveValue(firstThoracic);
   await page.getByLabel('구조 찾기').selectOption('');
   const top = await camera();
   expect(top[1]).toBeGreaterThan(Math.hypot(top[0],top[2]));
@@ -455,7 +458,10 @@ test('추가 지도 파일 손상 시 기본 지도를 유지하고 재시도로
   await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:15000});
   await expect(menu).toHaveValue('FJ1419');
   await page.getByRole('button',{name:'전체 복원'}).click();
-  await expect(menu.locator('option')).toHaveCount(368);
+  await expect(menu.locator('option')).toHaveCount(373);
+  await menu.selectOption('FJ3204');
+  await expect(menu.locator('option:checked')).toContainText('T5–T6');
+  await page.getByRole('button',{name:'전체 복원'}).click();
   await page.getByLabel('척추사이원반',{exact:true}).uncheck();
   await menu.selectOption('FJ3216');
   await expect(page.getByLabel('척추사이원반',{exact:true})).toBeChecked();

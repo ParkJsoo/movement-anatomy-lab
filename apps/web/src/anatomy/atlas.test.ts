@@ -21,10 +21,10 @@ describe('전신 지도', () => {
       expect(data.readUInt32LE(8)).toBe(data.length);
       const glb = JSON.parse(data.toString('utf8',20,20+size));
       expect(glb.asset.copyright).toContain('BodyParts3D');
-      expect(glb.nodes.length).toEqual(file === 'body.glb' ? 269 : 98);
+      expect(glb.nodes.length).toEqual(file === 'body.glb' ? 269 : 103);
       if (file === 'body-extra.glb') {
         expect('sha256-' + createHash('sha256').update(data).digest('base64')).toBe(supplementIntegrity);
-        expect(glb.nodes.filter((n: {extras:{layer:string}}) => n.extras.layer === 'disc')).toHaveLength(8);
+        expect(glb.nodes.filter((n: {extras:{layer:string}}) => n.extras.layer === 'disc')).toHaveLength(13);
       }
       for (const { name, extras, mesh } of glb.nodes) {
         expect(name).toMatch(/^FJ\d+M?$/);
@@ -36,6 +36,12 @@ describe('전신 지도', () => {
         const vertices = glb.accessors[p.attributes.POSITION];
         const indices = glb.accessors[p.indices];
         expect(vertices.count).toBeGreaterThan(3);
+        if (/^FJ320[4-8]$/.test(name)) {
+          const level = Number(name.slice(2)) - 3199;
+          expect(extras).toMatchObject({ area: 'upper-back', layer: 'disc', label: `척추사이원반 T${level}–T${level+1}` });
+          expect(vertices.count).toBe(590);
+          expect(indices.count).toBe(1176 * 3);
+        }
         if (name === 'FJ1595') expect(vertices.max[0]).toBeLessThanOrEqual(0.004);
         if (extras.side === 'right') expect(vertices.min[0]).toBeLessThan(0);
         if (extras.side === 'left') expect(vertices.max[0]).toBeGreaterThan(0);
@@ -46,8 +52,8 @@ describe('전신 지도', () => {
         }
       }
     }
-    expect(names.size).toEqual(367);
-    expect(ids.size).toEqual(367);
+    expect(names.size).toEqual(372);
+    expect(ids.size).toEqual(372);
     expect(seen).toEqual(new Set(areas.map(a => a.id)));
   });
 });

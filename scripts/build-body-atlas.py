@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 import runpy
 import struct
@@ -66,12 +67,93 @@ EXTRA_PAIRS = {
     'ankle-foot': '1390 새끼발가락벌림근|1400 엄지발가락벌림근|1413 짧은발가락굽힘근',
 }
 # Level labels match the motion catalog, not the generic English concept
-# of FJ3211. Validate all eight against the adjacent vertebrae.
+# of FJ3211. Validate each level against the adjacent vertebrae.
 DISCS = [
+    ('FJ3204', 'T5–T6'), ('FJ3205', 'T6–T7'), ('FJ3206', 'T7–T8'),
+    ('FJ3207', 'T8–T9'), ('FJ3208', 'T9–T10'),
     ('FJ3209', 'T10–T11'), ('FJ3210', 'T11–T12'), ('FJ3211', 'T12–L1'),
     ('FJ3212', 'L1–L2'), ('FJ3214', 'L2–L3'), ('FJ3215', 'L3–L4'),
     ('FJ3216', 'L4–L5'), ('FJ3217', 'L5–S1'),
 ]
+
+
+# The reduced upper thoracic surfaces include self-intersections. Fit both
+# faces to the neighbouring endplates, using the source disc's projected
+# width. Per-level authored offsets, normals, radial scales and clearance
+# in model mm are specific to the pinned 4.0 archive.
+THORACIC_FITS = {
+    'FJ3204': ('FJ3169', 'FJ3171', 2, (0.00215604, -0.11190275, 0.99371682), .59, .50),
+    'FJ3205': ('FJ3171', 'FJ3173', 3, (-0.00477261, 0.02322393, 0.99971890), .54, .17),
+    'FJ3206': ('FJ3173', 'FJ3174', 2, (-0.01090802, 0.10039319, 0.99488805), .69, .35),
+    'FJ3207': ('FJ3174', 'FJ3175', 1, (-0.00914992, 0.20728288, 0.97823826), .74, .50),
+    'FJ3208': ('FJ3175', 'FJ3154', 0, (0.02719586, 0.25353730, 0.96694324), .69, .35),
+}
+
+
+def fit_disc(raw, fit, read_mesh):
+    upper, lower, shift, normal, scale, gap = fit
+    # OBJ seams duplicate positions and would bias the center.
+    unique = sorted(set(zip(raw[::3], raw[1::3], raw[2::3])))
+    center = [math.fsum(axis) / len(unique) for axis in zip(*unique)]
+    center[1] -= shift
+    x, y, z = normal
+    length = math.hypot(x, z)
+    axes = [(z/length, 0, -x/length), (-x*y/length, length, -y*z/length), normal]
+
+    def project(points):
+        for i in range(0, len(points), 3):
+            dx, dy, dz = (points[i+j]-center[j] for j in range(3))
+            yield tuple(dx*a+dy*b+dz*c for a, b, c in axes)
+
+    sides, rings = 42, 7
+    outline = list(project(raw))
+    rim = []
+    for i in range(sides):
+        angle = math.tau*i/sides
+        u, v = math.cos(angle), math.sin(angle)
+        widths = [u*a + v*b for a, b, _ in outline]
+        radius = scale * (max(widths) - min(widths)) / 2
+        rim.append((radius*u, radius*v))
+    grid = [(0, 0)] + [(a*j/rings, b*j/rings) for j in range(1, rings+1) for a, b in rim]
+
+    def endplate(bone, sign):
+        mesh = read_mesh(bone)
+        points = list(project(mesh['positions']))
+        indices = mesh['indices']
+        heights = [math.inf]*len(grid)
+        for i in range(0, len(indices), 3):
+            (a,b,c), (d,e,f), (g,h,j) = (points[k] for k in indices[i:i+3])
+            det = (d-a)*(h-b) - (e-b)*(g-a)
+            if abs(det) < 1e-10 or min(c*sign, f*sign, j*sign) > 23:
+                continue
+            for index, (u,v) in enumerate(grid):
+                s = ((u-a)*(h-b)-(v-b)*(g-a))/det
+                t = ((v-b)*(d-a)-(u-a)*(e-b))/det
+                if s >= 0 and t >= 0 and s+t <= 1:
+                    depth = sign*(c+s*(f-c)+t*(j-c))
+                    if -5 <= depth <= 23:
+                        heights[index] = min(heights[index], depth)
+        if not all(map(math.isfinite, heights)):
+            raise ValueError(f'Missing endplate at {bone}')
+        return [sign*(depth-gap) for depth in heights]
+
+    high, low = endplate(upper, 1), endplate(lower, -1)
+    if min(a-b for a,b in zip(high, low)) < .5:
+        raise ValueError(f'Insufficient space between {upper} and {lower}')
+    positions = [center[k] + u*axes[0][k] + v*axes[1][k] + w*normal[k]
+                 for face in (high, low) for (u,v),w in zip(grid, face) for k in range(3)]
+    faces = []
+    n = len(grid)
+    for ring in range(rings):
+        for i in range(sides):
+            a = 1 + sides*ring + i
+            b = 1 + sides*ring + (i+1)%sides
+            top = [(a-sides,a,b),(a-sides,b,b-sides)] if ring else [(0,a,b)]
+            for p,q,r in top:
+                faces.extend((p,q,r,n+r,n+q,n+p))
+            if ring == rings-1:
+                faces.extend((a,n+a,b,b,n+a,n+b))
+    return positions, faces
 
 
 def build(directory, *, additional=False):
@@ -97,6 +179,9 @@ def build(directory, *, additional=False):
     with zipfile.ZipFile(directory / SOURCE['ARCHIVE']) as z:
         paths = {Path(n).stem: n for n in z.namelist() if n.endswith('.obj')}
 
+        def read_mesh(element):
+            return SOURCE['parse_obj'](z.read(paths[element]).decode())
+
         def add(id, area, ko, side, layer):
             data = z.read(paths[id]).decode()
             header = data.splitlines()[:24]
@@ -108,6 +193,8 @@ def build(directory, *, additional=False):
             parsed = SOURCE['parse_obj'](data)
             raw = parsed['positions']
             faces = parsed['indices']
+            if id in THORACIC_FITS:
+                raw, faces = fit_disc(raw, THORACIC_FITS[id], read_mesh)
             if id == 'FJ1595':
                 # The right sternocleidomastoid source includes 20 detached left-side faces.
                 keep = [i for i in faces if raw[3*i] <= 4]

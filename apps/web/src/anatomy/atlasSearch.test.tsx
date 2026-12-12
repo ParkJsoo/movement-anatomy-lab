@@ -58,6 +58,8 @@ describe('전신 구조 검색', () => {
     expect(search('대둔근')).toEqual(['FJ1418','FJ1418M']);
     expect(search('오른쪽 중둔근')).toEqual(['FJ1419']);
     expect(search('중간광근')).toHaveLength(2);
+    expect(search('T5-T6')).toEqual(['FJ3204']);
+    expect(search('T9-T10')).toEqual(['FJ3208']);
     expect(search('L4-L5')).toEqual(['FJ3216']);
     expect(search('왼쪽대둔근')).toEqual(['FJ1418M']);
     expect(search('RIGHT   gluteus Maximus')).toEqual(['FJ1418']);

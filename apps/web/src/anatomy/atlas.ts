@@ -1,7 +1,7 @@
 import { BODY_GROUPS, type BodyAreaId } from './bodyAreas';
 import type { Vec3 } from './content';
 
-export const supplementIntegrity = 'sha256-aAPYuouwY4bDTbMY1VsuJ7fuKx/wB+L1RknAjdS6Cbs=';
+export const supplementIntegrity = 'sha256-nZRBjOrvSynyCpXlsmyudEvjToP5OWAwop903t4nqp4=';
 export const atlasPath = '/anatomy/atlas';
 export const areas = BODY_GROUPS.flatMap(group => group.areas.map(area => ({ ...area })));
 export type Area = BodyAreaId | 'all';

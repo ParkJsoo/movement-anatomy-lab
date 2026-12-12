@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Box3, BufferGeometry, Mesh, Ray, Raycaster, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { fitSoleus, footShape, footTopics } from './footTopics';
+import { attachCalf, footShape, footTopics } from './footTopics';
 
 async function loadAtlas() {
   const bytes = readFileSync('public/anatomy/body.glb');
@@ -59,6 +59,10 @@ function positions(model: ReturnType<typeof footShape>, t: number) {
   return geometry.getAttribute('position').array.slice();
 }
 
+async function calfCopies() {
+  return Promise.all(['FJ1437', 'FJ1394', 'FJ1397'].map(async id => (await atlasMesh(id)).clone()));
+}
+
 describe('발목 뒤와 발바닥의 두께 변화', () => {
   it('원본을 유지하고 힘줄 중간부만 두껍게 한다', async () => {
     const original = (await atlasMesh('FJ1405')).geometry;
@@ -97,10 +101,12 @@ describe('발목 뒤와 발바닥의 두께 변화', () => {
       FJ1394: [4, 8, 11, 13, 28, 64],
       FJ1397: [11, 61, 171],
     };
+    const muscles = await calfCopies();
+    const restore = attachCalf(muscles);
     for (const [id, markers] of Object.entries(contacts)) {
       const source = (await atlasMesh(id)).geometry;
       const before = source.getAttribute('position').array.slice();
-      const neighbour = id === 'FJ1437' ? fitSoleus(source) : source;
+      const neighbour = muscles.find(mesh => mesh.name === id)?.geometry ?? source;
       expect(intersects(raw, surface(source, 1000)), id).toBe(true);
       expect(intersects(tendon, surface(neighbour, 1000)), id).toBe(false);
       for (const i of markers) {
@@ -110,9 +116,53 @@ describe('발목 뒤와 발바닥의 두께 변화', () => {
         expect(gap, id).toBeLessThan(0.1);
       }
       expect(source.getAttribute('position').array).toEqual(before);
-      if (neighbour !== source) neighbour.dispose();
     }
+    restore();
     model.dispose();
+  });
+  it('종아리 근육과 아래다리뼈의 교차를 없애고 근육의 부피와 끝부분을 보존한다', async () => {
+    const meshes = await calfCopies();
+    const originals = meshes.map(mesh => mesh.geometry);
+    const bones = await Promise.all(['FJ3387', 'FJ3366'].map(atlasMesh));
+    const before = [...originals, ...bones.map(mesh => mesh.geometry)].map(g => surface(g, 1000));
+    const restore = attachCalf(meshes);
+    const after = [...meshes, ...bones].map(mesh => surface(mesh.geometry, 1000));
+    const volume = (triangles: ReturnType<typeof surface>) => triangles.reduce((sum, { triangle: { a, b, c } }) =>
+      sum + a.dot(new Vector3().crossVectors(b, c)) / 6, 0);
+    for (let i = 0; i < meshes.length; i++) {
+      expect(intersects(after[i], after[i])).toBe(false);
+      expect(volume(after[i]) / volume(before[i])).toBeCloseTo(1, 2);
+      for (let j = i+1; j < after.length; j++) {
+        expect(intersects(after[i],after[j]), meshes[i].name + '/' + j).toBe(false);
+      }
+      if (meshes[i].name === 'FJ1437') continue;
+      const raw = originals[i].getAttribute('position');
+      const fit = meshes[i].geometry.getAttribute('position');
+      for (let v=0; v<raw.count; v++) {
+        const y = raw.getY(v) * 1000;
+        if (y > 158 && y < 397) continue;
+        if (raw.getX(v) !== fit.getX(v) || raw.getY(v) !== fit.getY(v) || raw.getZ(v) !== fit.getZ(v))
+          throw Error('장딴지근 끝부분 이동');
+      }
+    }
+    // Soleus – gastrocnemius heads, tibia and fibula. The heads also
+    // intersect each other and the medial head intersects the tibia.
+    for (const [i,j] of [[0,1],[0,2],[0,3],[0,4],[1,2],[2,3]]) {
+      expect(intersects(before[i],before[j])).toBe(true);
+    }
+    let disposed = 0;
+    for (const mesh of meshes) mesh.geometry.addEventListener('dispose', () => disposed++);
+    restore();
+    restore();
+    expect(disposed).toBe(3);
+    meshes.forEach((mesh,i) => expect(mesh.geometry).toBe(originals[i]));
+  });
+  it('세 근육 중 하나가 호환되지 않으면 먼저 적용한 복제본도 원본으로 되돌린다', async () => {
+    const meshes = await calfCopies();
+    meshes[2].geometry = new BufferGeometry();
+    const originals = meshes.map(mesh => mesh.geometry);
+    expect(() => attachCalf(meshes)).toThrow(/버전/);
+    meshes.forEach((mesh,i) => expect(mesh.geometry).toBe(originals[i]));
   });
   it('족저근막은 발꿈치 부근 아래로만 두꺼워지고 앞발과 뼈 쪽 표면은 움직이지 않는다', async () => {
     const heel = await atlasMesh('FJ3360');
@@ -155,7 +205,7 @@ describe('발목 뒤와 발바닥의 두께 변화', () => {
   it('원본이 없는 아킬레스건과 알 수 없는 주제를 다른 조직으로 대체하지 않는다', () => {
     expect(() => footShape('achilles')).toThrow();
     expect(() => footShape('achilles', new BufferGeometry())).toThrow();
-    expect(() => fitSoleus(new BufferGeometry())).toThrow();
+    expect(() => attachCalf([])).toThrow();
     expect(() => footShape('unknown')).toThrow();
   });
 });

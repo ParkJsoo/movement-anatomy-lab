@@ -83,12 +83,20 @@ describe('회전근개와 허리 원반의 부분 손상 예시', () => {
 
     const disc = axialShape('disc');
     const p = (disc.group.children[0] as Mesh).geometry.getAttribute('position');
+    // Two outer attachment rings must not slide with the moving cutaway.
+    const rim = (top: boolean) => Array.from({ length: 128 }, (_,i) => {
+      const index = 1 + 23*128 + i;
+      return new Vector3().fromBufferAttribute(p,top ? index : p.count-1-index);
+    });
+    const upper = rim(true), lower = rim(false);
     for (const t of [0,0.5,1]) {
       disc.update(t);
+      expect(rim(true)).toEqual(upper);
+      expect(rim(false)).toEqual(lower);
       const cap = (top: boolean) => Array.from({ length: 181 }, (_,i) =>
         new Vector3().fromBufferAttribute(p,top ? 17*i : p.count-1-17*i));
-      verify(cap(true), 'FJ3165', 1, 0.16, 0.72);
-      verify(cap(false), 'FJ3168', -1, 0.16, 0.72);
+      verify([...cap(true), ...upper], 'FJ3165', 1, 0.09, 0.3);
+      verify([...cap(false), ...lower], 'FJ3168', -1, 0.09, 0.33);
     }
     disc.dispose();
   });

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { detachedFaces, fitTendon } from './achillesFit';
-export { fitSoleus } from './achillesFit';
+export { attachCalf } from './achillesFit';
 import type { Condition } from './conditions';
 
 const hindfoot = ['FJ3360', 'FJ3385', 'FJ3387', 'FJ3366'];

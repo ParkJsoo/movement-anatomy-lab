@@ -29,6 +29,7 @@ export function motionStudyVersion(study: Study) {
       note.structureId, note.anatomy, note.observation, note.reference.label, note.reference.url,
     ])));
   }
+  if (study.comparison) content.push([study.comparison.lookFor, study.comparison.limitation]);
   return JSON.stringify(content);
 }
 

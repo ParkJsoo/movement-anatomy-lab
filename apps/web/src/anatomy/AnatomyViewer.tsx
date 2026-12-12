@@ -190,6 +190,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           // and keep the camera direction distinct from the vertical axis.
           const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1)
             : preset === 'side' ? new THREE.Vector3(1, 0, 0)
+            : preset === 'oblique' ? new THREE.Vector3(0, 0.85, 1).normalize()
             : preset === 'above' ? new THREE.Vector3(0, 1, -0.3).normalize()
             : new THREE.Vector3(-0.25, 0.12, -1).normalize();
           const focus = center.clone();

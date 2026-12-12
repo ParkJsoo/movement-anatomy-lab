@@ -19,7 +19,7 @@ import { exerciseFragment, resolveExercise, type ExerciseTarget } from './exerci
 import { configuredCatalog, errorMessage, useStudies } from './useStudies';
 
 const allLayers = Object.keys(MOTION_LAYERS) as MotionLayer[];
-const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['above', '위에서'], ['fit', '전체 맞춤']];
+const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['oblique', '비스듬히'], ['above', '위에서'], ['fit', '전체 맞춤']];
 export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
   const params = new URLSearchParams(window.location.search);
@@ -286,6 +286,10 @@ function StudyPlayer({ study, clips, initial, current, target }: {
               {linkedStructures.map(structure => <button key={structure.id} aria-pressed={selected === structure.id}
                 onClick={() => { setPlaying(false); pick(structure.id); }}>{structure.name}</button>)}
             </div>}
+            {study.comparison && <aside className="motion-guide" aria-label="운동 관찰 안내">
+              {compare && <p><strong>비교할 점</strong>{study.comparison.lookFor}</p>}
+              <p><strong>모형의 범위</strong>{study.comparison.limitation}</p>
+            </aside>}
             <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} phase={step.label}
               selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
               pause={() => setPlaying(false)} />

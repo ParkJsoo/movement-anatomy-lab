@@ -321,3 +321,34 @@ test('두 운동의 전체 이동 범위로 손을 맞추고 위에서 본 회�
   const restored = await camera();
   top.forEach((v,i) => expect(restored[i]).toBeCloseTo(v,6));
 });
+
+test('두 조건의 관찰 안내와 비스듬한 시점을 저장하고 복원한다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST, '옆으로 누워 다리 들기가 있는 카탈로그에서 실행');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/anatomy/studies?study=side-hip-abduction');
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  const guide = page.getByLabel('운동 관찰 안내');
+  await expect(guide).toContainText('중간볼기근');
+  await expect(guide).not.toContainText('비교할 점');
+  await button('두 조건 비교').click();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
+  await expect(guide).toContainText('비교할 점');
+  const inclination = async () => {
+    await button('장면 저장').click();
+    return page.evaluate(() => {
+      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!).camera;
+      return (position[1]-target[1])/(position[2]-target[2]);
+    });
+  };
+  expect(await inclination()).toBeCloseTo(.85);
+  await button('앞').click();
+  expect(await inclination()).toBeCloseTo(0);
+  await button('비스듬히').click();
+  expect(await inclination()).toBeCloseTo(.85);
+  await button('두 조건 비교').click();
+  await expect(guide).not.toContainText('비교할 점');
+  await button('옆').click();
+  await button('저장 장면 열기').click();
+  await expect(guide).toContainText('비교할 점');
+  expect(await inclination()).toBeCloseTo(.85);
+});

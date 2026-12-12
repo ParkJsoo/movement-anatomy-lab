@@ -36,6 +36,10 @@
 .room-rail .motion-controls { gap:6px; }
 .room-rail .motion-controls button { padding:7px 10px; }
 .room-rail .motion-phase > p { font-size:16px; }
+.motion-guide { margin:14px 0; padding:12px 14px; border-radius:10px; background:#f0f5f1; }
+.motion-guide p { margin:0; font-size:14px; line-height:1.55; color:#354f46; }
+.motion-guide p + p { margin-top:10px; border-top:1px solid var(--edge); padding-top:10px; }
+.motion-guide strong { display:block; color:var(--ink); margin-bottom:3px; }
 .room-rail .topic-entry > p { font-size:13px; color:#50685e; }
 .topic-list { display:grid; gap:6px; margin-top:12px; }
 .topic-list button { justify-content:space-between; text-align:left; min-height:46px; border-color:#eddfca; color:#75401d; background:#fcf8f2; font-weight:650; }

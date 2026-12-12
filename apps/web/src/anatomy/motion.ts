@@ -14,10 +14,11 @@ export interface StructureNote {
   structureId: string; anatomy: string; observation: string;
   reference: { label: string; url: string };
 }
-const studyViews = ['front','back','side','above'] as const;
+const studyViews = ['front','back','side','above','oblique'] as const;
 export type StudyView = typeof studyViews[number];
 export interface Study {
   initialView?: StudyView;
+  comparison?: { lookFor: string; limitation: string };
   initialStructure?: string;
   catalogSha256?: string;
   id: string; label: string; region: string; observation: string;
@@ -124,6 +125,8 @@ export function parseCatalog(value: unknown): Study[] {
   for (const study of value.studies) {
     if (!isRecord(study) || !isText(study.id) || ids.has(study.id) ||
       (study.initialStructure !== undefined && !isText(study.initialStructure)) ||
+      (study.comparison !== undefined && (!isRecord(study.comparison) ||
+        !isText(study.comparison.lookFor) || !isText(study.comparison.limitation))) ||
       (study.initialView !== undefined && !studyViews.some(view => view === study.initialView)) ||
       !isText(study.label) || !isText(study.region) || !isText(study.observation) || !validBodyAreas(study.bodyAreas) ||
       [study.frameStructures, study.focusStructures].some(ids => ids !== undefined &&

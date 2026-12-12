@@ -93,6 +93,19 @@ describe('운동 클립', () => {
     expect(() => decodeMotion(source, manifest, topology, samples().slice(0, -2))).toThrow();
   });
 
+  it('두 조건의 관찰 안내와 모형 한계는 함께 검증하고 저장 버전에 포함한다', () => {
+    const catalog = (comparison: unknown) => parseCatalog({ version: 1, studies: [{
+      id: 'pair', label: '비교', region: '관절', observation: '관찰', attributions, comparison,
+      phases: [{ label: '시작', explanation: '준비' }, { label: '끝', explanation: '완료' }], clips: [source, alternate],
+    }] })[0];
+    const guide = { lookFor: '무릎 각도', limitation: '근육 생략' };
+    for (const invalid of [null, [], {}, { lookFor: '각도' }, { ...guide, limitation: ' ' }, { ...guide, lookFor: 2 }])
+      expect(() => catalog(invalid)).toThrow();
+    const version = motionStudyVersion(catalog(guide));
+    for (const changed of [undefined, { ...guide, limitation: '일부만' }, { ...guide, lookFor: '발 위치' }])
+      expect(motionStudyVersion(catalog(changed))).not.toBe(version);
+  });
+
   it('인대와 척추사이원반을 독립된 층으로 보존하고 양쪽에 있는 구조만 확대한다', () => {
     const rows = topology.map((row, i) => ({ ...row, sourceLayer: i ? 'ligaments' : 'discs' }));
     const a = decodeMotion(source, manifest, rows, samples());
@@ -171,7 +184,7 @@ describe('운동 클립', () => {
     const withView = (initialView: unknown) => ({
       version: 1, studies: [{ ...study, initialView, clips: [source, alternate] }],
     });
-    for (const view of ['front','back','side','above']) expect(parseCatalog(withView(view))[0].initialView).toBe(view);
+    for (const view of ['front','back','side','above','oblique']) expect(parseCatalog(withView(view))[0].initialView).toBe(view);
     for (const invalid of [null, ['above'], 'unknown']) expect(() => parseCatalog(withView(invalid))).toThrow();
     const withLesson = (links: unknown[]) => ({
       version: 1, studies: [{ ...study, phases: [{ ...study.phases[0], lessons: links }, study.phases[1]], clips: [source, alternate] }],

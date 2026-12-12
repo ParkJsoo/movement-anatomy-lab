@@ -93,6 +93,27 @@ describe('운동 클립', () => {
     expect(() => decodeMotion(source, manifest, topology, samples().slice(0, -2))).toThrow();
   });
 
+  it('인대와 척추사이원반을 독립된 층으로 보존하고 양쪽에 있는 구조만 확대한다', () => {
+    const rows = topology.map((row, i) => ({ ...row, sourceLayer: i ? 'ligaments' : 'discs' }));
+    const a = decodeMotion(source, manifest, rows, samples());
+    const b = decodeMotion(alternate, { ...manifest, identity: alternate.identity }, rows, samples());
+    expect(a.structures.map(s => s.layer)).toEqual(['discs', 'ligaments']);
+    const catalog = (focusStructures: unknown) => parseCatalog({ version: 1, studies: [{
+      id: 'pair', label: '비교', region: '관절', observation: '관찰', attributions, focusStructures,
+      phases: [{ label: '시작', explanation: '준비' }, { label: '끝', explanation: '완료' }], clips: [source, alternate],
+    }] })[0];
+    for (const invalid of [null, [], 'A', [''], [2], ['A', 'A']]) expect(() => catalog(invalid)).toThrow();
+    const study = catalog(['A', 'B']);
+    assertStudyStructureNotes(study, [a, b]);
+    const legacy = decodeMotion(alternate, { ...manifest, identity: alternate.identity }, [rows[0], topology[1]], samples());
+    expect(() => assertStudyStructureNotes({ ...study, focusStructures: undefined }, [a, legacy])).toThrow(/표시층/);
+    expect(() => assertStudyStructureNotes(study, [a, { ...b, structures: b.structures.slice(1) }])).toThrow(/확대/);
+    const scene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [a.identity, b.identity],
+      frame: 1, variant: 0, compare: true, selected: 'A', layers: ['discs'], camera: null };
+    expect(validateMotionScene(scene, study, [a, b])).toEqual(scene);
+    expect(() => validateMotionScene({ ...scene, layers: ['ligaments'] }, study, [a, b])).toThrow();
+  });
+
   it('재생 비율에 관계없이 두 클립을 같은 단계 안에 둔다', () => {
     const first = [0, 1, 14, 20, 29];
     const second = [0, 2, 7, 10, 35];

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
-import { LAYERS, type Layer } from './content';
-import { assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
+import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
 import { ClassScenes, classScene } from './ClassScenes';
 import { MotionPlayback } from './MotionPlayback';
@@ -13,7 +12,7 @@ import './motionStudy.css';
 
 import { configuredCatalog, errorMessage, useStudies } from './useStudies';
 
-const allLayers = Object.keys(LAYERS) as Layer[];
+const allLayers = Object.keys(MOTION_LAYERS) as MotionLayer[];
 const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['fit', '전체 맞춤']];
 export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
@@ -79,7 +78,7 @@ function StudyPlayer({ study, clips, initial, current }: {
   const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? 0);
   const [compare, setCompare] = useState(initial?.compare ?? false);
   const [isolated, setIsolated] = useState(initial?.isolated ?? false);
-  const [layers, setLayers] = useState<Layer[]>(initial?.layers ?? allLayers);
+  const [layers, setLayers] = useState<MotionLayer[]>(initial?.layers ?? allLayers);
   const [selected, setSelected] = useState<string | null>(initial?.selected ?? null);
   const [notice, setNotice] = useState('');
   const first = useRef<ViewerHandle>(null);
@@ -120,13 +119,16 @@ function StudyPlayer({ study, clips, initial, current }: {
     rememberAngle();
     if (camera.current) refs[1 - variant].current?.view(camera.current);
   };
-  const zoomSelection = () => {
-    if (!selection) return;
+  const focusIds = structures.filter(s => study.focusStructures?.includes(s.id) && layers.includes(s.layer)).map(s => s.id);
+  const zoom = (ids: string[]) => {
     setPlaying(false);
     const visible = shown.flatMap(index => {
       const viewer = refs[index].current;
-      const box = viewer?.structureBounds(selection.id);
-      return viewer && box ? [{ index, viewer, box }] : [];
+      if (!viewer) return [];
+      return ids.flatMap(id => {
+        const box = viewer.structureBounds(id);
+        return box ? [{ index, viewer, box }] : [];
+      });
     });
     const primary = visible.find(item => item.index === variant) ?? visible[0];
     if (!primary) return;
@@ -177,6 +179,7 @@ function StudyPlayer({ study, clips, initial, current }: {
       }}>두 조건 비교</button>
     </div>
     <div className="motion-controls" aria-label="관찰 각도">
+      {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(focusIds)}>관절 확대</button>}
       {viewPresets.map(([preset, label]) => <button key={preset} onClick={() => setCamera(preset)}>{label}</button>)}
     </div>
     <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
@@ -202,21 +205,21 @@ function StudyPlayer({ study, clips, initial, current }: {
             onClick={() => { setPlaying(false); pick(structure.id); }}>{structure.name}</button>)}
         </div>}
         <PhysiologyLessons links={step.lessons ?? []} phase={step.label}
-          selected={selection && selection.layer !== 'bones' && selection.layer !== 'tendons' ? selection.name : undefined}
+          selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
           pause={() => setPlaying(false)} />
       </section>
       <section className="motion-structures"><h2>해부 구조</h2>
-        <fieldset><legend>표시층</legend>{allLayers.map(layer => <label key={layer}><input type="checkbox"
+        <fieldset><legend>표시층</legend>{allLayers.filter(layer => structures.some(s => s.layer === layer)).map(layer => <label key={layer}><input type="checkbox"
           checked={layers.includes(layer)} onChange={() => {
             if (layers.includes(layer) && selection?.layer === layer) clearSelection();
             setLayers(layers.includes(layer) ? layers.filter(item => item !== layer) : [...layers, layer]);
-          }} />{LAYERS[layer]}</label>)}</fieldset>
+          }} />{MOTION_LAYERS[layer]}</label>)}</fieldset>
         <label>강조할 구조 <select value={selected ?? ''} onChange={event => event.target.value ? pick(event.target.value) : clearSelection()}>
           <option value="">선택 없음</option>
           {structures.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}
         </select></label>
         <div className="motion-controls">
-          <button disabled={!selection} onClick={zoomSelection}>선택 구조 확대</button>
+          <button disabled={!selection} onClick={() => selection && zoom([selection.id])}>선택 구조 확대</button>
           <button disabled={!selection} aria-pressed={isolated} onClick={() => setIsolated(!isolated)}>선택만 보기</button>
           <button onClick={() => { setLayers(allLayers); setIsolated(false); setCamera('fit'); }}>전체 구조 보기</button>
         </div>

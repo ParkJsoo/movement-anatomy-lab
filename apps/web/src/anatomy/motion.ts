@@ -1,4 +1,4 @@
-import { LAYERS, type Layer, type Vec3 } from './content';
+import { LAYERS, type Vec3 } from './content';
 import { LESSONS, type LessonLink } from './physiology';
 import { validBodyAreas, type BodyAreaId } from './bodyAreas';
 
@@ -17,11 +17,14 @@ export interface StructureNote {
 export interface Study {
   id: string; label: string; region: string; observation: string;
   bodyAreas?: BodyAreaId[];
+  focusStructures?: string[];
   phases: { label: string; explanation: string; lessons?: LessonLink[]; structureNotes?: StructureNote[] }[];
   clips: [MotionSource, MotionSource];
   attributions: MotionAttribution[];
 }
-export interface MotionStructure { id: string; name: string; layer: Layer; count: number; indices: number[] }
+export const MOTION_LAYERS = { ...LAYERS, ligaments: '인대', discs: '척추사이원반' };
+export type MotionLayer = keyof typeof MOTION_LAYERS;
+export interface MotionStructure { id: string; name: string; layer: MotionLayer; count: number; indices: number[] }
 export interface MotionClip {
   identity: MotionIdentity; frameCount: number; fps: number; structures: MotionStructure[];
   bounds: Bounds;
@@ -70,6 +73,11 @@ function validStructureNotes(value: unknown) {
 }
 
 export function assertStudyStructureNotes(study: Study, clips: [MotionClip, MotionClip]) {
+  const layers = new Map(clips[0].structures.map(s => [s.id, s.layer]));
+  if (clips[1].structures.some(s => layers.has(s.id) && layers.get(s.id) !== s.layer))
+    throw new Error('두 장면에서 같은 구조의 표시층이 다릅니다.');
+  if (study.focusStructures?.some(id => clips.some(clip => !clip.structures.some(item => item.id === id))))
+    throw new Error('확대할 구조가 두 운동 장면에 모두 있어야 합니다.');
   if (!study.phases.some(phase => phase.structureNotes?.length)) return;
   const ids = new Set(clips.flatMap(clip => clip.structures.map(structure => structure.id)));
   for (const phase of study.phases) {
@@ -107,6 +115,8 @@ export function parseCatalog(value: unknown): Study[] {
   for (const study of value.studies) {
     if (!isRecord(study) || !isText(study.id) || ids.has(study.id) ||
       !isText(study.label) || !isText(study.region) || !isText(study.observation) || !validBodyAreas(study.bodyAreas) ||
+      (study.focusStructures !== undefined && (!Array.isArray(study.focusStructures) || !study.focusStructures.length ||
+        !study.focusStructures.every(isText) || new Set(study.focusStructures).size !== study.focusStructures.length)) ||
       !Array.isArray(study.phases) || !study.phases.length || !study.phases.every(
         phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation) &&
           validLessons(phase.lessons) && validStructureNotes(phase.structureNotes)) ||
@@ -168,7 +178,7 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
   const structures: MotionStructure[] = topology.map(structure => {
     if (!isRecord(structure) || !isText(structure.id) || offsets.has(structure.id) ||
       !isText(structure.name) || !positiveInt(structure.count) ||
-      !isText(structure.sourceLayer) || !Object.hasOwn(LAYERS, structure.sourceLayer) ||
+      !isText(structure.sourceLayer) || !Object.hasOwn(MOTION_LAYERS, structure.sourceLayer) ||
       !Array.isArray(structure.idx) || !structure.idx.length || structure.idx.length % 3 !== 0)
       throw new Error('클립의 구조 정보가 올바르지 않습니다.');
     const count = structure.count;
@@ -178,7 +188,7 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
     offsets.set(structure.id, { offset: bytes, components });
     bytes += components * frameCount * stride;
     if (bytes > buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
-    return { id: structure.id, name: structure.name, layer: structure.sourceLayer as Layer, count, indices: structure.idx };
+    return { id: structure.id, name: structure.name, layer: structure.sourceLayer as MotionLayer, count, indices: structure.idx };
   });
   if (bytes !== buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
   const min: Vec3 = [Infinity, Infinity, Infinity];

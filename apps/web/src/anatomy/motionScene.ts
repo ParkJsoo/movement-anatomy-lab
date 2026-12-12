@@ -1,5 +1,5 @@
-import { LAYERS, type Layer, type Vec3 } from './content';
-import { sameIdentity, type MotionClip, type MotionIdentity, type Study } from './motion';
+import type { Vec3 } from './content';
+import { MOTION_LAYERS, type MotionLayer, sameIdentity, type MotionClip, type MotionIdentity, type Study } from './motion';
 import { PHYSIOLOGY_VERSION } from './physiology';
 import type { CameraState } from './scene';
 
@@ -7,7 +7,7 @@ export const MOTION_SCENE_KEY = 'movement-anatomy.motion-scene.v1';
 
 export interface MotionScene {
   version: 1; study: string; content: string; clips: [MotionIdentity, MotionIdentity];
-  frame: number; variant: 0 | 1; compare: boolean; selected: string | null; layers: Layer[];
+  frame: number; variant: 0 | 1; compare: boolean; selected: string | null; layers: MotionLayer[];
   isolated?: boolean;
   camera: CameraState | null;
 }
@@ -41,7 +41,7 @@ export function validateMotionScene(value: unknown, study: Study, clips: [Motion
   if ((scene.variant !== 0 && scene.variant !== 1) ||
     !Number.isInteger(scene.frame) || scene.frame < 0 || scene.frame >= clips[scene.variant].frameCount || typeof scene.compare !== 'boolean' ||
     !Array.isArray(scene.layers) || new Set(scene.layers).size !== scene.layers.length ||
-    !scene.layers.every(layer => Object.hasOwn(LAYERS, layer)))
+    !scene.layers.every(layer => Object.hasOwn(MOTION_LAYERS, layer)))
     throw new Error('저장한 시점 또는 표시 설정을 열 수 없습니다.');
   if ((scene.isolated !== undefined && typeof scene.isolated !== 'boolean') || (scene.isolated && scene.selected === null))
     throw new Error('저장한 구조 단독 보기 상태를 열 수 없습니다.');

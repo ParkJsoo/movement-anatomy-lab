@@ -1,9 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { AnatomyAsset, Layer, Vec3 } from './content';
+import type { AnatomyAsset, Vec3 } from './content';
 import type { CameraState } from './scene';
-import type { Bounds, MotionClip } from './motion';
+import type { Bounds, MotionClip, MotionLayer } from './motion';
 
 export type ViewPreset = 'front' | 'back' | 'side' | 'fit';
 export interface ViewerHandle {
@@ -13,13 +13,13 @@ export interface ViewerHandle {
   focus: (bounds: Bounds) => void;
 }
 interface Props {
-  asset: AnatomyAsset | MotionClip; selected: string | null; layers: Layer[]; isolated: boolean;
+  asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
   pose?: number;
   motionBounds?: Bounds;
   onPick: (id: string) => void;
   onCamera?: (camera: CameraState) => void;
 }
-const colors: Record<Layer, number> = { bones: 0xe3ddca, superficial: 0xae625b, deep: 0x895d62, tendons: 0xe8cf91 };
+const colors: Record<MotionLayer, number> = { bones: 0xe3ddca, superficial: 0xae625b, deep: 0x895d62, tendons: 0xe8cf91, ligaments: 0xbf9968, discs: 0x719ebd };
 // Display transform only: retain source vertex positions and topology in the asset.
 export function sourceToWorld([x, y, z]: Vec3): Vec3 { return [x, z, -y]; }
 

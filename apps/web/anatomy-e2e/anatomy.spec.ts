@@ -418,9 +418,15 @@ test('지도에서 손목 두 운동을 찾고 운동과 지도를 왕복해 비
   await page.goto('/anatomy/atlas');
   const search = page.getByRole('combobox',{name:'전신 구조 검색'});
   await expect(search).toBeEnabled({timeout:15000});
-  await search.fill('오른쪽 짧은노쪽손목폄근');
+  await search.fill('왼쪽 짧은노쪽손목폄근');
   await search.press('Enter');
   const links = page.getByRole('region',{name:'선택한 구조가 표시되는 운동'});
+  const selected = page.getByLabel('구조 찾기',{exact:true});
+  await expect(links).toContainText('오른쪽 짧은노쪽손목폄근만');
+  await expect(selected).toHaveValue('FJ1489M');
+  await expect(links.getByRole('link')).toHaveCount(0);
+  await links.getByRole('button',{name:'오른쪽 구조 선택'}).click();
+  await expect(selected).toHaveValue('FJ1489');
   await expect(links.getByRole('link',{name:/손목 옆으로 기울이기/})).toBeVisible();
   await page.getByRole('button',{name:'반투명'}).click();
   await page.getByRole('button',{name:'선택만 보기'}).click();

@@ -47,6 +47,10 @@ export default function BodyAtlas() {
     [solo, zoomed, selected, focus]);
   const view = useMemo(() => restored ? { ...camera, camera: restored } : camera, [camera, restored]);
   const exact = selected && catalog ? studiesFor(catalog.studies, selected.id) : [];
+  const opposite = selected?.side && catalog && !exact.length ? items.find(item =>
+    item.side === (selected.side === 'left' ? 'right' : 'left') &&
+    item.area === selected.area && item.layer === selected.layer && item.label === selected.label &&
+    studiesFor(catalog.studies, item.id).length > 0) : undefined;
   const alternative = selected && alternativeName(selected.label);
   const region = areas.find(item => item.id === area)?.label ?? '전신';
   const structures = items.filter(item => area === 'all' || item.area === area);
@@ -234,7 +238,10 @@ export default function BodyAtlas() {
               {exact.length ? exact.map(({study,params,variants}) =>
                 <a key={study.id} onClick={leave} href={studyPath + '?' + params}>
                   {study.label}{variants.length === 1 && ' · ' + study.clips[variants[0]].label} →</a>)
-                : <p>현재 이 구조로 바로 열 수 있는 운동이 없습니다.</p>}
+                : opposite ? <>
+                  <p>현재 운동에서는 {opposite.side === 'right' ? '오른쪽' : '왼쪽'} {opposite.label}만 볼 수 있습니다.</p>
+                  <button onClick={() => pick(opposite, true)}>{opposite.side === 'right' ? '오른쪽' : '왼쪽'} 구조 선택</button>
+                </> : <p>현재 이 구조로 바로 열 수 있는 운동이 없습니다.</p>}
             </section>}
           </div>}
           {!active && <div className="atlas-row">

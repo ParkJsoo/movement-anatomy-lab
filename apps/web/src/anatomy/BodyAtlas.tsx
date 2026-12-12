@@ -5,11 +5,15 @@ import { AtlasView } from './AtlasView';
 import { configuredCatalog, useStudies } from './useStudies';
 import { studyPath } from './StudyDirectory';
 import './anatomy.css';
+import './motionStudy.css';
 import './atlas.css';
+import { conditionAt } from './conditions';
+import { ConditionGuide, ConditionLinks } from './ConditionGuide';
 
 const layers = { bone: '뼈', muscle: '근육', band: '힘줄·지지띠' };
 
 export default function BodyAtlas() {
+  const topic = conditionAt(new URLSearchParams(location.search).get('condition'));
   const { catalog, error, retry } = useStudies();
   const [area, setArea] = useState(() => initialArea(new URLSearchParams(location.search).get('area')));
   const [focus, setFocus] = useState(() => focusFor(area, false));
@@ -47,6 +51,7 @@ export default function BodyAtlas() {
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
       <a href="/anatomy">탐색 홈</a></header>
     <main>
+      {topic ? <ConditionGuide topic={topic} /> : <>
       <div className="atlas-heading"><h1>전신 지도</h1><span>정적 구조 탐색</span></div>
       <div className="atlas-grid">
         <section className="atlas-panel">
@@ -91,6 +96,7 @@ export default function BodyAtlas() {
           <div className="atlas-row"><button disabled={!selected} aria-pressed={solo} onClick={() => setSolo(!solo)}>선택만 보기</button>
             {selected && <strong>{displayName(selected)}</strong>}</div>
           <p>청록색은 선택한 구조입니다. 목록에는 주요 구조만 포함하며, 각 구조는 대표 부위 한 곳에 분류했습니다.</p>
+          <ConditionLinks area={area} />
           <hr />
           <h2>연결된 운동</h2>
           {!configuredCatalog ? <p>이 환경에는 운동 카탈로그가 연결되지 않았습니다.</p> :
@@ -101,6 +107,7 @@ export default function BodyAtlas() {
             <p>이 부위에 연결된 운동 장면이 없습니다.</p>}
         </aside>
       </div>
+      </>}
       <footer><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">BodyParts3D</a>, © The Database Center for Life Science licensed under
         <a href="https://creativecommons.org/licenses/by/4.0/"> CC Attribution 4.0 International</a>.
         <p>4.0 축소 모델에서 주요 구조를 골라 좌표계와 파일 형식을 변환했습니다. 오른쪽 목빗근에 섞인 반대편 삼각형 20개를 제외했습니다. 표면이 일부 겹치거나 떨어져 있어 관절 간격과 부착 경계를 측정할 수 없습니다.</p>

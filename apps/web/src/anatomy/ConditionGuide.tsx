@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Columns2, Rotate3D, RotateCcw, Tag, ZoomIn, ZoomOut } from 'lucide-react';
 import { AtlasView } from './AtlasView';
 import { areas, atlasPath, focusFor, type Surface } from './atlas';
-import { conditions, stages, type Condition } from './conditions';
+import { conditions, directConditionFor, stages, type Condition } from './conditions';
 import { MotionPlayback } from './MotionPlayback';
 import './conditionGuide.css';
 
-export function ConditionLinks({ area, leave }: { area: string; leave: () => void }) {
-  const list = conditions.filter(item => area === 'all' || item.area === area);
+export function ConditionLinks({ area, selected, leave }: { area: string; selected: string | null; leave: () => void }) {
+  const direct = directConditionFor(selected);
+  const list = conditions.filter(item => area === 'all' || item.area === area || item === direct);
   if (!list.length) return null;
   return <><hr /><h2>부상과 증상 살펴보기</h2>
     {list.map(item => <a className="atlas-link" key={item.id} onClick={leave} href={atlasPath+'?condition='+item.id}>
-      {item.title} <span>· {item.location.split(' · ')[0]} →</span>
+      {item.title} {item === direct && <span>· 선택한 근육의 어깨 부착부 </span>}<span>· {item.location.split(' · ')[0]} →</span>
     </a>)}</>;
 }
 

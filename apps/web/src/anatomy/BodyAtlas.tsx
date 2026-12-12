@@ -291,7 +291,7 @@ export default function BodyAtlas() {
             </select>
           </label>}
           <p>청록색은 선택한 구조입니다. 목록에는 주요 구조만 포함하며, 각 구조는 대표 부위 한 곳에 분류했습니다.</p>
-          <ConditionLinks area={area} leave={leave} />
+          <ConditionLinks area={area} selected={selected?.id ?? null} leave={leave} />
           <hr />
           <h2>{selected ? '같은 부위의 다른 운동' : '연결된 운동'}</h2>
           {!configuredCatalog ? <p>이 환경에는 운동 카탈로그가 연결되지 않았습니다.</p> :

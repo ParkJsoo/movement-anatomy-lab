@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+
+test('긴갈래를 선택하면 어깨 쪽 SLAP 사례와 팔꿈치 장면을 오갈 수 있다', async ({page}) => {
+  test.skip(!process.env.ANATOMY_BICEPS_TEST, '위팔두갈래근을 포함한 팔꿈치 보강판');
+  test.setTimeout(75_000);
+  const pick = page.getByLabel('구조 찾기',{exact:true});
+  const direct = page.getByRole('link',{name:/SLAP 손상/});
+  const button = (name:string) => page.getByRole('button',{name,exact:true});
+  await page.goto('/anatomy/atlas?structure=FJ1478');
+  await expect(pick).toHaveValue('FJ1478',{timeout:15_000});
+  await expect(direct).toHaveCount(1);
+  await direct.click();
+  await expect(page.getByRole('heading',{name:'SLAP 손상'})).toBeVisible();
+  await button('전신 지도로 돌아가기').click();
+  await expect(pick).toHaveValue('FJ1478',{timeout:15_000});
+  await pick.selectOption('FJ1478M');
+  await expect(direct).toHaveCount(0);
+  await pick.selectOption('FJ1478');
+  const exercise = page.locator('.surface-exercises a').filter({hasText:'팔꿈치 굽힘'});
+  await exercise.click();
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  await expect(pick).toHaveValue('FJ1478');
+  await button('두 조건 비교').click();
+  await page.getByRole('slider').fill('34');
+  const slap = page.getByRole('button',{name:/SLAP 손상/});
+  await slap.click();
+  const guide = page.getByRole('dialog',{name:'부상과 증상 비교'});
+  await expect(guide).toBeVisible();
+  await guide.getByRole('button',{name:'정상과 비교'}).click();
+  await expect(guide.locator('.mesh-pin:visible')).toHaveCount(2);
+  await guide.getByRole('button',{name:'운동으로 돌아가기'}).click();
+  await expect(page.getByRole('slider')).toHaveValue('34');
+  await expect(pick).toHaveValue('FJ1478');
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
+  await pick.selectOption('FJ1512');
+  await expect(slap).toHaveCount(0);
+});

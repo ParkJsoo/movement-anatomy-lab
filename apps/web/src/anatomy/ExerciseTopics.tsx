@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { ConditionGuide } from './ConditionGuide';
-import { conditions, type Condition } from './conditions';
+import { conditions, directConditionFor, type Condition } from './conditions';
 import type { Study } from './motion';
 import './atlas.css';
 
@@ -10,9 +10,11 @@ function includesStructure(topic: Condition, id: string | null) {
   return topic.structures.includes(id ?? '') || (topic.id === 'patellar' && id === 'UM_ligament');
 }
 
-export function relatedTopics(study: Pick<Study, 'bodyAreas'>, selected: string | null) {
+export function relatedTopics(study: Pick<Study, 'bodyAreas'> & Partial<Pick<Study, 'id'>>, selected: string | null) {
+  const direct = study.id === 'elbow-flexion' && study.bodyAreas?.includes('elbow')
+    ? directConditionFor(selected) : undefined;
   // Shared regional coverage is not evidence of a diagnosis or causal association.
-  return conditions.filter(topic => study.bodyAreas?.includes(topic.area) ||
+  return conditions.filter(topic => topic === direct || study.bodyAreas?.includes(topic.area) ||
     (study.bodyAreas?.includes('forearm') && topic.area === 'elbow'))
     .sort((a,b) => Number(includesStructure(b, selected)) - Number(includesStructure(a, selected)));
 }
@@ -23,6 +25,7 @@ export function ExerciseTopics({ study, selected, pause }: {
   const [topic, setTopic] = useState<Condition | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const related = relatedTopics(study, selected?.id ?? null);
+  const shoulderAttachment = related.some(item => item.id === 'slap' && !study.bodyAreas?.includes(item.area));
   useEffect(() => {
     if (!topic || !dialog.current) return;
     const modal = dialog.current;
@@ -33,7 +36,8 @@ export function ExerciseTopics({ study, selected, pause }: {
   if (!related.length) return null;
   return <section className="topic-entry" aria-label="부상과 증상">
     <h2>부상과 증상</h2>
-    <p>같은 부위의 사례입니다. 이 운동이 부상을 일으킨다는 뜻은 아닙니다.</p>
+    <p>{shoulderAttachment ? '위팔두갈래근 긴갈래가 어깨에 붙는 곳과 팔꿈치 주변의 사례입니다.' : '같은 부위의 사례입니다.'}
+      {' '}이 운동이 부상을 일으킨다는 뜻은 아닙니다.</p>
     <div className="topic-list">{related.map(item =>
       <button key={item.id} aria-haspopup="dialog" onClick={() => { pause(); setTopic(item); }}>
         <span>{item.title}

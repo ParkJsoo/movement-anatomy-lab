@@ -74,6 +74,13 @@ export function conditionAt(id: string | null) {
   return conditions.find(item => item.id === id);
 }
 
+// Only reviewed cross-region links belong here. Guide structures also include background bones.
+export function directConditionFor(selected: string | null): Condition | undefined {
+  if (selected !== 'FJ1478') return undefined;
+  const slap = conditionAt('slap');
+  return slap?.highlight === selected && slap.structures.includes(selected) ? slap : undefined;
+}
+
 export function stages(frame: number) {
   const ease = (x: number) => {
     const t = Math.min(1, Math.max(0,x));

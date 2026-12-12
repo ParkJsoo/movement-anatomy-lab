@@ -62,3 +62,13 @@ BLENDER_BIN=/absolute/path/to/blender .venv/bin/python -m pytest tests/test_anat
 ```
 
 The first command checks the contract and skips the Blender integration test. The second uses actual Blender to test editing, saving, capture, annotation reconstruction, and source corruption rejection. Its shape-key fixture verifies interchange behavior; it is neither exercise content nor anatomical review evidence.
+
+## Linking movement surfaces to the body map
+
+Once both clips are ready, you can add an optional `atlasIndex` to a local catalog. Choose a new output filename in the original directory.
+
+```sh
+python3 scripts/index-anatomy-catalog.py path/to/catalog.json path/to/indexed.json
+```
+
+Each clip's `manifest` must be a relative file path inside the catalog directory. The tool verifies the SHA-256 hashes of the clip manifest and `mesh.json`. For each condition, `atlasIndex.manifestSha256` identifies the clip version and `links` maps body map surface IDs to movement surface IDs. Conflicts in side, name or structure type stop generation. Structures without a corresponding map surface are skipped. Generate a new file when the clips or map change. The index records surface membership. Muscle roles and attachment accuracy require separate review.

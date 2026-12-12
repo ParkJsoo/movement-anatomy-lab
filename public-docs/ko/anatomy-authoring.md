@@ -62,3 +62,13 @@ BLENDER_BIN=/absolute/path/to/blender .venv/bin/python -m pytest tests/test_anat
 ```
 
 첫 명령은 계약 검증을 수행하고 Blender 통합 시험은 건너뜁니다. 두 번째는 실제 Blender에서 편집·저장·추출·annotation 재구성과 원본 손상 거부를 검사합니다. 시험용 shape key는 교환 기능 확인용이며 운동 콘텐츠나 해부학 검수 결과가 아닙니다.
+
+## 전신 지도와 운동 구조 연결
+
+두 조건의 클립을 준비한 뒤 로컬 카탈로그에 선택 항목 `atlasIndex`를 추가할 수 있습니다. 원본과 같은 폴더에 새 이름으로 저장합니다.
+
+```sh
+python3 scripts/index-anatomy-catalog.py path/to/catalog.json path/to/indexed.json
+```
+
+클립의 `manifest`는 카탈로그 폴더 내부의 상대 파일 경로여야 합니다. 도구는 클립 파일 목록과 `mesh.json`의 SHA-256을 확인합니다. 각 조건의 `atlasIndex.manifestSha256`은 해당 클립 판본을 가리키며 `links`에는 지도 표면 ID별 운동 표면 ID를 기록합니다. 좌우·이름·구조 종류가 충돌하면 생성을 중단하고, 대응하는 지도 표면이 없는 구조는 건너뜁니다. 클립이나 지도가 변경되면 새 파일을 생성하세요. 이 색인은 표면의 포함 여부를 나타내며 근육 역할과 부착 정확성은 별도 검수가 필요합니다.

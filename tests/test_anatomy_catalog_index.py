@@ -1,0 +1,95 @@
+"""Atlas membership must follow the verified surface, not just the region."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import runpy
+
+import pytest
+
+
+index = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/index-anatomy-catalog.py"))
+atlas = index["read_atlas"]()
+wrist = {"id": "FJ1489", "name": "오른쪽 짧은노쪽손목폄근", "sourceLayer": "superficial"}
+leg = {"id": "UM_rectus", "name": "오른쪽 넙다리곧은근", "sourceLayer": "superficial"}
+
+
+def packet(root, rows):
+    mesh = json.dumps(rows).encode()
+    (root / "mesh.json").write_bytes(mesh)
+    identity = {"clip": root.name, "asset": "demo", "explanation": "one"}
+    data = json.dumps({"identity": identity, "files": {"mesh.json": {"sha256": sha256(mesh).hexdigest()}}}).encode()
+    (root / "manifest.json").write_bytes(data)
+    return {"identity": identity, "manifest": f"{root.name}/manifest.json", "manifestSha256": sha256(data).hexdigest()}
+
+
+@pytest.fixture
+def catalog(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    clips = [packet(a, [wrist]), packet(b, [leg, {"id": "UM_ligament"}])]
+    path = tmp_path / "original.json"
+    path.write_text(json.dumps({"version": 1, "studies": [{"clips": clips}]}))
+    return path, tmp_path / "indexed.json"
+
+
+def test_condition_specific_links_and_original_preserved(catalog):
+    path, output = catalog
+    raw = path.read_bytes()
+    index["index_catalog"](path, output)
+    clips = json.loads(output.read_bytes())["studies"][0]["clips"]
+    assert clips[0]["atlasIndex"] == {"manifestSha256": clips[0]["manifestSha256"], "links": {"FJ1489": "FJ1489"}}
+    assert clips[1]["atlasIndex"]["links"] == {"FJ1433": "UM_rectus"}
+    assert path.read_bytes() == raw
+    with pytest.raises(FileExistsError):
+        index["index_catalog"](path, output)
+
+
+@pytest.mark.parametrize("rows", [
+    [{"id": "FJ1405", "name": "오른쪽 아킬레스건", "sourceLayer": "ligaments"}],
+    [{"id": "FJ1405M", "name": "왼쪽 아킬레스건", "sourceLayer": "ligaments"}],
+    [wrist, wrist], [wrist | {"name": "왼쪽 짧은노쪽손목폄근"}],
+    [leg, leg | {"id": "FJ1433"}], [wrist | {"sourceLayer": "bones"}],
+    [wrist | {"name": wrist["name"] + "(일부)"}],
+    [{"id": "FJ3168", "name": "제5허리뼈 T5", "sourceLayer": "bones"}],
+])
+def test_reject_ambiguous_side_part_layer_or_level(rows):
+    with pytest.raises(ValueError):
+        index["match"](rows, atlas)
+
+
+@pytest.mark.parametrize("filename", ["manifest.json", "mesh.json"])
+def test_tampered_packet_does_not_write_output(catalog, filename):
+    path, output = catalog
+    (path.parent / "b" / filename).write_bytes(b"{}")
+    with pytest.raises(ValueError, match="Hash"):
+        index["index_catalog"](path, output)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("name", ["../secret", "https://example.org/a", "/secret", "outside"])
+def test_path_escape_is_refused(tmp_path, name):
+    (tmp_path / "outside").symlink_to(tmp_path.parent, target_is_directory=True)
+    with pytest.raises(ValueError):
+        index["verified_json"](tmp_path.resolve(), name, "")
+
+
+@pytest.mark.parametrize("bad", [None, {}, {"clip": "a", "asset": "b", "explanation": " "}])
+def test_invalid_identity_on_both_sides(catalog, bad):
+    path, output = catalog
+    source = json.loads(path.read_bytes())
+    manifest = path.parent / "a" / "manifest.json"
+    manifest.write_text(json.dumps(json.loads(manifest.read_bytes()) | {"identity": bad}))
+    source["studies"][0]["clips"][0].update(identity=bad, manifestSha256=sha256(manifest.read_bytes()).hexdigest())
+    path.write_text(json.dumps(source))
+    with pytest.raises(ValueError, match="identity"):
+        index["index_catalog"](path, output)
+    assert not output.exists()
+
+
+def test_encoding_failure_leaves_destination_available(catalog):
+    path, output = catalog
+    path.write_text(json.dumps(json.loads(path.read_bytes()) | {"invalid": float("nan")}))
+    with pytest.raises(ValueError):
+        index["index_catalog"](path, output)
+    assert not output.exists()

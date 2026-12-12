@@ -17,6 +17,7 @@ BAND_LAYERS = {"FJ1405": {"tendons"}, "FJ1405M": {"tendons"}}
 ALTERNATES = json.loads((ATLAS.parents[2] / "src/anatomy/atlasAliases.json").read_bytes())
 # Only strip verified legacy names. Parentheses can also mean "partial".
 LEGACY = {
+    "FJ1487": "상완요골근",
     "FJ1422": "장골근", "FJ1436": "반건양근", "FJ1395": "대퇴이두근 장두",
     "UM_vastusLateralis": "외측광근", "UM_vastusMedialis": "내측광근", "UM_vastusIntermedius": "중간광근",
     "FJ1419": "중둔근", "FJ1419M": "중둔근",

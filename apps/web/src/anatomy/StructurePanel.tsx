@@ -15,7 +15,7 @@ interface Props {
 
 export function StructurePanel({ display, change, atlasId, leave, study, phase, structures, selection, layers, isolated,
   pick, clear, seek, zoom, isolate, toggleLayer, reset }: Props) {
-  const groups = (['superficial','deep','tendons','bones','ligaments','discs'] as const)
+  const groups = (['superficial','deep','tendons','bones','ligaments','discs','cartilage'] as const)
     .map(layer => ({ layer, items: structures.filter(s => s.layer === layer) })).filter(g => g.items.length);
   const muscles = structures.filter(s => s.layer === 'superficial' || s.layer === 'deep');
   const step = study.phases[phase];

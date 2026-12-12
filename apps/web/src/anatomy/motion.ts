@@ -32,7 +32,7 @@ export interface Study {
   clips: [MotionSource, MotionSource];
   attributions: MotionAttribution[];
 }
-export const MOTION_LAYERS = { ...LAYERS, ligaments: '인대', discs: '척추사이원반' };
+export const MOTION_LAYERS = { ...LAYERS, ligaments: '인대', discs: '척추사이원반', cartilage: '연골' };
 export type MotionLayer = keyof typeof MOTION_LAYERS;
 export interface MotionStructure { id: string; name: string; layer: MotionLayer; bounds: Bounds; count: number; indices: number[] }
 export interface MotionClip {
@@ -101,7 +101,9 @@ export function assertStudyStructureNotes(study: Study, clips: [MotionClip, Moti
 export const sameIdentity = (a: MotionIdentity, b: MotionIdentity) =>
   a.clip === b.clip && a.asset === b.asset && a.explanation === b.explanation;
 
-const maxPackBytes = 96 * 1024 * 1024;
+const maxMeshBytes = 96 * 1024 * 1024;
+// 121 frames × 80,213 vertices × 3 Float32 coordinates in the trunk study.
+const maxPackBytes = 112 * 1024 * 1024;
 const layoutPrefix = 'structure order of mesh.json, then frame, vertex, XYZ; ';
 const integerLayout = layoutPrefix + 'signed Int16 little-endian';
 const floatLayout = layoutPrefix + 'Float32 little-endian';
@@ -308,7 +310,10 @@ export async function loadPreview(source: MotionSource, catalogUrl: URL, signal:
 export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: AbortSignal): Promise<MotionClip> {
   const { manifest, files, verifiedFile } = await openPack(source, catalogUrl, signal);
   const decoder = new TextDecoder();
-  const [mesh, samples] = await Promise.all(['mesh.json', 'motion.bin'].map(file => verifiedFile(file, maxPackBytes, signal)));
+  const [mesh, samples] = await Promise.all([
+    verifiedFile('mesh.json', maxMeshBytes, signal),
+    verifiedFile('motion.bin', maxPackBytes, signal),
+  ]);
   const clip = decodeMotion(source, manifest, JSON.parse(decoder.decode(mesh)), samples);
   if (Object.hasOwn(files, 'phase-0.jpg')) {
     clip.loadStill = async (phase, requestSignal) => {

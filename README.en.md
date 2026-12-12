@@ -49,7 +49,7 @@ The optional `POST /v1/anatomy/questions` endpoint looks up explanations for the
 
 Expand **이 장면에 질문하기** (Ask about this scene) to pause playback and explore the current phase, selected structure, comparison and linked physiology. For typed questions, configure the API above and set `VITE_SCENE_MODEL=1` when starting the web app. The development server uses `API_TARGET`. This experimental feature combines a local model with Korean language rules to select existing material. Wording can affect the selection. Check the condition and phase before pressing **장면 열기** (Open scene). Answers cannot establish training effects or assess individual health.
 
-Exercise scenes show layer controls for the structures present. Use `ligaments` or `discs` as a structure’s `sourceLayer` to show ligaments or intervertebral discs separately. List structure IDs shared by both clips in `focusStructures` to enable **관절 확대** (Zoom to joint).
+Exercise scenes show layer controls for the structures present. Set `sourceLayer` to `ligaments`, `discs` or `cartilage` for ligaments, intervertebral discs or cartilage, respectively. Each clip supports up to 96 MiB for `mesh.json` and 112 MiB for `motion.bin`. List structure IDs shared by both clips in `focusStructures` to enable **관절 확대** (Zoom to joint).
 
 Copy a link from **운동 단계 링크** (Exercise phase link) to open a confirmed exercise. A planning tool using the same catalog can append three URLSearchParams-encoded fields to `/anatomy/studies#`. Use the study `id` as `exercise`, the chosen clip’s `manifestSha256` as `variant` and the phase `label` as `phase`. Playback starts paused at the first frame of that phase. Omit personal data, health details and external file URLs. Mismatched versions and ambiguous phases are rejected.
 

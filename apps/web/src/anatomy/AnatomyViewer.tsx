@@ -26,7 +26,7 @@ interface Props {
   onPick: (id: string) => void;
   onCamera?: (camera: CameraState) => void;
 }
-const colors: Record<MotionLayer, number> = { bones: 0xe3ddca, superficial: 0xae625b, deep: 0x895d62, tendons: 0xe8cf91, ligaments: 0xbf9968, discs: 0x719ebd };
+const colors: Record<MotionLayer, number> = { bones: 0xe3ddca, superficial: 0xae625b, deep: 0x895d62, tendons: 0xe8cf91, ligaments: 0xbf9968, discs: 0x719ebd, cartilage: 0x93b8ad };
 // Display transform only: retain source vertex positions and topology in the asset.
 export function sourceToWorld([x, y, z]: Vec3): Vec3 { return [x, z, -y]; }
 

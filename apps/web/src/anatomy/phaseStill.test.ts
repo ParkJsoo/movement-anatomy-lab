@@ -46,3 +46,26 @@ it('정적 단계 그림은 필요할 때만 읽고 손상되거나 등록되지
     vi.unstubAllGlobals();
   }
 });
+
+it.each([
+  ['mesh.json', 96, false],
+  ['motion.bin', 96, true],
+  ['motion.bin', 112, false],
+] as const)('%s의 신고 용량이 %i MiB를 1바이트 넘을 때 다운로드 여부를 확인한다', async (file, mib, allowed) => {
+  const identity = { clip: 'motion', asset: 'example', explanation: 'notes' };
+  const empty = { bytes: 1, sha256: createHash('sha256').update(new Uint8Array(1)).digest('hex') };
+  const files = { 'mesh.json': empty, 'motion.bin': empty, [file]: { ...empty, bytes: mib * 1024 * 1024 + 1 } };
+  const manifest = JSON.stringify({ identity, files });
+  const get = vi.fn(async (url: URL) => new Response(url.pathname === '/manifest.json' ? manifest : new Uint8Array(1)));
+  vi.stubGlobal('fetch', get);
+  try {
+    const load = loadMotion({ identity, manifest: 'manifest.json',
+      manifestSha256: createHash('sha256').update(manifest).digest('hex'),
+      label: '클립', condition: '시작', starts: [0, 1] }, new URL('http://localhost/catalog.json'), new AbortController().signal);
+    // A permitted request still fails integrity checking because its response is only one byte.
+    await expect(load).rejects.toThrow(allowed ? /등록된 버전/ : /파일 검증 정보/);
+    expect(get.mock.calls.some(([url]) => url.pathname === '/' + file)).toBe(allowed);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

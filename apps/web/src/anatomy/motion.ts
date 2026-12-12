@@ -14,18 +14,23 @@ export interface StructureNote {
   structureId: string; anatomy: string; observation: string;
   reference: { label: string; url: string };
 }
+const studyViews = ['front','back','side','above'] as const;
+export type StudyView = typeof studyViews[number];
 export interface Study {
+  initialView?: StudyView;
+  initialStructure?: string;
   catalogSha256?: string;
   id: string; label: string; region: string; observation: string;
   bodyAreas?: BodyAreaId[];
   focusStructures?: string[];
+  frameStructures?: string[];
   phases: { label: string; explanation: string; lessons?: LessonLink[]; structureNotes?: StructureNote[] }[];
   clips: [MotionSource, MotionSource];
   attributions: MotionAttribution[];
 }
 export const MOTION_LAYERS = { ...LAYERS, ligaments: '인대', discs: '척추사이원반' };
 export type MotionLayer = keyof typeof MOTION_LAYERS;
-export interface MotionStructure { id: string; name: string; layer: MotionLayer; count: number; indices: number[] }
+export interface MotionStructure { id: string; name: string; layer: MotionLayer; bounds: Bounds; count: number; indices: number[] }
 export interface MotionClip {
   identity: MotionIdentity; frameCount: number; fps: number; structures: MotionStructure[];
   bounds: Bounds;
@@ -78,7 +83,9 @@ export function assertStudyStructureNotes(study: Study, clips: [MotionClip, Moti
   const layers = new Map(clips[0].structures.map(s => [s.id, s.layer]));
   if (clips[1].structures.some(s => layers.has(s.id) && layers.get(s.id) !== s.layer))
     throw new Error('두 장면에서 같은 구조의 표시층이 다릅니다.');
-  if (study.focusStructures?.some(id => clips.some(clip => !clip.structures.some(item => item.id === id))))
+  const required = [...(study.focusStructures ?? []), ...(study.frameStructures ?? [])];
+  if (study.initialStructure) required.push(study.initialStructure);
+  if (required.some(id => clips.some(clip => !clip.structures.some(item => item.id === id))))
     throw new Error('확대할 구조가 두 운동 장면에 모두 있어야 합니다.');
   if (!study.phases.some(phase => phase.structureNotes?.length)) return;
   const ids = new Set(clips.flatMap(clip => clip.structures.map(structure => structure.id)));
@@ -116,9 +123,11 @@ export function parseCatalog(value: unknown): Study[] {
   const ids = new Set<string>();
   for (const study of value.studies) {
     if (!isRecord(study) || !isText(study.id) || ids.has(study.id) ||
+      (study.initialStructure !== undefined && !isText(study.initialStructure)) ||
+      (study.initialView !== undefined && !studyViews.some(view => view === study.initialView)) ||
       !isText(study.label) || !isText(study.region) || !isText(study.observation) || !validBodyAreas(study.bodyAreas) ||
-      (study.focusStructures !== undefined && (!Array.isArray(study.focusStructures) || !study.focusStructures.length ||
-        !study.focusStructures.every(isText) || new Set(study.focusStructures).size !== study.focusStructures.length)) ||
+      [study.frameStructures, study.focusStructures].some(ids => ids !== undefined &&
+        (!Array.isArray(ids) || !ids.length || !ids.every(isText) || new Set(ids).size !== ids.length)) ||
       !Array.isArray(study.phases) || !study.phases.length || !study.phases.every(
         phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation) &&
           validLessons(phase.lessons) && validStructureNotes(phase.structureNotes)) ||
@@ -194,24 +203,27 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
     offsets.set(structure.id, { offset: bytes, components });
     bytes += components * frameCount * stride;
     if (bytes > buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
-    return { id: structure.id, name: structure.name, layer: structure.sourceLayer as MotionLayer, count, indices: structure.idx };
+    // All samples, including the ends of the range of motion, contribute
+    // to the shared framing. Do this in the existing coordinate check.
+    const min: Vec3 = [Infinity, Infinity, Infinity];
+    const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+    for (let offset = bytes - components * frameCount * stride; offset < bytes; offset += 3 * stride) {
+      const x = read(offset);
+      const y = read(offset + 2 * stride);
+      const z = -read(offset + stride);
+      if (precise && !(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= maxCoordinateMm))
+        throw new Error('클립의 좌표가 유효 범위를 벗어났습니다.');
+      min[0] = Math.min(min[0], x); max[0] = Math.max(max[0], x);
+      min[1] = Math.min(min[1], y); max[1] = Math.max(max[1], y);
+      min[2] = Math.min(min[2], z); max[2] = Math.max(max[2], z);
+    }
+    const bounds: Bounds = [min,max];
+    return { id: structure.id, name: structure.name, layer: structure.sourceLayer as MotionLayer, count, indices: structure.idx, bounds };
   });
   if (bytes !== buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
-  const min: Vec3 = [Infinity, Infinity, Infinity];
-  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-  for (let offset = 0; offset < bytes; offset += 3 * stride) {
-    const x = read(offset);
-    const y = read(offset + 2 * stride);
-    const z = -read(offset + stride);
-    if (precise && !(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= maxCoordinateMm))
-      throw new Error('클립의 좌표가 유효 범위를 벗어났습니다.');
-    min[0] = Math.min(min[0], x); max[0] = Math.max(max[0], x);
-    min[1] = Math.min(min[1], y); max[1] = Math.max(max[1], y);
-    min[2] = Math.min(min[2], z); max[2] = Math.max(max[2], z);
-  }
   // Keep camera framing tied to anatomy even for a misplaced reference plane.
   return {
-    identity: version, frameCount, fps, structures, bounds: [min, max], supportReference: reference,
+    identity: version, frameCount, fps, structures, bounds: structures.map(s => s.bounds).reduce(mergeBounds), supportReference: reference,
     writeWorldPositions(id, frame, output) {
       const record = offsets.get(id);
       if (!record || !Number.isInteger(frame) || frame < 0 || frame >= frameCount || output.length !== record.components)

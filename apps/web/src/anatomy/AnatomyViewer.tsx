@@ -6,19 +6,20 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { AnatomyAsset, Vec3 } from './content';
 import type { CameraState } from './scene';
-import type { Bounds, MotionClip, MotionLayer } from './motion';
+import type { Bounds, MotionClip, MotionLayer, StudyView } from './motion';
 
-export type ViewPreset = 'front' | 'back' | 'side' | 'fit';
+export type ViewPreset = StudyView | 'fit';
 export interface ViewerHandle {
   camera: () => CameraState | null;
   view: (preset: ViewPreset | CameraState) => void;
+  outsideView: (id: string) => boolean;
   structureBounds: (id: string) => Bounds | null;
   focus: (bounds: Bounds) => void;
 }
 interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
   initialView?: ViewPreset; showLabel?: boolean; pose?: number; phase?: number; phaseLabel?: string;
-  motionBounds?: Bounds;
+  motionBounds?: Bounds; frameBounds?: Bounds;
   onPick: (id: string) => void;
   onCamera?: (camera: CameraState) => void;
 }
@@ -42,6 +43,15 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       runtime.current?.view(preset);
     },
     focus: box => runtime.current?.focus(box),
+    outsideView: id => {
+      const box = runtime.current?.structureBounds(id);
+      if (!box || !runtime.current) return false;
+      const { camera } = runtime.current;
+      camera.updateMatrixWorld();
+      const projection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      const frustum = new THREE.Frustum().setFromProjectionMatrix(projection);
+      return !frustum.intersectsBox(new THREE.Box3(new THREE.Vector3(...box[0]), new THREE.Vector3(...box[1])));
+    },
     structureBounds: id => runtime.current?.structureBounds(id) ?? null,
   }), []);
 
@@ -176,14 +186,19 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
             camera.aspect = container.clientWidth / container.clientHeight;
             camera.updateProjectionMatrix();
           }
-          // Focus on calf and ankle; the complete femur remains available with Fit.
-          const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1) : preset === 'side' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-0.25, 0.12, -1).normalize();
+          // Tilt the overhead view slightly towards the back to retain depth
+          // and keep the camera direction distinct from the vertical axis.
+          const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1)
+            : preset === 'side' ? new THREE.Vector3(1, 0, 0)
+            : preset === 'above' ? new THREE.Vector3(0, 1, -0.3).normalize()
+            : new THREE.Vector3(-0.25, 0.12, -1).normalize();
           const focus = center.clone();
           let height = size.y;
           let width = size.x;
           let depth = 0;
           if (motion) {
-            const [min, max] = latest.current.motionBounds ?? motion.bounds;
+            const { frameBounds, motionBounds } = latest.current;
+            const [min, max] = (preset === 'fit' ? undefined : frameBounds) ?? motionBounds ?? motion.bounds;
             const extent = new THREE.Vector3().fromArray(max).sub(new THREE.Vector3().fromArray(min));
             focus.fromArray(min).addScaledVector(extent, 0.5);
             const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();

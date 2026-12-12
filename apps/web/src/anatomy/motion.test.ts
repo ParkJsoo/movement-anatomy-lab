@@ -104,6 +104,15 @@ describe('운동 클립', () => {
     }] })[0];
     for (const invalid of [null, [], 'A', [''], [2], ['A', 'A']]) expect(() => catalog(invalid)).toThrow();
     const study = catalog(['A', 'B']);
+    expect(a.structures[0].bounds).toEqual([[0.5,1.5,-8.5],[8,9,-1]]);
+    expect(a.structures[1].bounds).toEqual([[9.5,10.5,-17.5],[17,18,-10]]);
+    expect(a.bounds).toEqual([[0.5,1.5,-17.5],[17,18,-1]]);
+    expect(() => assertStudyStructureNotes({ ...study, initialStructure: 'missing' }, [a,b])).toThrow();
+    expect(() => parseCatalog({ version: 1, studies: [{ ...study, initialStructure: [] }] })).toThrow();
+    const framed = { ...study, focusStructures: undefined, frameStructures: ['A'] };
+    expect(() => assertStudyStructureNotes(framed, [a,b])).not.toThrow();
+    expect(() => assertStudyStructureNotes(framed, [a,{ ...b, structures: b.structures.slice(1) }])).toThrow(/확대/);
+    expect(() => parseCatalog({ version: 1, studies: [{ ...framed, frameStructures: ['A','A'] }] })).toThrow();
     assertStudyStructureNotes(study, [a, b]);
     const legacy = decodeMotion(alternate, { ...manifest, identity: alternate.identity }, [rows[0], topology[1]], samples());
     expect(() => assertStudyStructureNotes({ ...study, focusStructures: undefined }, [a, legacy])).toThrow(/표시층/);
@@ -159,6 +168,11 @@ describe('운동 클립', () => {
     expect(() => parseCatalog({ version: 1, studies: [{ ...study, clips: [source, source] }] })).toThrow();
     expect(() => parseCatalog({ version: 1, studies: [{ ...study, clips: [source, { ...alternate, starts: [0, 0] }] }] })).toThrow();
     const lesson = { id: 'sarcomere', prompt: '근육에서 근절까지 살펴봅니다.' };
+    const withView = (initialView: unknown) => ({
+      version: 1, studies: [{ ...study, initialView, clips: [source, alternate] }],
+    });
+    for (const view of ['front','back','side','above']) expect(parseCatalog(withView(view))[0].initialView).toBe(view);
+    for (const invalid of [null, ['above'], 'unknown']) expect(() => parseCatalog(withView(invalid))).toThrow();
     const withLesson = (links: unknown[]) => ({
       version: 1, studies: [{ ...study, phases: [{ ...study.phases[0], lessons: links }, study.phases[1]], clips: [source, alternate] }],
     });

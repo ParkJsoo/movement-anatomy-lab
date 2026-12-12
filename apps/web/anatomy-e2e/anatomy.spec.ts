@@ -278,3 +278,46 @@ test('좁은 화면에서 비교를 켜면 기본 시점을 다시 맞추고 두
   const tops = await canvases.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
   expect(tops[0]).toBe(tops[1]);
 });
+
+test('두 운동의 전체 이동 범위로 손을 맞추고 위에서 본 회전 장면을 복원한다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_FRAMING_TEST, '손목 기울이기와 몸통 회전 카탈로그를 연결한 환경에서 실행');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const camera = async () => {
+    await button('장면 저장').click();
+    return page.evaluate(() => {
+      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!).camera;
+      return position.map((v: number, i: number) => v-target[i]) as number[];
+    });
+  };
+  await page.goto('/anatomy/studies?study=wrist-deviation');
+  await button('두 조건 비교').click();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
+  const start = await camera();
+  expect(start[2]).toBeGreaterThan(0);
+  await button('끝 자세').click();
+  expect(await camera()).toEqual(start);
+  await button('전체 맞춤').click();
+  expect(Math.hypot(...await camera())).toBeGreaterThan(Math.hypot(...start));
+  await button('앞').click();
+  await page.getByLabel('강조할 구조').selectOption('FJ3368');
+  expect((await camera())[2]).toBeGreaterThan(start[2]);
+  await page.getByLabel('강조할 구조').selectOption('');
+  await button('앞').click();
+  await camera();
+  await button('옆').click();
+  await button('저장 장면 열기').click();
+  await page.getByLabel('강조할 구조').selectOption('FJ3368');
+  await button('선택만 보기').click();
+  await expect(page.locator('.motion-view .mesh-pin:visible')).toHaveCount(2);
+  await page.goto('/anatomy/studies?study=trunk-rotation');
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  await expect(page.getByLabel('강조할 구조')).toHaveValue('FJ3154');
+  await page.getByLabel('강조할 구조').selectOption('');
+  const top = await camera();
+  expect(top[1]).toBeGreaterThan(Math.hypot(top[0],top[2]));
+  await button('옆').click();
+  await button('저장 장면 열기').click();
+  await expect(page.getByLabel('강조할 구조')).toHaveValue('');
+  const restored = await camera();
+  top.forEach((v,i) => expect(restored[i]).toBeCloseTo(v,6));
+});

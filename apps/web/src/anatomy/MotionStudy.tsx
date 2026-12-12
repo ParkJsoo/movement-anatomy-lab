@@ -19,7 +19,7 @@ import { exerciseFragment, resolveExercise, type ExerciseTarget } from './exerci
 import { configuredCatalog, errorMessage, useStudies } from './useStudies';
 
 const allLayers = Object.keys(MOTION_LAYERS) as MotionLayer[];
-const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['fit', '전체 맞춤']];
+const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['above', '위에서'], ['fit', '전체 맞춤']];
 export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
   const params = new URLSearchParams(window.location.search);
@@ -97,7 +97,7 @@ function StudyPlayer({ study, clips, initial, current, target }: {
   const [compare, setCompare] = useState(initial?.compare ?? false);
   const [isolated, setIsolated] = useState(initial?.isolated ?? false);
   const [layers, setLayers] = useState<MotionLayer[]>(initial?.layers ?? allLayers);
-  const [selected, setSelected] = useState<string | null>(initial?.selected ?? null);
+  const [selected, setSelected] = useState<string | null>(initial ? initial.selected : study.initialStructure ?? null);
   const [notice, setNotice] = useState('');
   const [requestedLesson, setRequestedLesson] = useState<LessonLink | null>(null);
   const [jumpId, setJumpId] = useState(0);
@@ -105,10 +105,17 @@ function StudyPlayer({ study, clips, initial, current, target }: {
   const first = useRef<ViewerHandle>(null);
   const second = useRef<ViewerHandle>(null);
   const camera = useRef<CameraState | null>(initial?.camera ?? null);
-  const startView = study.id === 'heel-raise' || study.id === 'squat' ? 'side' : 'back';
+  const startView = study.initialView ?? (study.id === 'heel-raise' || study.id === 'squat' ? 'side' : 'back');
   const autoView = useRef<ViewPreset | null>(initial?.camera ? null : startView);
   const refs = [first, second] as const;
   const motionBounds = useMemo(() => mergeBounds(clips[0].bounds, clips[1].bounds), [clips]);
+  const frameBounds = useMemo(() => {
+    if (!study.frameStructures) return;
+    const ids = new Set(study.frameStructures);
+    if (selected && !ids.has(selected)) return;
+    const framing = clips.flatMap(clip => clip.structures.filter(s => ids.has(s.id)));
+    if (framing.some(s => layers.includes(s.layer))) return framing.map(s => s.bounds).reduce(mergeBounds);
+  }, [clips, study.frameStructures, selected, layers]);
   const master = clips[variant];
   const starts = study.clips[variant].starts;
   const lastFrame = master.frameCount - 1;
@@ -140,13 +147,16 @@ function StudyPlayer({ study, clips, initial, current, target }: {
     });
     if (viewers.current) observer.observe(viewers.current);
     return () => observer.disconnect();
-  }, [compare, variant, present]);
+  }, [compare, variant, present, frameBounds]);
 
   const pick = (id: string) => {
     const structure = structures.find(s => s.id === id);
     if (!structure) return;
     setPlaying(false);
     setSelected(id);
+    // Automatic views refit on selection. A restored or hand-positioned
+    // camera stays put unless a newly requested structure is out of view.
+    if (!autoView.current) reveal(id);
     if (!layers.includes(structure.layer)) setLayers([...layers, structure.layer]);
   };
   const clearSelection = () => { setSelected(null); setIsolated(false); };
@@ -176,6 +186,9 @@ function StudyPlayer({ study, clips, initial, current, target }: {
     primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds));
     camera.current = primary.viewer.camera();
     if (camera.current) refs[1 - primary.index].current?.view(camera.current);
+  };
+  const reveal = (id: string) => {
+    if (shown.some(index => refs[index].current?.outsideView(id))) zoom([id]);
   };
   const snapshot = () => {
     const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
@@ -236,13 +249,16 @@ function StudyPlayer({ study, clips, initial, current, target }: {
             </select></label>
             {selection && <>
               <button onClick={() => zoom([selection.id])}>선택 구조 확대</button>
-              <button aria-pressed={isolated} onClick={() => setIsolated(!isolated)}>선택만 보기</button>
+              <button aria-pressed={isolated} onClick={() => {
+                if (!isolated) reveal(selection.id);
+                setIsolated(!isolated);
+              }}>선택만 보기</button>
             </>}
           </div>
           <div ref={viewers} className={`motion-viewers${compare ? ' comparing' : ''}`}>
             {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
               {compare && <h2>{study.clips[index].label}</h2>}
-              <AnatomyViewer asset={clips[index]} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
+              <AnatomyViewer asset={clips[index]} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} frameBounds={frameBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
                 initialView={startView} showLabel={labels} layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
                 onCamera={angle => { autoView.current = null; camera.current = angle; refs[1 - index].current?.view(angle); }} />
               <p>{isolated && !clips[index].structures.some(s => s.id === selected) &&

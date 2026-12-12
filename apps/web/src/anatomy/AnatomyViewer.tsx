@@ -1,3 +1,4 @@
+import { meshPin, obstructed } from './MeshPin';
 import { StillImage } from './StillImage';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { PhaseStill } from './PhaseStill';
@@ -16,7 +17,7 @@ export interface ViewerHandle {
 }
 interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
-  pose?: number; phase?: number; phaseLabel?: string;
+  initialView?: ViewPreset; showLabel?: boolean; pose?: number; phase?: number; phaseLabel?: string;
   motionBounds?: Bounds;
   onPick: (id: string) => void;
   onCamera?: (camera: CameraState) => void;
@@ -116,6 +117,10 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       }
       const center = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
+      const pin = meshPin(container);
+      cleanups.push(() => pin.dispose());
+      const point = new THREE.Vector3();
+      const centerOfSelection = new THREE.Vector3();
       const renderedPoses = new Map<string, number>();
       const setPose = (id: string, mesh: THREE.Mesh) => {
         const pose = latest.current.pose ?? 0;
@@ -143,6 +148,21 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           }
           guide.visible = !latest.current.isolated;
           renderer!.render(scene, camera);
+          const id = latest.current.selected;
+          const mesh = id && meshes.get(id);
+          if (motion && mesh && mesh.visible && latest.current.showLabel) {
+            // Attach to an actual vertex near the middle of the selected surface.
+            const positions = mesh.geometry.getAttribute('position');
+            mesh.geometry.boundingBox!.getCenter(centerOfSelection);
+            let nearest = 0, distance = Infinity;
+            for (let i = 0; i < positions.count; i++) {
+              const d = point.fromBufferAttribute(positions, i).distanceToSquared(centerOfSelection);
+              if (d < distance) { nearest = i; distance = d; }
+            }
+            point.fromBufferAttribute(positions, nearest).applyMatrix4(mesh.matrixWorld);
+            pin.show(motion.structures.find(s => s.id === id)!.name, point, camera, 'full',
+              obstructed(point, camera, [mesh], [...meshes.values()]));
+          } else pin.hide();
           canvas.dataset.triangles = String(renderer!.info.render.triangles);
         });
       };
@@ -174,7 +194,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           } else if (preset !== 'fit') {
             height *= 0.62; focus.y = bounds.min.y + height / 2;
           }
-          const distance = Math.max(height, width / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(17.5))) * 1.25 + depth / 2;
+          const distance = Math.max(height, width / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(17.5))) * (motion ? 1.07 : 1.25) + depth / 2;
           controls!.target.copy(focus); camera.position.copy(focus).addScaledVector(direction, distance);
         }
         applyingView = true;
@@ -235,7 +255,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       const initialHeight = container.clientHeight || Number.parseFloat(getComputedStyle(container).height) || 570;
       camera.aspect = initialWidth / initialHeight;
       camera.updateProjectionMatrix();
-      view(lastCamera.current ?? 'back');
+      view(lastCamera.current ?? latest.current.initialView ?? 'back');
       setReady(true);
     } catch {
       setError('이 환경에서 3D를 시작하지 못했습니다. 구조 목록과 텍스트 설명을 이용할 수 있습니다.');
@@ -246,7 +266,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       renderer?.dispose(); renderer?.domElement.remove(); runtime.current = null;
     };
   }, [props.asset, attempt]);
-  useEffect(() => { runtime.current?.render(); }, [props.selected, props.layers, props.isolated, props.pose]);
+  useEffect(() => { runtime.current?.render(); }, [props.selected, props.layers, props.isolated, props.pose, props.showLabel]);
   return <div className="anatomy-viewer-shell">
     <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
     {error && <div className="anatomy-render-error" role="alert"><p>{error}</p>

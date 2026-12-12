@@ -208,3 +208,68 @@ test('정상과 변화의 동기 회전, 이름표와 단계 전환', async ({ p
   await expect(page.getByRole('slider')).toHaveValue('0');
   await expect(page.getByRole('heading', { name: '반월상연골 손상' })).toBeVisible();
 });
+
+test('운동에서 부상 모형을 열고 닫을 때 멈춘 비교 장면이 유지된다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_STUDY_TEST, '뒤꿈치 들기 카탈로그를 연결한 환경에서 실행');
+  await page.goto('/anatomy/studies?study=heel-raise');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const save = async () => {
+    await button('장면 저장').click();
+    return page.evaluate(() => JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!));
+  };
+  await button('수업 보기').click();
+  await button('두 조건 비교').click();
+  await button('옆').click();
+  await button('재생').click();
+  await expect(page.getByRole('slider')).not.toHaveValue('0');
+  await page.getByLabel('강조할 구조').selectOption('FJ1405');
+  await expect(button('재생')).toBeVisible();
+  await expect(page.locator('.motion-view .mesh-pin:visible')).toHaveCount(2);
+  await button('선택만 보기').click();
+  const before = await save();
+  expect(before).toMatchObject({ isolated:true, selected:'FJ1405', compare:true });
+  const trigger = page.getByRole('button', { name: /아킬레스건병증/ });
+  await trigger.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await button('정상과 비교').click();
+  await button('모형 돌리기').click();
+  await dialog.getByRole('combobox').selectOption('plantar');
+  await expect(dialog.getByRole('slider')).toHaveValue('0');
+  await button('운동으로 돌아가기').click();
+  await expect(trigger).toBeFocused();
+  await expect(button('수업 보기')).toHaveAttribute('aria-pressed','true');
+  expect(await save()).toEqual(before);
+  await trigger.click();
+  await expect(dialog.getByRole('combobox')).toHaveValue('achilles');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(await save()).toEqual(before);
+});
+
+test('좁은 화면에서 비교를 켜면 기본 시점을 다시 맞추고 두 화면의 높이를 정렬한다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_STUDY_TEST, '어깨 올리기 카탈로그를 연결한 환경에서 실행');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/anatomy/studies?study=shoulder-elevation');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const distance = async () => {
+    await button('장면 저장').click();
+    return page.evaluate(() => {
+      const { camera } = JSON.parse(localStorage.getItem('movement-anatomy.motion-scene.v1')!);
+      return Math.hypot(...camera.position.map((v:number,i:number) => v-camera.target[i]));
+    });
+  };
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  const start = await distance();
+  await button('두 조건 비교').click();
+  const canvases = page.locator('.motion-view canvas');
+  await expect(canvases).toHaveCount(2);
+  const split = await distance();
+  expect(split).toBeGreaterThan(start);
+  await button('뒤').click();
+  expect(await distance()).toBeCloseTo(split, 6);
+  const widths = await canvases.evaluateAll(items => items.map(item => item.clientWidth));
+  expect(widths[0]).toBe(widths[1]);
+  const tops = await canvases.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
+  expect(tops[0]).toBe(tops[1]);
+});

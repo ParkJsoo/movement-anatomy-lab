@@ -42,7 +42,8 @@ export function meshPin(host: HTMLElement) {
       if (label.textContent !== caption) label.textContent = caption;
       if (covered) {
         label.style.maxWidth = (width - 14) + 'px';
-        label.style.transform = 'translate(7px, ' + (height - 8) + 'px) translateY(-100%)';
+        label.style.transform = py > height/2 ? 'translate(7px, 8px)'
+          : 'translate(7px, ' + (height - 8) + 'px) translateY(-100%)';
         return;
       }
       label.style.maxWidth = Math.max(48, (shift > 0 ? width-left : left) - 5) + 'px';

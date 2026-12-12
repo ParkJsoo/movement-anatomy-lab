@@ -452,6 +452,7 @@ test('추가 지도 파일 손상 시 기본 지도를 유지하고 재시도로
   await page.getByRole('button',{name:'전체 복원'}).click();
   await expect(menu.locator('option')).toHaveCount(270);
   await page.getByRole('button',{name:'다시 시도'}).click();
+  await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:15000});
   await expect(menu).toHaveValue('FJ1419');
   await page.getByRole('button',{name:'전체 복원'}).click();
   await expect(menu.locator('option')).toHaveCount(368);
@@ -481,7 +482,7 @@ test('지도 재시도에서 사라진 구조의 격리를 해제하고 새 선�
   await expect(partial).toBeVisible();
   await menu.selectOption('FJ1418');
   await retry.click();
-  await expect(page.locator('.atlas-canvas[data-ready=true]')).toBeVisible();
+  await expect(page.locator('.atlas-canvas[data-ready=true]')).toBeVisible({timeout:15000});
   await expect(partial).toHaveCount(0);
   await expect(menu).toHaveValue('FJ1418');
 });

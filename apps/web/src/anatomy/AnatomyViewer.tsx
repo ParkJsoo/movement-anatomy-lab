@@ -151,6 +151,11 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         if (typeof preset !== 'string') {
           camera.position.fromArray(preset.position); controls!.target.fromArray(preset.target);
         } else {
+          // A preset may run after comparison layout changes but before ResizeObserver.
+          if (container.clientWidth && container.clientHeight) {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+          }
           // Focus on calf and ankle; the complete femur remains available with Fit.
           const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1) : preset === 'side' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(-0.25, 0.12, -1).normalize();
           const focus = center.clone();

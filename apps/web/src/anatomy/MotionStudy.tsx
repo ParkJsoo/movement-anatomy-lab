@@ -4,6 +4,8 @@ import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion,
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
 import { ClassScenes, classScene } from './ClassScenes';
 import { MotionPlayback } from './MotionPlayback';
+import { SceneQuestions } from './SceneQuestions';
+import type { LessonLink } from './physiology';
 import { PhysiologyLessons } from './PhysiologyLessons';
 import { StudyDirectory, studyPath } from './StudyDirectory';
 import type { CameraState } from './scene';
@@ -92,6 +94,9 @@ function StudyPlayer({ study, clips, initial, current, target }: {
   const [layers, setLayers] = useState<MotionLayer[]>(initial?.layers ?? allLayers);
   const [selected, setSelected] = useState<string | null>(initial?.selected ?? null);
   const [notice, setNotice] = useState('');
+  const [requestedLesson, setRequestedLesson] = useState<LessonLink | null>(null);
+  const [jumpId, setJumpId] = useState(0);
+  const viewers = useRef<HTMLDivElement>(null);
   const first = useRef<ViewerHandle>(null);
   const second = useRef<ViewerHandle>(null);
   const camera = useRef<CameraState | null>(initial?.camera ?? null);
@@ -131,6 +136,9 @@ function StudyPlayer({ study, clips, initial, current, target }: {
     rememberAngle();
     if (camera.current) refs[1 - variant].current?.view(camera.current);
   };
+  useEffect(() => {
+    if (jumpId) setCamera('fit');
+  }, [jumpId]);
   const focusIds = structures.filter(s => study.focusStructures?.includes(s.id) && layers.includes(s.layer)).map(s => s.id);
   const zoom = (ids: string[]) => {
     setPlaying(false);
@@ -176,6 +184,23 @@ function StudyPlayer({ study, clips, initial, current, target }: {
   return <>
     <ClassScenes current={current} capture={{ snapshot, title: study.label + ' · ' + step.label, pause: () => setPlaying(false) }} />
     {target && <p className="linked-entry">연결한 시작 장면 · {study.clips[target.variant].label} · {study.phases[target.phase].label}</p>}
+    <SceneQuestions study={study} clips={clips} variant={variant} selected={selected} phase={phase}
+      compare={compare} pause={() => setPlaying(false)} go={answer => {
+        setPlaying(false);
+        setVariant(answer.variant);
+        setFrame(study.clips[answer.variant].starts[answer.phase]);
+        setCompare(answer.kind === 'compare');
+        setIsolated(false);
+        setLayers(allLayers);
+        const keepSelection = clips[answer.variant].structures.some(s => s.id === selected);
+        setSelected(answer.kind === 'structure' ? answer.structure : keepSelection ? selected : null);
+        setJumpId(id => id + 1);
+        setNotice('');
+        const lesson = answer.kind === 'physiology'
+          && study.phases[answer.phase].lessons?.find(link => link.id === answer.lesson);
+        if (lesson) setRequestedLesson({ ...lesson });
+        else requestAnimationFrame(() => viewers.current?.scrollIntoView({ block: 'center' }));
+      }} />
     <p className="motion-observation">{study.observation}</p>
     <div className="motion-controls" aria-label="운동 조건">
       {study.clips.map((source, index) => <button key={source.identity.clip} aria-pressed={!compare && index === variant}
@@ -197,7 +222,7 @@ function StudyPlayer({ study, clips, initial, current, target }: {
     </div>
     <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
       comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
-    <div className={`motion-viewers${compare ? ' comparing' : ''}`}>
+    <div ref={viewers} className={`motion-viewers${compare ? ' comparing' : ''}`}>
       {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
         <h2>{study.clips[index].label}</h2><p>{study.clips[index].condition}</p>
         {clips[index].supportReference && !isolated &&
@@ -217,7 +242,7 @@ function StudyPlayer({ study, clips, initial, current, target }: {
           {linkedStructures.map(structure => <button key={structure.id} aria-pressed={selected === structure.id}
             onClick={() => { setPlaying(false); pick(structure.id); }}>{structure.name}</button>)}
         </div>}
-        <PhysiologyLessons links={step.lessons ?? []} phase={step.label}
+        <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} phase={step.label}
           selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
           pause={() => setPlaying(false)} />
       </section>

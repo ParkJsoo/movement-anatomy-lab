@@ -15,6 +15,7 @@ export interface StructureNote {
   reference: { label: string; url: string };
 }
 export interface Study {
+  catalogSha256?: string;
   id: string; label: string; region: string; observation: string;
   bodyAreas?: BodyAreaId[];
   focusStructures?: string[];
@@ -142,7 +143,11 @@ export function parseCatalog(value: unknown): Study[] {
 }
 
 export async function loadCatalog(url: URL, signal: AbortSignal) {
-  return parseCatalog(await (await fetchFile(packUrl(url, url.href), signal)).json());
+  const response = await fetchFile(packUrl(url, url.href), signal);
+  if (import.meta.env.VITE_SCENE_MODEL !== '1') return parseCatalog(await response.json());
+  const data = await response.arrayBuffer();
+  const catalogSha256 = await digestOf(data);
+  return parseCatalog(JSON.parse(new TextDecoder().decode(data))).map(study => ({ ...study, catalogSha256 }));
 }
 
 // Fixed heel and forefoot landmarks in unscaled source millimetres.

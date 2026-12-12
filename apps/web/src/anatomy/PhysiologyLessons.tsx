@@ -76,12 +76,19 @@ function ForceDemand() {
   </>;
 }
 
-export function PhysiologyLessons({ links, phase, selected, pause }: {
+export function PhysiologyLessons({ links, phase, selected, pause, request }: {
+  request?: LessonLink | null;
   links: LessonLink[]; phase: string; selected?: string; pause: () => void;
 }) {
   const [lesson, setLesson] = useState<LessonLink | null>(null);
+  useEffect(() => {
+    if (request) {
+      trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setLesson(request);
+    }
+  }, [request]);
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!lesson || !dialog.current) return;

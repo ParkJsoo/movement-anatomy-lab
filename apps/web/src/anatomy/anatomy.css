@@ -89,3 +89,14 @@
 .anatomy-app :is(.atlas-still, .anatomy-render-error) figure { margin: 0; text-align: center; }
 .anatomy-app :is(.atlas-still, .anatomy-render-error) img { width: 100%; max-height: 42vh; object-fit: contain; }
 .anatomy-app :is(.atlas-still, .anatomy-render-error) figcaption { line-height: 1.5; font-size: 14px; }
+
+.atlas-canvas, .anatomy-canvas { position: relative; overflow: hidden; }
+.mesh-pin { position: absolute; inset: 0; pointer-events: none; z-index: 1; color: #145c54; }
+.mesh-pin span, .mesh-pin i { position: absolute; left: 0; top: 0; }
+.mesh-pin span { background: #fff; color: inherit; box-shadow: 0 2px 8px #16362d1c; border-radius: 6px; font-weight: 700; font-size: 13px; padding: 5px 8px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.mesh-pin i { transform-origin: left center; height: 1.5px; background: currentColor; box-shadow: 0 0 1px white; }
+.mesh-pin i::before { content: ''; position: absolute; top: -4px; left: -5px; width: 10px; height: 10px; border: 2px solid white; border-radius: 50%; background: currentColor; }
+.condition-panel .mesh-pin { color: #914518; }
+@media (max-width: 600px) { .mesh-pin span { font-size: 11px; padding: 4px; } }
+.mesh-pin.pin-covered i { display: none; }
+.mesh-pin.pin-covered span { color: #435950; border: 1px dashed #80968b; font-size: 12px; }

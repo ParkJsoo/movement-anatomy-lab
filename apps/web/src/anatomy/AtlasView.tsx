@@ -1,3 +1,4 @@
+import { meshPin, changePoint, obstructed } from './MeshPin';
 import { StillImage } from './StillImage';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -12,6 +13,9 @@ interface Props {
   condition?: Condition;
   frame?: number;
   resetView?: number;
+  split?: boolean;
+  labels?: boolean;
+  adjust?: { action: 'in' | 'out' | 'turn' };
   onFailure?: () => void;
   selected: string | null;
   visible: Set<string>;
@@ -76,10 +80,44 @@ export function AtlasView(props: Props) {
       rim.position.set(4,1,-3);
       data.scene.scale.setScalar(1000);
       world.add(data.scene, light, rim, new THREE.HemisphereLight(0xffffff,0x777e80,1.65));
+      const pins = [meshPin(container), meshPin(container)];
+      cleanup.push(() => pins.forEach(pin => pin.dispose()));
+      let anchorPoint: ReturnType<typeof changePoint> | undefined;
+      let previousAdjust = latest.current.adjust;
+      let split = !!latest.current.split;
+      let change = 0;
+      const paint = (amount: number, side: 'left' | 'right' | 'full') => {
+        if (guide) guide.update(amount);
+        if (topic?.id === 'slap') liftAnchor(amount);
+        renderer.render(world, camera);
+        const pin = pins[side === 'right' ? 1 : 0];
+        if (topic && guide && anchorPoint && latest.current.labels && stages(latest.current.frame ?? 0).zoom === 1) {
+          const point = anchorPoint();
+          pin.show(topic.overlay, point, camera, side, obstructed(point, camera, guide.group.children, meshes));
+        } else pin.hide();
+      };
       const render = () => {
         if (!raf) raf = requestAnimationFrame(() => {
           raf = 0;
-          if (!signal.aborted) renderer.render(world, camera);
+          if (signal.aborted || !focus) return;
+          const w = container.clientWidth, h = container.clientHeight;
+          if (!w || !h) return;
+          if (split) {
+            // One viewport and one camera transform for each half of the same canvas.
+            const half = w / 2;
+            renderer.setScissorTest(true);
+            renderer.setViewport(0,0,half,h);
+            renderer.setScissor(0,0,half,h);
+            paint(0, 'left');
+            renderer.setViewport(half,0,half,h);
+            renderer.setScissor(half,0,half,h);
+            paint(change, 'right');
+            renderer.setScissorTest(false);
+          } else {
+            pins[1].hide();
+            renderer.setViewport(0,0,w,h);
+            paint(change,'full');
+          }
         });
       };
       let focus: Focus | undefined;
@@ -102,14 +140,16 @@ export function AtlasView(props: Props) {
         biceps.geometry.computeVertexNormals();
       }
       cleanup.push(() => guide?.dispose());
+      const viewport = new THREE.Vector2();
       const size = () => {
-        const w = container.clientWidth, h = container.clientHeight;
+        const w = container.clientWidth / (split ? 2 : 1), h = container.clientHeight;
         if (!w || !h || !focus) return;
         const height = focus.span * Math.max(1, (focus.span > 1500 ? 0.39 : 1) * h / w);
         camera.right = height * w / h / 2; camera.left = -camera.right;
         camera.top = height / 2; camera.bottom = -camera.top;
         camera.updateProjectionMatrix();
-        renderer.setSize(w,h);
+        renderer.getSize(viewport);
+        if (viewport.x !== container.clientWidth || viewport.y !== h) renderer.setSize(container.clientWidth,h);
         render();
       };
       controls.addEventListener('change', render);
@@ -121,7 +161,9 @@ export function AtlasView(props: Props) {
           if (topic?.id === 'slap') liftAnchor(0);
           topic = condition;
           previousFrame = -1;
-          guide = topic ? conditionShape(topic.id) : undefined;
+          if (topic && topic.structures.some(id => !items.some(s => s.id === id))) throw Error();
+          guide = topic ? conditionShape(topic.id, meshes.find(m => m.name === 'FJ1405')?.geometry) : undefined;
+          anchorPoint = guide ? changePoint(guide) : undefined;
           if (guide) world.add(guide.group);
           focus = undefined;
         }
@@ -129,22 +171,26 @@ export function AtlasView(props: Props) {
           resetView = latest.current.resetView;
           previousFrame = -1;
         }
-        const { zoom, change } = stages(frame);
+        if (split !== !!latest.current.split) {
+          split = !!latest.current.split;
+          size();
+        }
+        const { zoom, change: progress } = stages(frame);
+        change = progress;
         if (condition && guide && previousFrame !== frame) {
           const { target, direction, span, detail } = condition;
           if (previousFrame < 0 || stages(previousFrame).zoom !== zoom) {
             controls.target.fromArray(target);
-            camera.position.fromArray(direction);
-            if (condition.id === 'slap') camera.position.z += zoom * 1.15;
-            if (condition.id === 'carpal') camera.position.lerp(new THREE.Vector3(-1,0,0.08), zoom);
+            camera.position.fromArray(direction).normalize();
+            if (condition.detailDirection) {
+              camera.position.lerp(new THREE.Vector3(...condition.detailDirection).normalize(), zoom);
+            }
             camera.position.normalize().multiplyScalar(3400).add(controls.target);
             camera.zoom = 1;
             focus = { center: target, span: span + (detail-span)*zoom };
             controls.update();
             size();
           }
-          guide.update(change);
-          if (condition.id === 'slap') liftAnchor(change);
           previousFrame = frame;
         } else if (!condition && latest.current.focus !== focus) {
           focus = latest.current.focus;
@@ -155,11 +201,37 @@ export function AtlasView(props: Props) {
           controls.update();
           size();
         }
+        const adjust = latest.current.adjust;
+        if (adjust && previousAdjust !== adjust) {
+          previousAdjust = adjust;
+          if (adjust.action === 'turn') {
+            camera.position.sub(controls.target).applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI/4).add(controls.target);
+            controls.update();
+          } else {
+            camera.zoom = THREE.MathUtils.clamp(camera.zoom * (adjust.action === 'in' ? 1.32 : 1/1.32), .2, 30);
+            camera.updateProjectionMatrix();
+          }
+        }
+        // Cross-fade the original supraspinatus with its authored tendon detail.
+        if (guide && topic?.id === 'cuff') {
+          guide.group.visible = zoom > 0;
+          for (const mesh of guide.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
+            const material = mesh.material;
+            material.opacity = zoom;
+            if (material.transparent !== (zoom < 1)) {
+              material.transparent = zoom < 1;
+              material.depthWrite = zoom === 1;
+              material.needsUpdate = true;
+            }
+          }
+        }
         meshes.forEach((mesh, i) => {
           const item = items[i];
-          mesh.visible = visible.has(item.id) && !(topic?.id === 'slap' && item.id === 'FJ3368' && zoom === 1);
-          const fade = topic?.id === 'carpal' ? (item.id === 'FJ1471' ? .8 : .76) :
-            topic?.id === 'slap' && item.id === 'FJ3368' ? 1 : 0;
+          const hide = topic?.hide?.includes(item.id);
+          mesh.visible = visible.has(item.id) && !(hide && zoom === 1)
+            && !(topic?.id === 'achilles' && item.id === 'FJ1405');
+          const fade = hide ? 1 : topic?.id === 'carpal' ? (item.id === 'FJ1471' ? .8 : .76)
+            : topic?.fade?.includes(item.id) ? .82 : 0;
           mesh.material.opacity = 1-zoom*fade;
           const transparent = fade * zoom > 0;
           if (mesh.material.transparent !== transparent) {
@@ -201,7 +273,7 @@ export function AtlasView(props: Props) {
       cancelAnimationFrame(raf);
     };
   }, [attempt]);
-  useEffect(() => { update.current?.(); }, [props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView]);
+  useEffect(() => { update.current?.(); }, [props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust]);
   return <div className="atlas-stage">
     <div ref={host} hidden={status === 'error'} className="atlas-canvas" data-ready={status === 'ready'} />
     {status === 'loading' && <p role="status">전신 구조를 불러오는 중…</p>}

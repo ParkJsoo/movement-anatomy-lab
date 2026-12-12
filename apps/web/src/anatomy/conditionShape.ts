@@ -1,3 +1,6 @@
+import { axialShape } from './axialTopics';
+import { kneeShape } from './kneeTopics';
+import { footShape } from './footTopics';
 import * as T from 'three';
 import type { Vec3 } from './content';
 
@@ -12,7 +15,10 @@ const rim: Vec3[] = [
   [-145.63,1316.39,54.06],[-143.43,1320.7,56.52],[-142.53,1322.42,58.31],[-140.93,1325.46,61.75],
 ];
 
-export function conditionShape(id: string) {
+export function conditionShape(id: string, _original?: T.BufferGeometry) {
+  if (id === 'disc' || id === 'cuff') return axialShape(id);
+  if (id === 'meniscus' || id === 'acl') return kneeShape(id);
+  if (id === 'achilles' || id === 'plantar') return footShape(id, _original);
   const group = new T.Group();
   const updates: ((change: number) => void)[] = [];
   const material = new T.MeshStandardMaterial({ color: 0xf09238, roughness: 0.72, side: T.DoubleSide });
@@ -60,7 +66,7 @@ export function conditionShape(id: string) {
       p.addScaledVector(new T.Vector3(-.84,.19,.5),1.1+1.65*Math.sin(a)+5*pull);
       p.y+=4*pull;
     },true);
-  } else {
+  } else if (id === 'tennis' || id === 'golf') {
     const outside = id==='tennis';
     const path: Vec3[] = outside ? [[-231,1075,55],[-235.6,1068,52],[-239,1060,52],[-241,1050,53],[-242,1040,55]]
       : [[-186.1,1056.8,71.25],[-185.9,1052,76],[-186.1,1045,80],[-189,1038,84],[-193,1030,88]];
@@ -72,7 +78,9 @@ export function conditionShape(id: string) {
         p.x += width*Math.cos(a)+(outside?-1:1)*(.7+split*.7);
       });
     }
-  }
-  return { group, update(change:number) { updates.forEach(fn => fn(change)); },
+  } else throw new Error('지원하지 않는 설명 모형입니다.');
+  // Middle fibre, row 17, side 2. The outermost fibre is behind the humerus at this angle.
+  const landmark = id === 'golf' ? { piece: 3, index: 17 * 16 + 2 } : undefined;
+  return { group, landmark, update(change:number) { updates.forEach(fn => fn(change)); },
     dispose() { group.children.forEach(mesh => (mesh as T.Mesh).geometry.dispose()); material.dispose(); } };
 }

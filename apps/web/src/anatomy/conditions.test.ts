@@ -1,3 +1,6 @@
+// @vitest-environment node
+import { changePoint } from './MeshPin';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { areas } from './atlas';
@@ -10,7 +13,11 @@ describe('부위별 부상 설명', () => {
     const data = readFileSync('public/anatomy/body.glb');
     const glb = JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
     const names = new Set(glb.nodes.map((node: { name: string }) => node.name));
+    expect(new Set(conditions.map(item => item.id)).size).toBe(10);
+    expect(() => conditionShape('unknown')).toThrow();
     for (const item of conditions) {
+      expect(item.contrast[0]).not.toBe(item.contrast[1]);
+      expect(item.overlay.length).toBeGreaterThan(0);
       expect(areas.some(area => area.id === item.area)).toBe(true);
       expect(item.structures.every(id => names.has(id))).toBe(true);
       expect(item.structures).toContain(item.highlight);
@@ -19,14 +26,19 @@ describe('부위별 부상 설명', () => {
     expect(conditionAt('tennis')!.target[0]).toBeLessThan(conditionAt('golf')!.target[0]);
     expect(conditionAt('unknown')).toBeUndefined();
   });
-  it('위치, 구조, 변화 순으로 확대하고 끝에서 되돌린 표면을 복구한다', () => {
+  it('위치, 구조, 변화 순으로 확대하고 끝에서 되돌린 표면을 복구한다', async () => {
+    const bytes = readFileSync('public/anatomy/body.glb');
+    const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, '');
+    const original = (scene.getObjectByName('FJ1405') as Mesh).geometry;
     expect([0,52,120].map(f => stages(f).step)).toEqual([0,1,2]);
     for (let frame=0;frame<=120;frame++) {
       const state = stages(frame);
       if (state.change > 0) expect(state.zoom).toBe(1);
     }
     for (const item of conditions) {
-      const model = conditionShape(item.id);
+      const model = conditionShape(item.id, original);
+      const point = changePoint(model);
+      const start = point();
       function pose(t: number) {
         model.update(t);
         return model.group.children.flatMap(m => Array.from((m as Mesh).geometry.getAttribute('position').array));
@@ -35,6 +47,7 @@ describe('부위별 부상 설명', () => {
       expect(before.length).toBeGreaterThan(0);
       expect(pose(0.5).every(Number.isFinite)).toBe(true);
       expect(pose(1)).not.toEqual(before);
+      expect(start.distanceTo(point())).toBeGreaterThan(0);
       expect(pose(0)).toEqual(before);
       model.dispose();
     }

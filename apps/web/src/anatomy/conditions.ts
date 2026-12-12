@@ -1,16 +1,26 @@
+import { axialTopics } from './axialTopics';
+import { kneeTopics } from './kneeTopics';
+import { footTopics } from './footTopics';
 import type { BodyAreaId } from './bodyAreas';
 import type { Vec3 } from './content';
 
 export interface Condition {
   id: string; title: string; area: BodyAreaId; location: string;
   structures: string[]; highlight: string; target: Vec3; direction: Vec3;
+  overlay: string; contrast: [string, string]; detailDirection?: Vec3;
+  fade?: string[]; hide?: string[];
   span: number; detail: number; mechanism: string; symptom: string;
   steps: [string,string,string]; source: string; study?: string;
 }
 
 export const conditions: Condition[] = [
+  ...axialTopics,
+  ...kneeTopics,
+  ...footTopics,
   {
-    id: 'tennis', title: '테니스엘보', area: 'elbow', location: '팔꿈치 바깥쪽 · 가쪽위관절융기',
+    id: 'tennis', overlay: '공통폄근힘줄 섬유',
+    contrast: ['팔꿈치 바깥쪽의 섬유가 나란히 이어집니다.', '일부 섬유가 벌어진 미세 손상 예입니다.'],
+    title: '테니스엘보', area: 'elbow', location: '팔꿈치 바깥쪽 · 가쪽위관절융기',
     structures: ['FJ3368','FJ3349','FJ3391','FJ1489'], highlight: 'FJ1489',
     target: [-233,1060,54], direction: [-1,0,-0.52], span: 180, detail: 57,
     mechanism: '손목을 펴거나 물건을 쥐는 일을 반복할 때 아래팔 폄근의 공통 힘줄에 부담이 쌓일 수 있습니다. 특히 짧은노쪽손목폄근과 관련이 깊습니다.',
@@ -19,7 +29,9 @@ export const conditions: Condition[] = [
     source: 'https://orthoinfo.aaos.org/en/diseases--conditions/tennis-elbow-lateral-epicondylitis/',
   },
   {
-    id: 'golf', title: '골프엘보', area: 'elbow', location: '팔꿈치 안쪽 · 안쪽위관절융기',
+    id: 'golf', overlay: '공통굽힘근힘줄 섬유',
+    contrast: ['팔꿈치 안쪽의 섬유가 나란히 이어집니다.', '힘줄 일부에 틈이 보이는 손상 예입니다.'],
+    title: '골프엘보', area: 'elbow', location: '팔꿈치 안쪽 · 안쪽위관절융기',
     structures: ['FJ3368','FJ3349','FJ3391','FJ1474','FJ1496'], highlight: 'FJ1496',
     target: [-188,1049,76], direction: [1,0,0.55], span: 180, detail: 57,
     mechanism: '손목을 굽히거나 아래팔을 안쪽으로 돌리는 동작을 반복할 때 굽힘근과 엎침근이 시작하는 힘줄에 부담이 쌓일 수 있습니다.',
@@ -28,7 +40,9 @@ export const conditions: Condition[] = [
     source: 'https://orthoinfo.aaos.org/en/diseases--conditions/medial-epicondylitis-golfers-elbow/',
   },
   {
-    id: 'slap', title: 'SLAP 손상', area: 'shoulder', location: '어깨 관절와순 위쪽 · 위팔두갈래근 긴갈래 부착부',
+    id: 'slap', overlay: '관절와순', hide: ['FJ3368'], detailDirection: [-1,0.26,1.43],
+    contrast: ['위쪽 테두리가 관절오목에 붙어 있습니다.', '긴갈래 힘줄이 붙은 위쪽 테두리가 들립니다.'],
+    title: 'SLAP 손상', area: 'shoulder', location: '어깨 관절와순 위쪽 · 위팔두갈래근 긴갈래 부착부',
     structures: ['FJ3384','FJ3368','FJ1478'], highlight: 'FJ1478',
     target: [-143,1316,67], direction: [-1,0.26,0.28], span: 218, detail: 64,
     mechanism: '관절와순은 어깨뼈의 얕은 관절오목을 둘러싼 테두리입니다. 위팔두갈래근 긴갈래 힘줄이 붙는 위쪽에서 앞뒤로 손상이 이어질 수 있습니다. 갑작스런 당김, 반복적인 머리 위 동작이나 나이에 따른 변화도 관련될 수 있습니다.',
@@ -38,7 +52,9 @@ export const conditions: Condition[] = [
     study: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4965366/',
   },
   {
-    id: 'carpal', title: '손목터널증후군', area: 'wrist-hand', location: '손바닥 쪽 손목 · 손목굴 속 정중신경',
+    id: 'carpal', overlay: '정중신경', detailDirection: [-1,0,0.08],
+    contrast: ['신경의 굵기가 비교적 고릅니다.', '손목굴 안에서 신경이 납작해집니다.'],
+    title: '손목터널증후군', area: 'wrist-hand', location: '손바닥 쪽 손목 · 손목굴 속 정중신경',
     structures: ['FJ3349','FJ3391','FJ3383','FJ3374','FJ3390','FJ3382','FJ3388','FJ3389','FJ3361','FJ3367','FJ1471','FJ1497','FJ1498'],
     highlight: 'FJ1471', target: [-254,794,133], direction: [-0.45,-0.36,1], span: 104, detail: 54,
     mechanism: '손목뼈와 그 위를 덮는 띠가 좁은 통로를 만듭니다. 이 안에서 힘줄 주변 조직이 붓거나 공간이 좁아지면 손가락으로 가는 정중신경이 눌릴 수 있습니다.',
@@ -58,5 +74,5 @@ export function stages(frame: number) {
     const t = Math.min(1, Math.max(0,x));
     return t*t*(3-2*t);
   };
-  return { zoom: ease((frame-10)/40), change: ease((frame-62)/46), step: frame < 50 ? 0 : frame < 63 ? 1 : 2 };
+  return { zoom: ease((frame-10)/36), change: ease((frame-72)/38), step: frame < 46 ? 0 : frame < 73 ? 1 : 2 };
 }

@@ -31,10 +31,6 @@
   .atlas .atlas-row button { min-height: 44px; }
 }
 .atlas .atlas-row select { width: auto; min-height: 44px; }
-.condition-list { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-.condition-list a { display: inline-flex; align-items: center; padding: 9px 13px; border: 1px solid #c8d5cb; background: white; border-radius: 8px; }
-.condition-list [aria-current=page] { background: #1c5949; color: white; }
-.atlas .condition-note { padding: 10px; background: #f7f2e4; margin-top: 8px; }
 .atlas .atlas-panel h2 { font-size: 16px; }
 .atlas .atlas-panel .motion-playback { position: static; }
 .atlas .atlas-heading a { text-decoration: underline; }
@@ -42,15 +38,5 @@
 .atlas aside h2 + p { margin-top: 8px; }
 
 .atlas .condition-panel { display: flex; flex-direction: column; word-break: keep-all; }
-.atlas .condition-panel .motion-options { order: 1; margin: 4px 0; }
-.atlas .condition-panel p { order: 2; }
-.atlas .condition-panel strong { min-height: 3.1em; }
-@media (max-width: 760px) {
-  .condition-list { gap: 4px; margin-bottom: 8px; }
-  .condition-list a { min-height: 42px; padding: 6px 9px; }
-  .atlas .condition-panel .atlas-canvas { height: clamp(230px,35svh,360px); }
-  .condition-panel .atlas-stage { margin: 8px 0 0; }
-  .condition-panel .atlas-row button { flex: auto; padding: 6px 8px; }
-}
 
 .atlas-stage > .atlas-still { position: static; padding: 12px; text-align: center; gap: 10px; }

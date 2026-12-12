@@ -154,6 +154,7 @@ test('malformed structure names show a recoverable error instead of a blank scre
 });
 
 test('WebGL 없이도 지도와 각 부상 단계의 정적 그림을 읽는다', async ({ page }) => {
+  test.slow();
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
   });
@@ -161,9 +162,10 @@ test('WebGL 없이도 지도와 각 부상 단계의 정적 그림을 읽는다'
   const image = page.getByRole('alert').getByRole('img');
   await expect(image).toHaveAttribute('src', '/anatomy/static/atlas.jpg');
   await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  for (const id of ['slap', 'golf', 'tennis', 'carpal']) {
+  for (const id of ['slap', 'golf', 'tennis', 'carpal', 'cuff', 'disc', 'meniscus', 'acl', 'achilles', 'plantar']) {
     await page.goto('/anatomy/atlas?condition=' + id);
     await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('button', { name: '정상과 비교' })).toBeDisabled();
     for (const [i, name] of ['위치', '관련 구조', '변화 예시'].entries()) {
       await page.getByRole('button', { name, exact: true }).click();
       await expect(image).toHaveAttribute('src', `/anatomy/static/${id}-${i}.jpg`);
@@ -171,4 +173,38 @@ test('WebGL 없이도 지도와 각 부상 단계의 정적 그림을 읽는다'
     }
     await expect(page.getByRole('button', { name: '재생', exact: true })).toHaveCount(0);
   }
+});
+
+test('정상과 변화의 동기 회전, 이름표와 단계 전환', async ({ page }) => {
+  await page.goto('/anatomy/atlas?condition=achilles');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const pins = page.locator('.mesh-pin:visible');
+  await button('정상과 비교').click();
+  await expect(pins).toHaveCount(2);
+  await expect(page.getByRole('slider')).toHaveValue('120');
+  await expect(page.locator('.guide-difference')).toContainText('정상 예시');
+  const before = await pins.first().locator('span').getAttribute('style');
+  await button('모형 돌리기').click();
+  await expect(pins.first().locator('span')).not.toHaveAttribute('style', before!);
+  for (let i=1; i<6; i++) await button('모형 돌리기').click();
+  await expect(page.locator('.pin-covered')).toHaveCount(2);
+  await expect(pins.first().locator('i')).toBeHidden();
+  await button('각도 복원').click();
+  await expect(page.locator('.pin-covered')).toHaveCount(0);
+  await expect(pins.first().locator('span')).toHaveAttribute('style', before!);
+  await button('모형 이름 표시').click();
+  await expect(pins).toHaveCount(0);
+  await button('모형 이름 표시').click();
+  await button('위치').click();
+  await expect(pins).toHaveCount(0);
+  await button('관련 구조').click();
+  await expect(pins).toHaveCount(2);
+  await button('정상과 비교').click();
+  await expect(pins).toHaveCount(1);
+  await page.getByLabel('부상과 증상 주제').selectOption('golf');
+  await button('정상과 비교').click();
+  await expect(page.locator('.mesh-pin:not(.pin-covered):visible')).toHaveCount(2);
+  await page.getByLabel('부상과 증상 주제').selectOption('meniscus');
+  await expect(page.getByRole('slider')).toHaveValue('0');
+  await expect(page.getByRole('heading', { name: '반월상연골 손상' })).toBeVisible();
 });

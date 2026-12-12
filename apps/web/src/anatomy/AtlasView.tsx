@@ -1,3 +1,4 @@
+import { StillImage } from './StillImage';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -202,9 +203,13 @@ export function AtlasView(props: Props) {
   }, [attempt]);
   useEffect(() => { update.current?.(); }, [props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView]);
   return <div className="atlas-stage">
-    <div ref={host} className="atlas-canvas" data-ready={status === 'ready'} />
+    <div ref={host} hidden={status === 'error'} className="atlas-canvas" data-ready={status === 'ready'} />
     {status === 'loading' && <p role="status">전신 구조를 불러오는 중…</p>}
-    {status === 'error' && <div role="alert">3D 지도를 열 수 없습니다.
+    {status === 'error' && <div role="alert" className="atlas-still">3D 지도를 열 수 없습니다.
+      {props.condition ? <StillImage src={`/anatomy/static/${props.condition.id}-${stages(props.frame ?? 0).step}.jpg`}
+        alt={props.condition.title + ' 단계 그림'} caption="정적 그림입니다. 아래에서 설명 단계를 선택하세요." />
+        : <StillImage src="/anatomy/static/atlas.jpg" alt="전신 앞면의 근육과 뼈"
+          caption="전신 정적 그림입니다. 부위·시점·구조 선택은 반영되지 않습니다." />}
       <button onClick={() => { setStatus('loading'); setAttempt(n => n+1); }}>다시 시도</button></div>}
   </div>;
 }

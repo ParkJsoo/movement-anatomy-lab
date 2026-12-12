@@ -52,3 +52,5 @@
   .condition-panel .atlas-stage { margin: 8px 0 0; }
   .condition-panel .atlas-row button { flex: auto; padding: 6px 8px; }
 }
+
+.atlas-stage > .atlas-still { position: static; padding: 12px; text-align: center; gap: 10px; }

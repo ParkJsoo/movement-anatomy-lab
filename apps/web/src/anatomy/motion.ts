@@ -29,6 +29,7 @@ export interface MotionClip {
   identity: MotionIdentity; frameCount: number; fps: number; structures: MotionStructure[];
   bounds: Bounds;
   supportReference?: [Vec3, Vec3];
+  loadStill?: (phase: number, signal: AbortSignal) => Promise<Blob>;
   writeWorldPositions: (id: string, frame: number, output: Float32Array) => void;
 }
 
@@ -235,18 +236,27 @@ export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: 
   const manifest: unknown = JSON.parse(decoder.decode(manifestData));
   if (!isRecord(manifest) || !identity(manifest.identity) || !sameIdentity(source.identity, manifest.identity))
     throw new Error('목록에 고정된 클립 버전을 찾을 수 없습니다.');
+  if (!isRecord(manifest.files)) throw new Error('클립의 파일 검증 정보가 없습니다.');
   const files = manifest.files;
-  if (!isRecord(files)) throw new Error('클립의 파일 검증 정보가 없습니다.');
-  const [mesh, samples] = await Promise.all(['mesh.json', 'motion.bin'].map(async file => {
+  async function verifiedFile(file: string, limit: number, requestSignal: AbortSignal) {
     const entry = files[file];
-    if (!isRecord(entry) || !hash(entry.sha256) || !positiveInt(entry.bytes) || entry.bytes > maxPackBytes)
+    if (!isRecord(entry) || !hash(entry.sha256) || !positiveInt(entry.bytes) || entry.bytes > limit)
       throw new Error('클립의 파일 검증 정보가 올바르지 않습니다.');
-    const data = await (await fetchFile(packUrl(url, file), signal)).arrayBuffer();
+    const data = await (await fetchFile(packUrl(url, file), requestSignal)).arrayBuffer();
     if (data.byteLength !== entry.bytes || await digestOf(data) !== entry.sha256)
       throw new Error('클립 파일이 등록된 버전과 다릅니다.');
     return data;
-  }));
-  return decodeMotion(source, manifest, JSON.parse(decoder.decode(mesh)), samples);
+  }
+  const [mesh, samples] = await Promise.all(['mesh.json', 'motion.bin'].map(file => verifiedFile(file, maxPackBytes, signal)));
+  const clip = decodeMotion(source, manifest, JSON.parse(decoder.decode(mesh)), samples);
+  if (Object.hasOwn(files, 'phase-0.jpg')) {
+    clip.loadStill = async (phase, requestSignal) => {
+      if (!Number.isInteger(phase) || phase < 0 || phase >= source.starts.length) throw new Error('없는 단계입니다.');
+      const data = await verifiedFile(`phase-${phase}.jpg`, 2 * 1024 * 1024, requestSignal);
+      return new Blob([data], { type: 'image/jpeg' });
+    };
+  }
+  return clip;
 }
 
 export function phaseForFrame(starts: number[], frame: number) {

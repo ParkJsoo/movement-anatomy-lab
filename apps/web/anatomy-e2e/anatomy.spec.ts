@@ -91,6 +91,7 @@ test('no WebGL still exposes text, keyboard selection and the concept dialog', a
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext; });
   await enter(page);
   await expect(page.getByRole('alert')).toContainText('3D를 시작하지 못했습니다');
+  await expect(page.getByRole('alert').getByRole('img')).toHaveAttribute('src', '/anatomy/static/calf.jpg');
   await page.getByLabel('구조 검색', { exact: true }).fill('아킬레스');
   await page.getByRole('button', { name: /오른쪽 발꿈치힘줄/ }).press('Enter');
   await expect(page.getByRole('heading', { name: '오른쪽 발꿈치힘줄(아킬레스건)' })).toBeVisible();
@@ -150,4 +151,24 @@ test('malformed structure names show a recoverable error instead of a blank scre
   await page.unroute('**/anatomy/manifest.json');
   await page.getByRole('button', { name: '자산 다시 시도' }).click();
   await expect(page.getByTestId('anatomy-viewer')).toHaveAttribute('data-ready', 'true');
+});
+
+test('WebGL 없이도 지도와 각 부상 단계의 정적 그림을 읽는다', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto('/anatomy/atlas');
+  const image = page.getByRole('alert').getByRole('img');
+  await expect(image).toHaveAttribute('src', '/anatomy/static/atlas.jpg');
+  await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  for (const id of ['slap', 'golf', 'tennis', 'carpal']) {
+    await page.goto('/anatomy/atlas?condition=' + id);
+    await expect(page.getByRole('alert')).toBeVisible();
+    for (const [i, name] of ['위치', '관련 구조', '변화 예시'].entries()) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(image).toHaveAttribute('src', `/anatomy/static/${id}-${i}.jpg`);
+      await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+    await expect(page.getByRole('button', { name: '재생', exact: true })).toHaveCount(0);
+  }
 });

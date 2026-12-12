@@ -1,4 +1,6 @@
+import { StillImage } from './StillImage';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { PhaseStill } from './PhaseStill';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { AnatomyAsset, Vec3 } from './content';
@@ -14,7 +16,7 @@ export interface ViewerHandle {
 }
 interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
-  pose?: number;
+  pose?: number; phase?: number; phaseLabel?: string;
   motionBounds?: Bounds;
   onPick: (id: string) => void;
   onCamera?: (camera: CameraState) => void;
@@ -231,7 +233,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       view(lastCamera.current ?? 'back');
       setReady(true);
     } catch {
-      setError('이 환경에서 3D를 시작하지 못했습니다. 구조 목록과 텍스트 설명을 이용할 수 있습니다. 검수된 정적 대체 그림은 아직 없습니다.');
+      setError('이 환경에서 3D를 시작하지 못했습니다. 구조 목록과 텍스트 설명을 이용할 수 있습니다.');
     }
     return () => {
       disposed = true; cancelAnimationFrame(frame); resize?.disconnect(); cleanups.forEach(fn => fn());
@@ -242,7 +244,12 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
   useEffect(() => { runtime.current?.render(); }, [props.selected, props.layers, props.isolated, props.pose]);
   return <div className="anatomy-viewer-shell">
     <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
-    {error && <div className="anatomy-render-error" role="alert"><p>{error}</p><button onClick={() => setAttempt(n => n + 1)}>3D 다시 시도</button></div>}
+    {error && <div className="anatomy-render-error" role="alert"><p>{error}</p>
+      {'manifest' in props.asset ? <StillImage key={attempt} src="/anatomy/static/calf.jpg"
+        alt="오른쪽 종아리 뒤쪽과 발꿈치" caption="종아리 정적 그림입니다. 청록색은 가자미근으로 고정됩니다." />
+        : <PhaseStill key={props.asset.identity.clip + '/' + props.phase + '/' + attempt} clip={props.asset}
+          phase={props.phase ?? 0} label={props.phaseLabel ?? '시작'} />}
+      <button onClick={() => setAttempt(n => n + 1)}>3D 다시 시도</button></div>}
     {!error && <div className="anatomy-viewer-note">{'manifest' in props.asset ? '오른쪽 · 정적 해부 표면' : '운동 장면'}<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
   </div>;
 });

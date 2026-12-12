@@ -35,6 +35,8 @@ To open separately prepared content at `/anatomy/studies`, set `VITE_ANATOMY_STU
 
 Exercise scenes show layer controls for the structures present. Use `ligaments` or `discs` as a structure’s `sourceLayer` to show ligaments or intervertebral discs separately. List structure IDs shared by both clips in `focusStructures` to enable **관절 확대** (Zoom to joint).
 
+If 3D is unavailable, the body map and calf view show fixed reference images, and the injury guides show an image for each step. Motion clips can optionally provide a representative pose for each phase. Place JPEG files starting at `phase-0.jpg` in phase order next to the clip manifest and list each file’s `bytes` and `sha256` under `files` in that manifest. Each image is limited to 2 MiB. Stills do not reflect camera or layer changes.
+
 Open **수업 장면 묶음** (Class scenes) and enter a class name and an optional scene title. Use the same name across exercises to group, reorder and step through scenes. The list stays in this browser, separate from the single saved scene. Scenes cannot be restored if the exercise, asset or explanation version has changed.
 
 Clip manifest `schemaVersion` 1 uses scaled Int16 coordinates. To preserve small gaps at attachment surfaces, use version 2 with `coordinateScale: 1` and store millimetres as Float32. Both formats use little-endian values ordered by structure, frame, vertex, then XYZ. Float32 doubles the coordinate file size for the same structures and frame count.

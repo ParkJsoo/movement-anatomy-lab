@@ -47,7 +47,7 @@ export function ConditionGuide({ topic }: { topic: Condition }) {
         <strong>{topic.steps[step]}</strong>
         {ready && <MotionPlayback frame={frame} frameCount={121} fps={18} phase={titles[step]}
           comparing={false} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />}
-        <p>{legend[topic.id]} 주황색은 설명을 위해 덧그린 {topic.id === 'slap' ? '관절와순' : topic.id === 'carpal' ? '정중신경' : '힘줄 섬유'}입니다. 멈춘 뒤 드래그해 돌려 보세요.</p>
+        <p>{legend[topic.id]} 주황색은 설명을 위해 덧그린 {topic.id === 'slap' ? '관절와순' : topic.id === 'carpal' ? '정중신경' : '힘줄 섬유'}입니다. {ready && '멈춘 뒤 드래그해 돌려 보세요.'}</p>
       </section>
       <aside>
         <h2>어디에서 어떻게 생기나요?</h2>

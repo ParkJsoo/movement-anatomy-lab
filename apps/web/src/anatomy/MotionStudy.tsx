@@ -191,7 +191,7 @@ function StudyPlayer({ study, clips, initial, current }: {
         {clips[index].supportReference && !isolated &&
           <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}
         {isolated && !clips[index].structures.some(s => s.id === selected) && <p>이 장면에는 선택한 구조가 없습니다.</p>}
-        <AnatomyViewer asset={clips[index]} motionBounds={motionBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
+        <AnatomyViewer asset={clips[index]} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
           layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
           onCamera={angle => { camera.current = angle; refs[1 - index].current?.view(angle); }} />
       </section>)}

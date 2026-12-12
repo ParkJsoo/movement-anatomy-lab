@@ -18,12 +18,18 @@ function vector(value: unknown): value is Vec3 {
 }
 
 export function motionStudyVersion(study: Study) {
-  return JSON.stringify([
+  const content: unknown[] = [
     study.label, study.region, study.observation,
     study.phases.map(phase => phase.lessons?.length ? [phase.label, phase.explanation,
       phase.lessons.map(link => [PHYSIOLOGY_VERSION, link.id, link.prompt])] : [phase.label, phase.explanation]),
     study.clips.map(clip => [clip.manifestSha256, clip.label, clip.condition, clip.starts]),
-  ]);
+  ];
+  if (study.phases.some(phase => phase.structureNotes?.length)) {
+    content.push(study.phases.map(phase => (phase.structureNotes ?? []).map(note => [
+      note.structureId, note.anatomy, note.observation, note.reference.label, note.reference.url,
+    ])));
+  }
+  return JSON.stringify(content);
 }
 
 export function validateMotionScene(value: unknown, study: Study, clips: [MotionClip, MotionClip]): MotionScene {

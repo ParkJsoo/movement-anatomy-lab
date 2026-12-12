@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeMotion, matchingFrame, mergeBounds, parseCatalog, phaseForFrame } from './motion';
+import { assertStudyStructureNotes, decodeMotion, matchingFrame, mergeBounds, parseCatalog, phaseForFrame } from './motion';
 import { motionStudyVersion, validateMotionScene } from './motionScene';
 
 const identity = { clip: 'standing-test-v1', asset: 'test-surface-v1', explanation: 'test-explanation-v1' };
@@ -47,6 +47,28 @@ describe('운동 클립', () => {
       const paired = matchingFrame(first, 30, second, 37, frame);
       expect(phaseForFrame(second, paired)).toBe(phaseForFrame(first, frame));
     }
+  });
+
+  it('선택 구조 설명에는 고유한 구조와 근거가 있어야 하고 저장 시 버전을 고정한다', () => {
+    const a = decodeMotion(source, manifest, topology, samples());
+    const b = decodeMotion(alternate, { ...manifest, identity: alternate.identity }, topology, samples());
+    const note = { structureId: 'B', anatomy: '위치', observation: '관찰',
+      reference: { label: '출처', url: 'https://example.com/reference' } };
+    const catalog = (structureNotes?: unknown[]) => ({ version: 1, studies: [{
+      id: 'test', label: '테스트', region: '부위', observation: '조건', attributions,
+      phases: [{ label: '시작', explanation: '설명', structureNotes }, { label: '종료', explanation: '끝' }],
+      clips: [source, alternate],
+    }] });
+    const before = parseCatalog(catalog())[0];
+    const annotated = parseCatalog(catalog([note]))[0];
+    expect(parseCatalog(catalog([])).map(motionStudyVersion)).toEqual([motionStudyVersion(before)]);
+    expect(motionStudyVersion(annotated)).not.toBe(motionStudyVersion(before));
+    expect(motionStudyVersion(parseCatalog(catalog([{ ...note, observation: '새 관찰' }]))[0]))
+      .not.toBe(motionStudyVersion(annotated));
+    expect(() => assertStudyStructureNotes(annotated, [a, b])).not.toThrow();
+    expect(() => assertStudyStructureNotes(parseCatalog(catalog([{ ...note, structureId: 'missing' }]))[0], [a, b])).toThrow();
+    expect(() => parseCatalog(catalog([note, note]))).toThrow();
+    expect(() => parseCatalog(catalog([{ ...note, reference: { label: '출처', url: '#fragment' } }]))).toThrow();
   });
 
   it('비교 확대 범위에 서로 떨어진 두 자세의 구조를 모두 포함한다', () => {

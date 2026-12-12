@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { LAYERS, type Layer } from './content';
-import { loadCatalog, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
+import { assertStudyStructureNotes, loadCatalog, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
 import { PhysiologyLessons } from './PhysiologyLessons';
 import { StudyDirectory, studyPath } from './StudyDirectory';
@@ -65,7 +65,11 @@ function LoadedStudy({ study, url }: { study: Study; url: URL }) {
     const controller = new AbortController();
     setError('');
     Promise.all([loadMotion(study.clips[0], url, controller.signal), loadMotion(study.clips[1], url, controller.signal)])
-      .then(value => { if (!controller.signal.aborted) setClips(value); })
+      .then(value => {
+        if (controller.signal.aborted) return;
+        assertStudyStructureNotes(study, value);
+        setClips(value);
+      })
       .catch(error => {
         if (controller.signal.aborted) return;
         controller.abort();
@@ -101,6 +105,9 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
   const shown = compare ? [0, 1] as const : [variant];
   const structures = [...new Map(shown.flatMap(index => clips[index].structures).map(s => [s.id, s])).values()];
   const selection = structures.find(s => s.id === selected);
+  const step = study.phases[phase];
+  const linkedStructures = structures.filter(structure => step.structureNotes?.some(note => note.structureId === structure.id));
+  const note = step.structureNotes?.find(note => note.structureId === selection?.id);
   const seek = (next: number) => { setPlaying(false); setFrame(Math.max(0, Math.min(lastFrame, next))); };
 
   useEffect(() => {
@@ -227,8 +234,12 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
       <section className="motion-phase"><h2>운동 단계</h2>
         <div className="motion-controls">{study.phases.map((step, index) => <button key={index}
           aria-current={index === phase ? 'step' : undefined} onClick={() => seek(starts[index])}>{step.label}</button>)}</div>
-        <p>{study.phases[phase].explanation}</p>
-        <PhysiologyLessons links={study.phases[phase].lessons ?? []} phase={study.phases[phase].label}
+        <p>{step.explanation}</p>
+        {linkedStructures.length > 0 && <div className="motion-controls" role="group" aria-label="이 단계에서 볼 구조">
+          {linkedStructures.map(structure => <button key={structure.id} aria-pressed={selected === structure.id}
+            onClick={() => { setPlaying(false); pick(structure.id); }}>{structure.name}</button>)}
+        </div>}
+        <PhysiologyLessons links={step.lessons ?? []} phase={step.label}
           selected={selection && selection.layer !== 'bones' && selection.layer !== 'tendons' ? selection.name : undefined}
           pause={() => setPlaying(false)} />
       </section>
@@ -248,6 +259,12 @@ function StudyPlayer({ study, clips }: { study: Study; clips: [MotionClip, Motio
           <button onClick={() => { setLayers(allLayers); setIsolated(false); setCamera('fit'); }}>전체 구조 보기</button>
         </div>
         <p>청록색은 선택한 구조를 표시합니다.</p>
+        {note && selection && <div className="motion-structure-note" aria-label="선택 구조 설명" role="region">
+          <h3>{selection.name}</h3>
+          <p>{note.anatomy}</p>
+          <p>{note.observation}</p>
+          <p><a href={note.reference.url} target="_blank" rel="noreferrer">{note.reference.label}</a></p>
+        </div>}
       </section>
     </div>
     <div className="motion-controls"><button onClick={save}>장면 저장</button><button onClick={reopen}>저장 장면 열기</button></div>

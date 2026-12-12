@@ -31,6 +31,8 @@ To open separately prepared content at `/anatomy/studies`, set `VITE_ANATOMY_STU
 
 Catalog phases can link to three lessons on force and muscle length, sarcomere filament sliding, and the force demand of an illustrative load.
 
+Use the optional `structureNotes` field on a phase to associate a structure ID with an anatomy note, an observation cue, and a reference link. Readers can select the structure from that phase. Changing the notes also changes the saved scene's content version.
+
 Separate browser checks for anatomy:
 
 ```sh

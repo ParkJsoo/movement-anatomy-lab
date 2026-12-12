@@ -10,10 +10,14 @@ export function mergeBounds(a: Bounds, b: Bounds): Bounds {
 export interface MotionIdentity { clip: string; asset: string; explanation: string }
 export interface MotionSource { manifest: string; manifestSha256: string; identity: MotionIdentity; label: string; condition: string; starts: number[] }
 export interface MotionAttribution { credit: string; source: string; license: string; licenseUrl: string; changes: string }
+export interface StructureNote {
+  structureId: string; anatomy: string; observation: string;
+  reference: { label: string; url: string };
+}
 export interface Study {
   id: string; label: string; region: string; observation: string;
   bodyAreas?: BodyAreaId[];
-  phases: { label: string; explanation: string; lessons?: LessonLink[] }[];
+  phases: { label: string; explanation: string; lessons?: LessonLink[]; structureNotes?: StructureNote[] }[];
   clips: [MotionSource, MotionSource];
   attributions: MotionAttribution[];
 }
@@ -49,6 +53,29 @@ function validLessons(value: unknown) {
   }
   return true;
 }
+
+function validStructureNotes(value: unknown) {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  const seen = new Set<string>();
+  for (const note of value) {
+    if (!isRecord(note) || !isText(note.structureId) || seen.has(note.structureId) ||
+        !isText(note.anatomy) || !isText(note.observation) ||
+        !isRecord(note.reference) || !isText(note.reference.label) || !webLink(note.reference.url))
+      return false;
+    seen.add(note.structureId);
+  }
+  return true;
+}
+
+export function assertStudyStructureNotes(study: Study, clips: [MotionClip, MotionClip]) {
+  if (!study.phases.some(phase => phase.structureNotes?.length)) return;
+  const ids = new Set(clips.flatMap(clip => clip.structures.map(structure => structure.id)));
+  for (const phase of study.phases) {
+    if (phase.structureNotes?.some(note => !ids.has(note.structureId)))
+      throw new Error('운동 단계의 설명이 장면에 없는 구조를 가리킵니다.');
+  }
+}
 export const sameIdentity = (a: MotionIdentity, b: MotionIdentity) =>
   a.clip === b.clip && a.asset === b.asset && a.explanation === b.explanation;
 
@@ -76,7 +103,8 @@ export function parseCatalog(value: unknown): Study[] {
     if (!isRecord(study) || !isText(study.id) || ids.has(study.id) ||
       !isText(study.label) || !isText(study.region) || !isText(study.observation) || !validBodyAreas(study.bodyAreas) ||
       !Array.isArray(study.phases) || !study.phases.length || !study.phases.every(
-        phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation) && validLessons(phase.lessons)) ||
+        phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation) &&
+          validLessons(phase.lessons) && validStructureNotes(phase.structureNotes)) ||
       !Array.isArray(study.clips) || study.clips.length !== 2 ||
       !Array.isArray(study.attributions) || !study.attributions.length || !study.attributions.every(
         entry => isRecord(entry) && isText(entry.credit) && webLink(entry.source) &&

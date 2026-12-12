@@ -15,6 +15,7 @@ const oldTerms = new Map(Object.entries({
   어깨뼈: '견갑골', 빗장뼈: '쇄골', 어깨세모근: '삼각근', 어깨밑근: '견갑하근',
   가시위근: '극상근', 가시아래근: '극하근', 작은원근: '소원근',
   위팔뼈: '상완골', 위팔두갈래근: '상완이두근', 위팔세갈래근: '상완삼두근', 위팔근: '상완근',
+  자쪽손목굽힘근: '척측수근굴근',
   짧은노쪽손목폄근: '단요측수근신근', 원엎침근: '원회내근', 노쪽손목굽힘근: '요측수근굴근',
   노뼈: '요골', 자뼈: '척골', 손가락폄근: '총지신근', 깊은손가락굽힘근: '심지굴근',
   긴엄지굽힘근: '장무지굴근', 굽힘근지지띠: '굴근지대', 손배뼈: '주상골', 반달뼈: '월상골',
@@ -27,7 +28,7 @@ const oldTerms = new Map(Object.entries({
   안쪽쐐기뼈: '내측설상골', 중간쐐기뼈: '중간설상골', 가쪽쐐기뼈: '외측설상골', 입방뼈: '입방골',
 }));
 const parts = new Map(Object.entries({
-  긴갈래: '장두', 짧은갈래: '단두', 안쪽갈래: '내측두', 가쪽갈래: '외측두', 위팔갈래: '상완두',
+  긴갈래: '장두', 짧은갈래: '단두', 안쪽갈래: '내측두', 가쪽갈래: '외측두', 위팔갈래: '상완두', 자갈래: '척골두',
   빗장부분: '쇄골부', 봉우리부분: '견봉부', 가시부분: '견갑극부', 복장갈비부분: '흉늑부',
   배부분: '복부', 위부분: '상부', 중간부분: '중부', 아래부분: '하부', 가슴부분: '흉부',
   손허리뼈: '중수골', 발허리뼈: '중족골', 첫마디뼈: '근위지골', 중간마디뼈: '중위지골', 끝마디뼈: '원위지골',
@@ -73,7 +74,9 @@ export function findSurfaces(index: ReturnType<typeof indexSurfaces>, query: str
   if (!exact) return [];
   if (/^(?:왼쪽|왼|좌측|오른쪽|오른|우측|left|right)?(?:[ctl]|척추|경추|흉추|요추|목뼈|등뼈|허리뼈|갈비뼈|늑골)\d+$/.test(exact))
     return index.filter(({terms}) => terms.includes(exact));
-  const words = query.trim().split(/\s+/).map(compact);
+  // Keep the head qualifier together. Otherwise "ulnar" also matches
+  // "ulnaris" in the humeral head of flexor carpi ulnaris.
+  const words = query.normalize('NFKC').trim().replace(/\b(ulnar|humeral)\s+head\b/gi, '$1head').split(/\s+/).map(compact);
   const results = index.filter(({terms}) => terms.some(v => v.includes(exact)) ||
     words.every(word => terms.some(v => v.includes(word))));
   return results.sort((a,b) => Number(b.terms.includes(exact)) - Number(a.terms.includes(exact)));

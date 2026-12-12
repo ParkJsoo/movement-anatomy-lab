@@ -458,7 +458,7 @@ test('추가 지도 파일 손상 시 기본 지도를 유지하고 재시도로
   await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:15000});
   await expect(menu).toHaveValue('FJ1419');
   await page.getByRole('button',{name:'전체 복원'}).click();
-  await expect(menu.locator('option')).toHaveCount(373);
+  await expect(menu.locator('option')).toHaveCount(377);
   await menu.selectOption('FJ3204');
   await expect(menu.locator('option:checked')).toContainText('T5–T6');
   await page.getByRole('button',{name:'전체 복원'}).click();

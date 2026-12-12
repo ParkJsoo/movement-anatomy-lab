@@ -21,7 +21,7 @@ describe('전신 지도', () => {
       expect(data.readUInt32LE(8)).toBe(data.length);
       const glb = JSON.parse(data.toString('utf8',20,20+size));
       expect(glb.asset.copyright).toContain('BodyParts3D');
-      expect(glb.nodes.length).toEqual(file === 'body.glb' ? 269 : 103);
+      expect(glb.nodes.length).toEqual(file === 'body.glb' ? 269 : 107);
       if (file === 'body-extra.glb') {
         expect('sha256-' + createHash('sha256').update(data).digest('base64')).toBe(supplementIntegrity);
         expect(glb.nodes.filter((n: {extras:{layer:string}}) => n.extras.layer === 'disc')).toHaveLength(13);
@@ -52,8 +52,8 @@ describe('전신 지도', () => {
         }
       }
     }
-    expect(names.size).toEqual(372);
-    expect(ids.size).toEqual(372);
+    expect(names.size).toEqual(376);
+    expect(ids.size).toEqual(376);
     expect(seen).toEqual(new Set(areas.map(a => a.id)));
   });
 });

@@ -59,6 +59,10 @@ pair('FJ1477','위팔세갈래근 가쪽갈래','위팔뼈 뒷면의 노신경�
 pair('FJ1479','위팔세갈래근 긴갈래','어깨뼈 관절오목 아래 결절',triceps,'팔꿈치를 폅니다.','triceps-brachii');
 pair('FJ1480','위팔세갈래근 안쪽갈래','위팔뼈 뒷면의 노신경고랑 아래쪽',triceps,'팔꿈치를 폅니다.','triceps-brachii');
 
+const fcuInsertion = '콩알뼈에 닿고 인대를 통해 갈고리뼈와 다섯째 손허리뼈로 연결';
+const fcuAction = '손목을 굽히고 손을 새끼손가락 쪽으로 기울입니다.';
+pair('FJ1473','자쪽손목굽힘근 위팔갈래','위팔뼈 안쪽위관절융기',fcuInsertion,fcuAction,'flexor-carpi-ulnaris');
+pair('FJ1518','자쪽손목굽힘근 자갈래','자뼈 팔꿈치머리와 뒤 모서리',fcuInsertion,fcuAction,'flexor-carpi-ulnaris');
 pair('FJ1496','노쪽손목굽힘근','위팔뼈 안쪽위관절융기','둘째 손허리뼈 바닥',
   '손목을 굽히고 손을 엄지 쪽으로 기울입니다.','flexor-carpi-radialis');
 pair('FJ1489','짧은노쪽손목폄근','위팔뼈 가쪽위관절융기','셋째 손허리뼈 바닥',

@@ -42,7 +42,7 @@ describe('전신 구조 검색', () => {
 
   it('근육 정보가 있는 좌우 표면의 이름과 갈래, 자료 링크를 확인한다', () => {
     const supported = items.filter(item => muscleFact(item.id));
-    expect(supported).toHaveLength(64);
+    expect(supported).toHaveLength(68);
     for (const item of supported) {
       const card = muscleFact(item.id)!;
       expect(item.layer).toBe('muscle');
@@ -58,6 +58,8 @@ describe('전신 구조 검색', () => {
     expect(search('대둔근')).toEqual(['FJ1418','FJ1418M']);
     expect(search('오른쪽 중둔근')).toEqual(['FJ1419']);
     expect(search('중간광근')).toHaveLength(2);
+    expect(search('오른쪽 척측수근굴근 상완두')).toEqual(['FJ1473']);
+    expect(search('왼쪽 척측수근굴근 척골두')).toEqual(['FJ1518M']);
     expect(search('T5-T6')).toEqual(['FJ3204']);
     expect(search('T9-T10')).toEqual(['FJ3208']);
     expect(search('L4-L5')).toEqual(['FJ3216']);
@@ -76,6 +78,17 @@ describe('전신 구조 검색', () => {
     expect(search('오른쪽 늑골1')).toEqual(['FJ3334']);
     expect(search('요추5')).toEqual(['FJ3168']);
     expect(search('  ')).toEqual([]);
+  });
+
+  it('영문 근육 갈래는 다른 갈래의 근육명 일부와 섞이지 않는다', () => {
+    expect(search('ulnar head')).toEqual(['FJ1518','FJ1518M']);
+    expect(search('left ULNAR   head')).toEqual(['FJ1518M']);
+    expect(search('humeral head flexor carpi ulnaris')).toEqual(['FJ1473','FJ1473M']);
+    render(<BodyAtlas />);
+    const input = screen.getByRole('combobox', {name:'전신 구조 검색'});
+    fireEvent.change(input, {target:{value:'right ulnar head'}});
+    fireEvent.keyDown(input, {key:'Enter'});
+    expect(screen.getByTestId('view')).toHaveAttribute('data-selected', 'FJ1518');
   });
 
   it('한글 입력 중 확정을 건너뛰고 화살표와 Enter로 선택해 확대·격리·해제한다', () => {
@@ -138,7 +151,7 @@ describe('근육 깊이', () => {
   const groups = depthGroups(items);
   it('양쪽 겉과 속이 모두 제공되는 비교만 열며 좌우·관찰 방향·출처를 확인한다', () => {
     expect(groups).toHaveLength(25);
-    expect(new Set(groups.flatMap(g => [...g.left.all,...g.right.all]))).toHaveLength(138);
+    expect(new Set(groups.flatMap(g => [...g.left.all,...g.right.all]))).toHaveLength(142);
     for (const g of groups) {
       expect(g.sources.length).toBeGreaterThan(0);
       for (const s of g.sources) expect(new URL(s.url).protocol).toBe('https:');

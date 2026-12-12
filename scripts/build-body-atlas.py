@@ -1,6 +1,7 @@
 """Build the educational body map from the pinned BodyParts3D archive."""
 import argparse
 import csv
+import gzip
 import json
 import math
 from pathlib import Path
@@ -55,7 +56,7 @@ EXTRA_PAIRS = {
     'shoulder': '1507 큰원근|1532 어깨올림근',
     'upper-arm': '1480 위팔세갈래근 안쪽갈래|1488 부리위팔근',
     'elbow': '1485 팔꿈치근|1487 위팔노근',
-    'forearm': '1472 자쪽손목폄근(일부)|1490 긴노쪽손목폄근|1503 네모엎침근|1505 뒤침근',
+    'forearm': '1472 자쪽손목폄근(일부)|1490 긴노쪽손목폄근|1503 네모엎침근|1505 뒤침근|1473 자쪽손목굽힘근 위팔갈래|1518 자쪽손목굽힘근 자갈래',
     'wrist-hand': '1466 새끼벌림근|1483 짧은엄지벌림근|1501 엄지맞섬근',
     'chest': '1456 작은가슴근|1459 앞톱니근',
     'upper-back': '1536 큰마름근|1537 작은마름근',
@@ -156,6 +157,15 @@ def fit_disc(raw, fit, read_mesh):
     return positions, faces
 
 
+# Corrected neutral right flexor carpi ulnaris surfaces, in source mm.
+# Mirroring the fitted mesh changes the winding. Keep the separate concept
+# and element identifiers from each side's verified source header.
+FITTED_FCU = {
+    'FJ1473': 'fbedff8b4c0e1f52dfa7ea2c557c1777ff52440144021a5c1b21426b6c6068f0',
+    'FJ1518': '02776105beaf5a0c0fc47ab36fb9f0a30bbc26a7acd1063a3d6f8cbbb24550f8',
+}
+
+
 def build(directory, *, additional=False):
     for name, digest in {**SOURCE['EXPECTED_TABLE_HASHES'], SOURCE['ARCHIVE']: SOURCE['EXPECTED_ARCHIVE_HASH']}.items():
         if SOURCE['sha256']((directory / name).read_bytes()) != digest:
@@ -190,9 +200,18 @@ def build(directory, *, additional=False):
             if (f'# File ID : {id}' not in header or '# Compatibility version : 4.0' not in header or
                     '# Bounds(mm):' not in data or (side and side not in en) or any(node['name'] == id for node in nodes)):
                 raise ValueError((id, en, side))
+            right = id.removesuffix('M')
+            if right in FITTED_FCU:
+                fitted = gzip.decompress((ROOT/'scripts/assets'/f'{right}.obj.gz').read_bytes())
+                if SOURCE['sha256'](fitted) != FITTED_FCU[right]:
+                    raise ValueError(f'Incorrect fitted surface for {right}')
+                data = fitted.decode()
             parsed = SOURCE['parse_obj'](data)
             raw = parsed['positions']
             faces = parsed['indices']
+            if right in FITTED_FCU and side == 'left':
+                raw[::3] = [-x for x in raw[::3]]
+                faces[1::3], faces[2::3] = faces[2::3], faces[1::3]
             if id in THORACIC_FITS:
                 raw, faces = fit_disc(raw, THORACIC_FITS[id], read_mesh)
             if id == 'FJ1595':

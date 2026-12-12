@@ -7,8 +7,10 @@ import { findSurfaces, indexSurfaces } from './atlasSearch';
 import BodyAtlas from './BodyAtlas';
 import type { AtlasView } from './AtlasView';
 
-const data = readFileSync('public/anatomy/body.glb');
-const { nodes } = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)));
+const nodes = ['body.glb','body-extra.glb'].flatMap(file => {
+  const data = readFileSync('public/anatomy/' + file);
+  return JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12))).nodes;
+});
 const items: Surface[] = nodes.map(({name, extras}: {name:string; extras:Surface}) =>
   ({...extras, id:name, fit:{center:[0,0,0], span:50}}));
 const index = indexSurfaces(items);
@@ -38,6 +40,9 @@ describe('전신 구조 검색', () => {
 
   it('좌우, 갈래, 구용어와 척추 번호를 구분한다', () => {
     expect(search('대둔근')).toEqual(['FJ1418','FJ1418M']);
+    expect(search('오른쪽 중둔근')).toEqual(['FJ1419']);
+    expect(search('중간광근')).toHaveLength(2);
+    expect(search('L4-L5')).toEqual(['FJ3216']);
     expect(search('왼쪽대둔근')).toEqual(['FJ1418M']);
     expect(search('RIGHT   gluteus Maximus')).toEqual(['FJ1418']);
     expect(search('오른쪽 상완이두근 장두')).toEqual(['FJ1478']);

@@ -8,7 +8,7 @@ import struct
 
 
 ATLAS = Path(__file__).resolve().parents[1] / "apps/web/public/anatomy/body.glb"
-LAYERS = {"bone": {"bones"}, "muscle": {"superficial", "deep"}}
+LAYERS = {"disc": {"discs"}, "bone": {"bones"}, "muscle": {"superficial", "deep"}}
 # The viewer groups tendons and retinacula under "band". Only the
 # Achilles tendon has a matching layer in the current movement format.
 BAND_LAYERS = {"FJ1405": {"tendons"}, "FJ1405M": {"tendons"}}
@@ -17,6 +17,7 @@ BAND_LAYERS = {"FJ1405": {"tendons"}, "FJ1405M": {"tendons"}}
 ALTERNATES = {"UM_rectus": "FJ1433"}
 # Only strip verified legacy names. Parentheses can also mean "partial".
 LEGACY = {
+    "FJ1419": "중둔근", "FJ1419M": "중둔근",
     "FJ1418": "대둔근", "FJ1418M": "대둔근",
     "FJ3365": "대퇴골", "FJ3381": "슬개골", "FJ3387": "경골", "FJ3366": "비골",
     "FJ3384": "견갑골", "FJ3362": "쇄골", "FJ3368": "상완골", "FJ3391": "척골",
@@ -92,6 +93,10 @@ def index_catalog(source, output):
     if catalog["version"] != 1 or not catalog["studies"]:
         raise ValueError("Unsupported catalog")
     atlas = read_atlas()
+    extra = read_atlas(ATLAS.with_name("body-extra.glb"))
+    if atlas.keys() & extra.keys():
+        raise ValueError("Duplicate surface in atlas supplement")
+    atlas.update(extra)
     cache = {}
     for study in catalog["studies"]:
         if len(study["clips"]) != 2:

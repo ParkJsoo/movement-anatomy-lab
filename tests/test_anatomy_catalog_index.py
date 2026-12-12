@@ -100,3 +100,19 @@ def test_gluteus_alias_keeps_side():
     assert index["match"](rows, atlas) == {"FJ1418": "FJ1418"}
     with pytest.raises(ValueError):
         index["match"]([rows[0] | {"id": "FJ1418M"}], atlas)
+
+
+def test_extra_surfaces_match_only_the_same_side_and_disc_level(catalog):
+    path, output = catalog
+    data = json.loads(path.read_bytes())
+    hip = {"id": "FJ1419", "name": "오른쪽 중간볼기근(중둔근)", "sourceLayer": "superficial"}
+    disc = {"id": "FJ3216", "name": "척추사이원반 L4–L5", "sourceLayer": "discs"}
+    data["studies"][0]["clips"][0] = packet(path.parent / "a", [hip, disc])
+    path.write_text(json.dumps(data))
+    index["index_catalog"](path, output)
+    clip = json.loads(output.read_bytes())["studies"][0]["clips"][0]
+    assert clip["atlasIndex"]["links"] == {"FJ1419": "FJ1419", "FJ3216": "FJ3216"}
+    extra = index["read_atlas"](index["ATLAS"].with_name("body-extra.glb"))
+    for row in (hip | {"id": "FJ1419M"}, disc | {"id": "FJ3217"}):
+        with pytest.raises(ValueError):
+            index["match"]([row], extra)

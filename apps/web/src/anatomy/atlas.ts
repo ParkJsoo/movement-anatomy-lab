@@ -1,10 +1,11 @@
 import { BODY_GROUPS, type BodyAreaId } from './bodyAreas';
 import type { Vec3 } from './content';
 
+export const supplementIntegrity = 'sha256-aAPYuouwY4bDTbMY1VsuJ7fuKx/wB+L1RknAjdS6Cbs=';
 export const atlasPath = '/anatomy/atlas';
 export const areas = BODY_GROUPS.flatMap(group => group.areas.map(area => ({ ...area })));
 export type Area = BodyAreaId | 'all';
-export type Surface = { id: string; fit: Focus; label: string; en: string; area: BodyAreaId; side: 'left' | 'right' | ''; layer: 'muscle' | 'bone' | 'band' };
+export type Surface = { id: string; fit: Focus; label: string; en: string; area: BodyAreaId; side: 'left' | 'right' | ''; layer: 'muscle' | 'bone' | 'band' | 'disc' };
 export type AtlasCamera = { position: Vec3; target: Vec3; zoom: number };
 export type Focus = { center: Vec3; span: number; back?: boolean; camera?: AtlasCamera };
 

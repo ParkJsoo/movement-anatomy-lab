@@ -13,7 +13,7 @@ import './atlas.css';
 import { conditionAt } from './conditions';
 import { ConditionGuide, ConditionLinks } from './ConditionGuide';
 
-const layers = { bone: '뼈', muscle: '근육', band: '힘줄·지지띠' };
+const layers = { bone: '뼈', muscle: '근육', band: '힘줄·지지띠', disc: '척추사이원반' };
 
 export default function BodyAtlas() {
   const topic = conditionAt(new URLSearchParams(location.search).get('condition'));
@@ -47,11 +47,19 @@ export default function BodyAtlas() {
     rememberVisit({ map: { selected:selected?.id, solo, zoomed, shown, pose:pose.current } });
   }
   useEffect(() => {
-    if (!items.length || entered.current) return;
-    entered.current = true;
+    if (!items.length) return;
+    if (shown.length && !items.some(item => shown.includes(item.layer))) {
+      setShown(Object.keys(layers));
+    }
+    if (selected && !items.some(item => item.id === selected.id)) {
+      clear();
+      setProblem('다시 불러온 지도에 해당 구조가 없어 선택을 해제했습니다.');
+      return;
+    }
+    if (entered.current) return;
     const saved = previousVisit()?.map;
     const id = saved?.selected ?? linked;
-    if (id === null) return;
+    if (id === null) { entered.current = true; return; }
     const item = items.find(row => row.id === id);
     if (!item) {
       setProblem('지도에서 해당 구조를 찾지 못했습니다. 이름을 검색해 주세요.');
@@ -66,7 +74,7 @@ export default function BodyAtlas() {
       setZoomed(saved.zoomed === true);
       setRestored(saved.pose);
     }
-  }, [items, linked]);
+  }, [items, linked, selected, shown]);
 
   function clear() {
     setRestored(undefined);
@@ -83,6 +91,7 @@ export default function BodyAtlas() {
     setShown(Object.keys(layers));
   }
   function pick(item: Surface, fromList = false) {
+    entered.current = true;
     setRestored(undefined);
     setProblem('');
     const otherSide = item.side === 'left';
@@ -90,7 +99,7 @@ export default function BodyAtlas() {
       setArea(item.area);
       setLeft(otherSide);
       const next = focusFor(item.area, otherSide);
-      if (fromList && /큰볼기근|넙다리두갈래근|위팔세갈래근|노쪽손목폄근|장딴지근|가자미근|아킬레스건/.test(item.label)) next.back = true;
+      if (fromList && /큰볼기근|중간볼기근|반힘줄근|반막근|오금근|넙다리두갈래근|위팔세갈래근|노쪽손목폄근|장딴지근|가자미근|아킬레스건/.test(item.label)) next.back = true;
       if (fromList && /앞정강근|어깨밑근|빗장부분/.test(item.label)) next.back = false;
       setFocus(next);
     }
@@ -151,7 +160,7 @@ export default function BodyAtlas() {
         </section>
         <aside>
           <h2>{region}</h2>
-          <div className="atlas-row">{Object.entries(layers).map(([key,label]) => <label key={key}>
+          <div className="atlas-row">{Object.entries(layers).filter(([key]) => items.some(s => s.layer === key)).map(([key,label]) => <label key={key}>
             <input type="checkbox" checked={shown.includes(key)} onChange={() => {
               if (selected?.layer === key) clear();
               else setSolo(false);

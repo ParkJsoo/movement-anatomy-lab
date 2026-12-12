@@ -2,6 +2,13 @@ import { areas, displayName, type Surface } from './atlas';
 
 // Alternative names refer to the same structure. Keep each head and part distinct.
 const oldTerms = new Map(Object.entries({
+  중간볼기근: '중둔근', 작은볼기근: '소둔근', 엉덩근: '장골근', 궁둥구멍근: '이상근',
+  큰허리근: '대요근', 넙다리근막긴장근: '대퇴근막장근', 중간넓은근: '중간광근',
+  반막근: '반막양근', 반힘줄근: '반건양근', 긴모음근: '장내전근', 큰모음근: '대내전근',
+  오금근: '슬와근', 앞톱니근: '전거근', 작은가슴근: '소흉근', 위팔노근: '상완요골근',
+  큰원근: '대원근', 큰마름근: '대능형근', 작은마름근: '소능형근', 어깨올림근: '견갑거근',
+  긴발가락폄근: '장지신근', 긴엄지폄근: '장무지신근', 뒤정강근: '후경골근',
+  척추사이원반: '추간판',
   이마뼈: '전두골', 뒤통수뼈: '후두골', 아래턱뼈: '하악골', 마루뼈: '두정골', 관자뼈: '측두골',
   광대뼈: '관골', 위턱뼈: '상악골', 코뼈: '비골', 고리뼈: '환추', 중쇠뼈: '축추', 목빗근: '흉쇄유돌근',
   복장뼈자루: '흉골병', 복장뼈몸통: '흉골체', 칼돌기: '검상돌기', 엉치뼈: '천골',
@@ -36,10 +43,11 @@ export function alternativeName(label: string) {
 }
 
 const synonyms = new Map(Object.entries({
+  '자쪽손목폄근(일부)': '척측수근신근', '긴엄지굽힘근(발)': '장무지굴근',
   고리뼈: '목뼈1|경추1|C1', 중쇠뼈: '목뼈2|경추2|C2', 아킬레스건: 'Achilles tendon|종골건',
   '등세모근 위부분': '상부승모근', '등세모근 중간부분': '중부승모근', '등세모근 아래부분': '하부승모근',
 }));
-const compact = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s·()_-]/g, '');
+const compact = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s·()_–-]/g, '');
 
 export function indexSurfaces(items: Surface[]) {
   return items.map(item => {
@@ -49,6 +57,7 @@ export function indexSurfaces(items: Surface[]) {
     const alternative = alternativeName(item.label);
     const names = [item.label, alternative, item.en, item.en.replace(/\b(left|right) /, ''),
       ...(synonyms.get(item.label)?.split('|') ?? [])];
+    if (item.layer === 'disc') names.push(item.label.split(' ')[1], '디스크');
     const aliases = /^([^()]+)\(([^()]+)\)$/.exec(item.label);
     if (aliases) names.push(aliases[1], aliases[2]);
     const spine = /^(목뼈|등뼈|허리뼈)(\d+)$/.exec(item.label);

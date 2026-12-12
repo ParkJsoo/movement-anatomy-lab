@@ -8,7 +8,7 @@ import { positionTip } from './malletFinger';
 import { attachCalf } from './footTopics';
 import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
-import { type AtlasCamera, type Focus, type Surface } from './atlas';
+import { supplementIntegrity, type AtlasCamera, type Focus, type Surface } from './atlas';
 import { bindTap } from './bindTap';
 
 interface Props {
@@ -27,13 +27,14 @@ interface Props {
   onSelect: (item: Surface) => void;
 }
 
-const tint = { muscle: 0xb6665c, bone: 0xe3d4bc, band: 0xe8bf75 };
+const tint = { disc: 0x719ebd, muscle: 0xb6665c, bone: 0xe3d4bc, band: 0xe8bf75 };
 
 export function AtlasView(props: Props) {
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   latest.current = props;
   const update = useRef<(() => void) | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [attempt, setAttempt] = useState(0);
 
@@ -54,10 +55,37 @@ export function AtlasView(props: Props) {
       container.appendChild(canvas);
       cleanup.push(() => { renderer.dispose(); canvas.remove(); });
       canvas.addEventListener('webglcontextlost', fail, { signal });
-      const response = await fetch('/anatomy/body.glb', { signal });
-      if (!response.ok) throw Error();
-      const buffer = await response.arrayBuffer();
-      const data = await new GLTFLoader().parseAsync(buffer, '');
+      const load = async (file: string, integrity?: string) => {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        signal.addEventListener('abort', cancel, { once:true });
+        const timer = window.setTimeout(cancel, integrity ? 20000 : 60000);
+        try {
+          const response = await fetch('/anatomy/' + file, { signal:controller.signal, integrity });
+          if (!response.ok) throw Error();
+          return await response.arrayBuffer();
+        } finally {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', cancel);
+        }
+      };
+      // Injury scenes use only the original atlas and its fitted surfaces.
+      const [buffer, extra] = await Promise.all([load('body.glb'),
+        latest.current.condition ? null : load('body-extra.glb', supplementIntegrity).catch(() => null)]);
+      if (signal.aborted) return;
+      const loader = new GLTFLoader();
+      const data = await loader.parseAsync(buffer, '');
+      let complete = !!latest.current.condition;
+      if (extra && !signal.aborted) {
+        try {
+          const supplement = await loader.parseAsync(extra, '');
+          data.scene.add(supplement.scene);
+          complete = true;
+        } catch {
+          // Leave the original map usable if the optional pack is damaged.
+        }
+      }
+      if (!signal.aborted) setIncomplete(!complete);
       const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
       data.scene.traverse(item => { if (item instanceof THREE.Mesh) meshes.push(item); });
       const release = () => meshes.forEach(item => { item.geometry.dispose(); item.material.dispose(); });
@@ -289,14 +317,18 @@ export function AtlasView(props: Props) {
     };
   }, [attempt]);
   useEffect(() => { update.current?.(); }, [props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust]);
-  return <div className="atlas-stage">
-    <div ref={host} hidden={status === 'error'} className="atlas-canvas" data-ready={status === 'ready'} />
-    {status === 'loading' && <p role="status">전신 구조를 불러오는 중…</p>}
-    {status === 'error' && <div role="alert" className="atlas-still">3D 지도를 열 수 없습니다.
-      {props.condition ? <StillImage src={`/anatomy/static/${props.condition.id}-${stages(props.frame ?? 0).step}.jpg`}
-        alt={props.condition.title + ' 단계 그림'} caption="정적 그림입니다. 아래에서 설명 단계를 선택하세요." />
-        : <StillImage src="/anatomy/static/atlas.jpg" alt="전신 앞면의 근육과 뼈"
-          caption="전신 정적 그림입니다. 부위·시점·구조 선택은 반영되지 않습니다." />}
-      <button onClick={() => { setStatus('loading'); setAttempt(n => n+1); }}>다시 시도</button></div>}
-  </div>;
+  return <>
+    {incomplete && status === 'ready' && <p role="alert">추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
+      <button onClick={() => { setStatus('loading'); setAttempt(n => n+1); }}>다시 시도</button></p>}
+    <div className="atlas-stage">
+      <div ref={host} hidden={status === 'error'} className="atlas-canvas" data-ready={status === 'ready'} />
+      {status === 'loading' && <p role="status">전신 구조를 불러오는 중…</p>}
+      {status === 'error' && <div role="alert" className="atlas-still">3D 지도를 열 수 없습니다.
+        {props.condition ? <StillImage src={`/anatomy/static/${props.condition.id}-${stages(props.frame ?? 0).step}.jpg`}
+          alt={props.condition.title + ' 단계 그림'} caption="정적 그림입니다. 아래에서 설명 단계를 선택하세요." />
+          : <StillImage src="/anatomy/static/atlas.jpg" alt="전신 앞면의 근육과 뼈"
+            caption="전신 정적 그림입니다. 부위·시점·구조 선택은 반영되지 않습니다." />}
+        <button onClick={() => { setStatus('loading'); setAttempt(n => n+1); }}>다시 시도</button></div>}
+    </div>
+  </>;
 }

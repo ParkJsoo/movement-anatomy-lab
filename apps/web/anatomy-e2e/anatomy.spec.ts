@@ -441,3 +441,45 @@ test('지도에서 손목 두 운동을 찾고 운동과 지도를 왕복해 비
   await expect(select).toHaveValue('FJ1489');
   await expect(page.getByRole('button',{name:'선택만 보기'})).toHaveAttribute('aria-pressed','true');
 });
+
+test('추가 지도 파일 손상 시 기본 지도를 유지하고 재시도로 중간볼기근을 복원한다', async ({page}) => {
+  await page.route('**/body-extra.glb', route => route.fulfill({body:'damaged'}), {times:1});
+  await page.goto('/anatomy/atlas?structure=FJ1419');
+  await expect(page.getByText(/기본 지도만 표시/)).toBeVisible();
+  const menu = page.getByLabel('구조 찾기',{exact:true});
+  await page.getByRole('button',{name:'전체 복원'}).click();
+  await expect(menu.locator('option')).toHaveCount(270);
+  await page.getByRole('button',{name:'다시 시도'}).click();
+  await expect(menu).toHaveValue('FJ1419');
+  await page.getByRole('button',{name:'전체 복원'}).click();
+  await expect(menu.locator('option')).toHaveCount(368);
+  await page.getByLabel('척추사이원반',{exact:true}).uncheck();
+  await menu.selectOption('FJ3216');
+  await expect(page.getByLabel('척추사이원반',{exact:true})).toBeChecked();
+});
+
+test('지도 재시도에서 사라진 구조의 격리를 해제하고 새 선택을 존중한다', async ({page}) => {
+  await page.goto('/anatomy/atlas?structure=FJ3216');
+  const menu = page.getByLabel('구조 찾기',{exact:true});
+  const retry = page.getByRole('button',{name:'다시 시도'});
+  const partial = page.getByText(/기본 지도만 표시/);
+  await expect(menu).toHaveValue('FJ3216');
+  for (const name of ['뼈','근육','힘줄·지지띠']) await page.getByRole('checkbox',{name,exact:true}).uncheck();
+  await page.getByRole('button',{name:'선택만 보기'}).click();
+  await page.route('**/body-extra.glb', route => route.abort(), {times:2});
+  await page.locator('.atlas-canvas canvas').dispatchEvent('webglcontextlost');
+  await retry.click();
+  await expect(partial).toBeVisible();
+  await expect(menu).toHaveValue('');
+  await expect(page.locator('.atlas-selection')).toHaveCount(0);
+  await expect(page.getByText(/표시층이 모두/)).toHaveCount(0);
+  await expect(page.getByRole('checkbox',{name:'뼈'})).toBeChecked();
+  await expect(page.getByRole('checkbox',{name:'척추사이원반'})).toHaveCount(0);
+  await page.reload();
+  await expect(partial).toBeVisible();
+  await menu.selectOption('FJ1418');
+  await retry.click();
+  await expect(page.locator('.atlas-canvas[data-ready=true]')).toBeVisible();
+  await expect(partial).toHaveCount(0);
+  await expect(menu).toHaveValue('FJ1418');
+});

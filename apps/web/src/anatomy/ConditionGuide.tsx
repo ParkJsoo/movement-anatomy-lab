@@ -102,7 +102,7 @@ export function ConditionGuide({ topic, close, related = conditions, choose }: P
         <details className="guide-help"><summary>모형 읽는 법과 출처</summary>
           <p>위치와 관련 구조를 먼저 보고, 한 가지 변화를 확대해 살펴봅니다. 정상 예시는 변화 전 기준 모형입니다. 변화의 크기와 속도는 설명용입니다.</p>
           <p>{topic.steps[2]}</p>
-          <a href={topic.source} target="_blank" rel="noreferrer">미국정형외과학회 안내 <ArrowUpRight size={15}/></a>
+          <a href={topic.source} target="_blank" rel="noreferrer">{topic.id === 'patellar' ? '클리블랜드 클리닉' : '미국정형외과학회'} 안내 <ArrowUpRight size={15}/></a>
           {topic.study && <a href={topic.study} target="_blank" rel="noreferrer">관련 문헌 <ArrowUpRight size={15}/></a>}
         </details>
       </aside>

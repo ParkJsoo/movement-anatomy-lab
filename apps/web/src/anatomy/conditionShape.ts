@@ -1,3 +1,5 @@
+import { insertionShape } from './insertionTopics';
+import { sheathShape } from './thumbSheath';
 import { axialShape } from './axialTopics';
 import { kneeShape } from './kneeTopics';
 import { footShape } from './footTopics';
@@ -16,6 +18,9 @@ const rim: Vec3[] = [
 ];
 
 export function conditionShape(id: string, _original?: T.BufferGeometry) {
+  if (id === 'dequervain') return sheathShape();
+  const insertion = insertionShape(id);
+  if (insertion) return insertion;
   if (id === 'disc' || id === 'cuff') return axialShape(id);
   if (id === 'meniscus' || id === 'acl') return kneeShape(id);
   if (id === 'achilles' || id === 'plantar') return footShape(id, _original);

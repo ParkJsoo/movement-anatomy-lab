@@ -5,11 +5,16 @@ import { conditions, type Condition } from './conditions';
 import type { Study } from './motion';
 import './atlas.css';
 
+function includesStructure(topic: Condition, id: string | null) {
+  // The exercise uses the UM patellar ligament. The guide draws its own surface.
+  return topic.structures.includes(id ?? '') || (topic.id === 'patellar' && id === 'UM_ligament');
+}
+
 export function relatedTopics(study: Pick<Study, 'bodyAreas'>, selected: string | null) {
   // Shared regional coverage is not evidence of a diagnosis or causal association.
   return conditions.filter(topic => study.bodyAreas?.includes(topic.area) ||
     (study.bodyAreas?.includes('forearm') && topic.area === 'elbow'))
-    .sort((a,b) => Number(b.structures.includes(selected ?? '')) - Number(a.structures.includes(selected ?? '')));
+    .sort((a,b) => Number(includesStructure(b, selected)) - Number(includesStructure(a, selected)));
 }
 
 export function ExerciseTopics({ study, selected, pause }: {
@@ -32,7 +37,7 @@ export function ExerciseTopics({ study, selected, pause }: {
     <div className="topic-list">{related.map(item =>
       <button key={item.id} aria-haspopup="dialog" onClick={() => { pause(); setTopic(item); }}>
         <span>{item.title}
-          {selected && item.structures.includes(selected.id) && <small>{selected.name} 함께 보기</small>}
+          {selected && includesStructure(item,selected.id) && <small>{selected.name} 함께 보기</small>}
         </span><ArrowUpRight size={17} aria-hidden/>
       </button>)}</div>
     <dialog ref={dialog} className="atlas topic-modal" aria-label="부상과 증상 비교"

@@ -13,7 +13,7 @@ describe('부위별 부상 설명', () => {
     const data = readFileSync('public/anatomy/body.glb');
     const glb = JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
     const names = new Set(glb.nodes.map((node: { name: string }) => node.name));
-    expect(new Set(conditions.map(item => item.id)).size).toBe(10);
+    expect(new Set(conditions.map(item => item.id)).size).toBe(13);
     expect(() => conditionShape('unknown')).toThrow();
     for (const item of conditions) {
       expect(item.contrast[0]).not.toBe(item.contrast[1]);
@@ -21,7 +21,7 @@ describe('부위별 부상 설명', () => {
       expect(areas.some(area => area.id === item.area)).toBe(true);
       expect(item.structures.every(id => names.has(id))).toBe(true);
       expect(item.structures).toContain(item.highlight);
-      expect(new URL(item.source).hostname).toBe('orthoinfo.aaos.org');
+      expect(new URL(item.source).hostname).toBe(item.id === 'patellar' ? 'my.clevelandclinic.org' : 'orthoinfo.aaos.org');
     }
     expect(conditionAt('tennis')!.target[0]).toBeLessThan(conditionAt('golf')!.target[0]);
     expect(conditionAt('unknown')).toBeUndefined();
@@ -52,4 +52,30 @@ describe('부위별 부상 설명', () => {
       model.dispose();
     }
   });
+});
+
+it('엄지 쪽 두 힘줄은 유지하고 힘줄집의 가운데만 안팎으로 두껍게 한다', () => {
+  const model = conditionShape('dequervain');
+  const [first,second,wall] = model.group.children as Mesh[];
+  function sample(t: number) {
+    model.update(t);
+    const p = wall.geometry.getAttribute('position');
+    const stride = 66;
+    const center = 16*stride;
+    return {
+      tendons: [first,second].map(m => m.geometry.getAttribute('position').array.slice()),
+      edge: p.array.slice(0,stride*3),
+      outer: p.getX(center+16),
+      inner: p.getX(center+stride-1-16),
+    };
+  }
+  const start = sample(0);
+  for (const t of [0.25,0.5,1]) {
+    const changed = sample(t);
+    expect(changed.tendons).toEqual(start.tendons);
+    expect(changed.edge).toEqual(start.edge);
+    expect(changed.outer).toBeGreaterThan(start.outer);
+    expect(changed.inner).toBeLessThan(start.inner);
+  }
+  model.dispose();
 });

@@ -4,13 +4,13 @@ import { LAYERS, type Layer } from './content';
 import { loadCatalog, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
 import { motionStudyVersion, MOTION_SCENE_KEY, validateMotionScene, type MotionScene } from './motionScene';
 import { PhysiologyLessons } from './PhysiologyLessons';
+import { StudyDirectory, studyPath } from './StudyDirectory';
 import type { CameraState } from './scene';
 import './anatomy.css';
 import './motionStudy.css';
 
 const configuredCatalog = import.meta.env.VITE_ANATOMY_STUDIES_URL as string | undefined;
 const allLayers = Object.keys(LAYERS) as Layer[];
-const studyPath = '/anatomy/studies';
 const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], ['side', '옆'], ['fit', '전체 맞춤']];
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : '운동 장면을 열지 못했습니다.';
 
@@ -37,11 +37,12 @@ function useStudies() {
 
 export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
-  const selected = new URLSearchParams(window.location.search).get('study');
+  const params = new URLSearchParams(window.location.search);
+  const selected = params.get('study');
   const study = catalog?.studies.find(study => study.id === selected);
   return <div className="anatomy-app">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
-      <a href={studyPath}>운동 목록</a></header>
+      <a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
     <main className="anatomy-main motion-main">
       <div className="anatomy-heading"><div><h1>{study?.label ?? '운동 장면'}</h1><p>{study?.region ?? '부위와 운동을 골라 해부 구조의 움직임을 살펴보세요.'}</p></div></div>
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
@@ -49,10 +50,7 @@ export default function MotionStudy() {
       {configuredCatalog && !catalog && !error && <p role="status">운동 목록을 불러오는 중…</p>}
       {catalog && !study && <>
         {selected && <p role="alert">목록에 없는 운동입니다.</p>}
-        <ul className="motion-directory">{catalog.studies.map(item => <li key={item.id}>
-          <a href={`${studyPath}?study=${encodeURIComponent(item.id)}`}><span>{item.region}</span><strong>{item.label}</strong>
-            <span>{item.clips.map(clip => clip.label).join(' · ')}</span></a>
-        </li>)}</ul>
+        <StudyDirectory studies={catalog.studies} startWithExercises={params.get('view') === 'exercise'} />
       </>}
       {catalog && study && <LoadedStudy key={study.id} study={study} url={catalog.url} />}
     </main>

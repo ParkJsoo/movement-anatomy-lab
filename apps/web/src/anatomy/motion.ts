@@ -1,5 +1,6 @@
 import { LAYERS, type Layer, type Vec3 } from './content';
 import { LESSONS, type LessonLink } from './physiology';
+import { validBodyAreas, type BodyAreaId } from './bodyAreas';
 
 export type Bounds = [Vec3, Vec3];
 export function mergeBounds(a: Bounds, b: Bounds): Bounds {
@@ -11,6 +12,7 @@ export interface MotionSource { manifest: string; manifestSha256: string; identi
 export interface MotionAttribution { credit: string; source: string; license: string; licenseUrl: string; changes: string }
 export interface Study {
   id: string; label: string; region: string; observation: string;
+  bodyAreas?: BodyAreaId[];
   phases: { label: string; explanation: string; lessons?: LessonLink[] }[];
   clips: [MotionSource, MotionSource];
   attributions: MotionAttribution[];
@@ -72,7 +74,7 @@ export function parseCatalog(value: unknown): Study[] {
   const ids = new Set<string>();
   for (const study of value.studies) {
     if (!isRecord(study) || !isText(study.id) || ids.has(study.id) ||
-      !isText(study.label) || !isText(study.region) || !isText(study.observation) ||
+      !isText(study.label) || !isText(study.region) || !isText(study.observation) || !validBodyAreas(study.bodyAreas) ||
       !Array.isArray(study.phases) || !study.phases.length || !study.phases.every(
         phase => isRecord(phase) && isText(phase.label) && isText(phase.explanation) && validLessons(phase.lessons)) ||
       !Array.isArray(study.clips) || study.clips.length !== 2 ||

@@ -2,6 +2,15 @@
 .motion-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); list-style: none; padding: 0; gap: 16px; }
 .motion-directory a { display: grid; gap: 8px; padding: 20px; text-decoration: none; background: #edf3ed; border: 1px solid #ccdcd1; border-radius: 8px; }
 .motion-directory strong { font-size: 22px; }
+.motion-body-group { margin-top: 24px; }
+.motion-body-group h2, .motion-unassigned h2 { font-size: 20px; }
+.motion-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 12px; padding: 0; list-style: none; }
+.motion-areas > li { display: grid; align-content: start; gap: 6px; padding: 14px; border: 1px solid #d4ded3; background: white; border-radius: 8px; }
+.motion-areas h3 { margin: 0; font-size: 16px; }
+.motion-areas ul { list-style: none; margin: 0; padding: 0; }
+.motion-areas a { display: flex; align-items: center; min-height: 38px; text-decoration: underline; text-underline-offset: 3px; }
+.motion-areas p { margin: 4px 0; color: #3b584d; }
+.motion-unassigned { margin-top: 28px; }
 .motion-observation { background: #f4f0e1; border-left: 3px solid #967948; padding: 12px 15px; line-height: 1.6; }
 .motion-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
 .motion-controls button[aria-current=step] { background: #e1eee7; color: #145747; border-color: #609583; }
@@ -30,4 +39,5 @@
   .motion-viewers.comparing, .motion-details { grid-template-columns: 1fr; }
   .motion-view .anatomy-canvas { height: 340px; }
   .motion-controls button { min-height: 44px; }
+  .motion-areas a { min-height: 44px; }
 }

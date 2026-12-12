@@ -67,6 +67,13 @@ describe('운동 클립', () => {
     expect(parseCatalog(withLesson([lesson]))[0].phases[0].lessons).toEqual([lesson]);
     expect(() => parseCatalog(withLesson([lesson, lesson]))).toThrow();
     expect(() => parseCatalog(withLesson([{ ...lesson, id: 'unavailable' }]))).toThrow();
+    const withAreas = (bodyAreas: unknown) => ({ version: 1,
+      studies: [{ ...study, bodyAreas, clips: [source, alternate] }],
+    });
+    expect(parseCatalog(withAreas(['calf', 'ankle-foot']))[0].bodyAreas).toEqual(['calf', 'ankle-foot']);
+    expect(() => parseCatalog(withAreas(['calf', 'calf']))).toThrow();
+    expect(() => parseCatalog(withAreas([]))).toThrow();
+    expect(() => parseCatalog(withAreas(['unsupported']))).toThrow();
   });
 
   it('장면 재열기는 순서와 각 클립의 설명 버전 및 선택 표시 상태를 보존한다', () => {
@@ -78,6 +85,7 @@ describe('운동 클립', () => {
     const scene = { version: 1, study: 'test', content: motionStudyVersion(study), clips: [a.identity, b.identity], frame: 1, variant: 1,
       compare: true, selected: 'B', layers: ['tendons'], camera: null };
     expect(validateMotionScene(scene, study, [a, b])).toEqual(scene);
+    expect(validateMotionScene(scene, { ...study, bodyAreas: ['calf'] }, [a, b])).toEqual(scene);
     expect(motionStudyVersion(study)).toBe(JSON.stringify([
       study.label, study.region, study.observation,
       study.phases.map(phase => [phase.label, phase.explanation]),

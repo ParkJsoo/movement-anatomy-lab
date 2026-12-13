@@ -1,4 +1,4 @@
-import type { MotionClip, MotionSource, Study } from './motion';
+import type { LoadedClips, MotionClip, MotionSource, Study } from './motion';
 import aliases from './atlasAliases.json';
 
 const counterparts = new Map(Object.entries(aliases));
@@ -38,7 +38,7 @@ export function studiesFor(studies: Study[], atlasId: string) {
   });
 }
 
-export function linkedSelection(study: Study, clips: [MotionClip, MotionClip], params: URLSearchParams) {
+export function linkedSelection(study: Study, clips: LoadedClips, params: URLSearchParams) {
   if (!params.has('structure') && !params.has('variant')) return;
   const atlasId = params.get('structure') ?? '';
   const variant = ([0,1] as const).filter(v => study.clips[v].manifestSha256 === params.get('variant'));
@@ -47,7 +47,7 @@ export function linkedSelection(study: Study, clips: [MotionClip, MotionClip], p
     const map = links(study.clips[index]);
     if (map && Object.hasOwn(map, atlasId)) {
       const selected = map[atlasId];
-      if (clips[index].structures.some(item => item.id === selected)) return { variant:index, selected };
+      if (clips[index]?.structures.some(item => item.id === selected)) return { variant:index, selected };
     }
   }
   throw Error('선택한 구조를 이 운동 판본에서 확인할 수 없습니다. 전신 지도에서 다시 선택하세요.');

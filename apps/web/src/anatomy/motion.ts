@@ -42,6 +42,7 @@ export interface MotionClip {
   loadStill?: (phase: number, signal: AbortSignal) => Promise<Blob>;
   writeWorldPositions: (id: string, frame: number, output: Float32Array) => void;
 }
+export type LoadedClips = [MotionClip] | [MotionClip, MotionClip];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -83,9 +84,9 @@ function validStructureNotes(value: unknown) {
   return true;
 }
 
-export function assertStudyStructureNotes(study: Study, clips: [MotionClip, MotionClip]) {
+export function assertStudyStructureNotes(study: Study, clips: LoadedClips) {
   const layers = new Map(clips[0].structures.map(s => [s.id, s.layer]));
-  if (clips[1].structures.some(s => layers.has(s.id) && layers.get(s.id) !== s.layer))
+  if (clips[1]?.structures.some(s => layers.has(s.id) && layers.get(s.id) !== s.layer))
     throw new Error('두 장면에서 같은 구조의 표시층이 다릅니다.');
   const required = [...(study.focusStructures ?? []), ...(study.frameStructures ?? [])];
   if (study.initialStructure) required.push(study.initialStructure);

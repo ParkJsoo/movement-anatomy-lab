@@ -1,3 +1,5 @@
+import { supportsElbow } from './elbowPose';
+import { useStudyClips } from './useStudyClips';
 import { allSolid, showSurface } from './surfaceDisplay';
 import { takeStudyReturn, selectionOnMap, linkedSelection, rememberVisit, previousVisit, cameFrom } from './structureLinks';
 import { atlasPath } from './atlas';
@@ -5,7 +7,7 @@ import { Maximize, Minimize, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
-import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type MotionClip, type Study } from './motion';
+import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type LoadedClips, type MotionClip, type Study } from './motion';
 import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateMotionScene, type MotionScene } from './motionScene';
 import { Favorites, readFavorite } from './Favorites';
 import { StructurePanel } from './StructurePanel';
@@ -64,7 +66,7 @@ export default function MotionStudy() {
 interface PlayerProps {
   link?: ReturnType<typeof linkedSelection>;
   target: ExerciseTarget | null;
-  study: Study; clips: [MotionClip, MotionClip]; initial?: MotionScene; current?: string; archived?: string;
+  study: Study; url: URL; clips: LoadedClips; initial?: MotionScene; current?: string; archived?: string;
 }
 
 type LeaveRef = { leave: React.RefObject<(() => void) | null> };
@@ -89,14 +91,16 @@ function LoadedStudy({ id, current, archives, url, target, leave }: LeaveRef & {
       const study = edition.study;
       if (!study) throw Error('목록에 없는 운동입니다.');
       signal.throwIfAborted();
-      const clips = await Promise.all([
-        loadMotion(study.clips[0], edition.url, signal), loadMotion(study.clips[1], edition.url, signal),
-      ]);
+      // Always reopen saved scenes against both files of their pinned edition.
+      const palmUp = !restoring && supportsElbow(study) && target?.variant !== 1 &&
+        (!params.has('variant') || params.get('variant') === study.clips[0].manifestSha256);
+      const clips: LoadedClips = palmUp ? [await loadMotion(study.clips[0], edition.url, signal)]
+        : await Promise.all([loadMotion(study.clips[0], edition.url, signal), loadMotion(study.clips[1], edition.url, signal)]);
       signal.throwIfAborted();
       assertStudyStructureNotes(study, clips);
       const initial = restoring ? validateMotionScene(raw, study, clips) : undefined;
       const link = item === undefined && !target ? linkedSelection(study, clips, params) : undefined;
-      setPlayer({ study, clips, initial, target, link, current: item ?? undefined, archived: edition.archived });
+      setPlayer({ study, url: edition.url, clips, initial, target, link, current: item ?? undefined, archived: edition.archived });
     }
     load().catch(error => {
       if (signal.aborted) return;
@@ -107,14 +111,16 @@ function LoadedStudy({ id, current, archives, url, target, leave }: LeaveRef & {
   }, [id, current, archives, url, target, attempt]);
   if (player) return <StudyPlayer {...player} leave={leave} />;
   if (error) return <><div role="alert"><p>{error}</p><button onClick={() => setAttempt(attempt + 1)}>장면 다시 불러오기</button></div><Favorites /></>;
-  return <p role="status">두 운동의 3D 표면과 프레임을 확인하는 중…</p>;
+  return <p role="status">운동의 3D 표면과 프레임을 확인하는 중…</p>;
 }
 
-function StudyPlayer({ study, clips, initial, current, target, link, archived, leave }: PlayerProps & LeaveRef) {
+function StudyPlayer({ study, url, clips: initialClips, initial, current, target, link, archived, leave }: PlayerProps & LeaveRef) {
   const [frame, setFrame] = useState(initial?.frame ?? (target ? study.clips[target.variant].starts[target.phase] : 0));
   const [labels, setLabels] = useState(() => previousVisit()?.labels !== false);
   const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const { clips: available, show, loadPair, loading } = useStudyClips(study, url, initialClips, () => setPlaying(false));
+  const clips: MotionClip[] = available;
   const [variant, setVariant] = useState<0 | 1>(initial?.variant ?? link?.variant ?? target?.variant ?? 0);
   const [compare, setCompare] = useState(initial?.compare ?? false);
   const [display, setDisplay] = useState(initial?.display ?? allSolid);
@@ -132,7 +138,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
   const startView = study.initialView ?? (study.id === 'heel-raise' || study.id === 'squat' ? 'side' : 'back');
   const autoView = useRef<ViewPreset | null>(initial?.camera ? null : startView);
   const refs = [first, second] as const;
-  const motionBounds = useMemo(() => mergeBounds(clips[0].bounds, clips[1].bounds), [clips]);
+  const motionBounds = useMemo(() => clips.map(clip => clip.bounds).reduce(mergeBounds), [clips]);
   const frameBounds = useMemo(() => {
     if (!study.frameStructures) return;
     const ids = new Set(study.frameStructures);
@@ -144,7 +150,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
   const starts = study.clips[variant].starts;
   const lastFrame = master.frameCount - 1;
   const phase = phaseForFrame(starts, frame);
-  const otherFrame = (index: number) => matchingFrame(starts, master.frameCount, study.clips[index].starts, clips[index].frameCount, frame);
+  const otherFrame = (index: number, ready = clips) => matchingFrame(starts, master.frameCount, study.clips[index].starts, ready[index].frameCount, frame);
   const shown = compare ? [0, 1] as const : [variant];
   const structures = [...new Map(shown.flatMap(index => clips[index].structures).map(s => [s.id, s])).values()];
   const selection = structures.find(s => s.id === selected);
@@ -242,12 +248,12 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
     if (shown.some(index => refs[index].current?.outsideView(id))) zoom([id]);
   };
   const snapshot = () => {
-    const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [clips[0].identity, clips[1].identity],
+    const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [study.clips[0].identity, study.clips[1].identity],
         frame, variant, compare, selected, isolated, layers, muscleReference:muscleReference(atlasId,selection),
         ...(display.hidden.length || display.faded.length ? {
           display:{hidden:[...display.hidden].sort(), faded:[...display.faded].sort()},
         } : {}), camera: refs[variant].current?.camera() ?? camera.current };
-    return validateMotionScene(scene, study, clips);
+    return validateMotionScene(scene, study, available);
   };
   const leaveScene = () => {
     setPlaying(false);
@@ -298,6 +304,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
 
   return <>
     <div ref={room} className={'study-room' + (expanded ? ' expanded' : '')}>
+      {loading}
       <header className="room-heading">
         <div><p>{study.region}{archived && <strong> · 저장 당시 판본 · {archived.slice(0, 8)}</strong>}</p><h1>{study.label}</h1></div>
         <div className="room-actions">
@@ -313,17 +320,17 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
         <section className="room-stage" aria-label="운동 관찰">
           <div className="motion-controls" aria-label="운동 조건">
             {study.clips.map((source, index) => <button key={source.identity.clip} aria-pressed={!compare && index === variant}
-              onClick={() => {
+              onClick={() => show(index === 1, ready => {
                 rememberAngle();
-                if (index !== variant) { setPlaying(false); setFrame(otherFrame(index)); }
+                if (index !== variant) { setPlaying(false); setFrame(otherFrame(index, ready)); }
                 setCompare(false); setVariant(index === 0 ? 0 : 1);
-                if (!clips[index].structures.some(s => s.id === selected)) clearSelection();
-              }}>{source.label}</button>)}
-            <button aria-pressed={compare} onClick={() => {
+                if (!ready[index].structures.some(s => s.id === selected)) clearSelection();
+              })}>{source.label}</button>)}
+            <button aria-pressed={compare} onClick={() => show(true, () => {
               rememberAngle();
               if (compare && !clips[variant].structures.some(s => s.id === selected)) clearSelection();
               setCompare(!compare);
-            }}>두 조건 비교</button>
+            })}>두 조건 비교</button>
           </div>
           <div ref={viewers} tabIndex={-1} className={`motion-viewers${compare ? ' comparing' : ''}`}>
             {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
@@ -395,8 +402,8 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
       </div>
       <div className="room-tools">
         <div className="room-library">
-          <SceneQuestions study={study} clips={clips} variant={variant} selected={selected} phase={phase}
-            compare={compare} pause={() => setPlaying(false)} go={answer => {
+          <SceneQuestions study={study} clips={available} loadPair={loadPair} variant={variant} selected={selected} phase={phase}
+            compare={compare} pause={() => setPlaying(false)} go={answer => show(answer.variant === 1 || answer.kind === 'compare', ready => {
               setPlaying(false);
               setVariant(answer.variant);
               setFrame(study.clips[answer.variant].starts[answer.phase]);
@@ -404,14 +411,14 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
               setIsolated(false);
               setDisplay(allSolid);
               setLayers(allLayers);
-              const keepSelection = clips[answer.variant].structures.some(s => s.id === selected);
+              const keepSelection = ready[answer.variant].structures.some(s => s.id === selected);
               setSelected(answer.kind === 'structure' ? answer.structure : keepSelection ? selected : null);
               setJumpId(id => id + 1);
               const lesson = answer.kind === 'physiology'
                 && study.phases[answer.phase].lessons?.find(link => link.id === answer.lesson);
               if (lesson) setRequestedLesson({ ...lesson });
               else requestAnimationFrame(() => viewers.current?.scrollIntoView({ block: 'center' }));
-            }} />
+            })} />
           <p className="motion-observation">{study.observation}</p>
         </div>
         <div>

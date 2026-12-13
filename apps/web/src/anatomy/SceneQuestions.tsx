@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MotionClip, Study } from './motion';
+import type { LoadedClips, Study } from './motion';
 import { LESSONS, PHYSIOLOGY_SOURCES } from './physiology';
 import { readAnswer, type Answer, type SceneTarget } from './sceneAnswer';
 
@@ -10,7 +10,8 @@ const concepts = {
 };
 
 type Props = {
-  study: Study; clips: [MotionClip, MotionClip]; variant: 0 | 1; phase: number;
+  study: Study; clips: LoadedClips; variant: 0 | 1; phase: number;
+  loadPair?: (signal: AbortSignal) => Promise<LoadedClips>;
   selected: string | null; compare: boolean; pause: () => void; go: (target: SceneTarget) => void;
 };
 
@@ -26,7 +27,7 @@ function Explanation({ answer, study, clips, selected, go }: Pick<Props, 'study'
   </>;
   const phase = study.phases[answer.phase];
   const clip = study.clips[answer.variant];
-  const structure = answer.kind === 'structure' ? clips[answer.variant].structures.find(s => s.id === answer.structure) : null;
+  const structure = answer.kind === 'structure' ? clips[answer.variant]?.structures.find(s => s.id === answer.structure) : null;
   const linkedId = structure?.id ?? (answer.kind === 'phase' ? selected : null);
   const note = phase.structureNotes?.find(n => n.structureId === linkedId);
   const lesson = answer.kind === 'physiology' ? answer.lesson : null;
@@ -54,7 +55,7 @@ function Explanation({ answer, study, clips, selected, go }: Pick<Props, 'study'
   </>;
 }
 
-export function SceneQuestions({ study, clips, variant, phase, selected, compare, pause, go }: Props) {
+export function SceneQuestions({ study, clips, loadPair, variant, phase, selected, compare, pause, go }: Props) {
   const [question, setQuestion] = useState('');
   const [response, setResponse] = useState<{ key: string; answer: Answer; local: boolean }>();
   const [busy, setBusy] = useState(false);
@@ -62,7 +63,7 @@ export function SceneQuestions({ study, clips, variant, phase, selected, compare
   const pending = useRef<AbortController | null>(null);
   const panel = useRef<HTMLDetailsElement>(null);
   const key = JSON.stringify([study.id, variant, phase, selected, compare]);
-  const structure = clips[variant].structures.find(s => s.id === selected);
+  const structure = clips[variant]?.structures.find(s => s.id === selected);
   function reset() {
     pending.current?.abort();
     pending.current = null;
@@ -92,7 +93,11 @@ export function SceneQuestions({ study, clips, variant, phase, selected, compare
       if (result.status === 409) throw new Error('장면 버전이 다릅니다. 자료를 새로 불러오세요.');
       if (result.status === 429) throw new Error('다른 질문을 처리 중입니다. 잠시 후 다시 시도하세요.');
       if (!result.ok) throw new Error();
-      const answer = readAnswer(await result.json(), study, clips);
+      const value = await result.json();
+      controller.signal.throwIfAborted();
+      const available = value?.kind === 'structure' && value.variant === 1 && !clips[1] && loadPair
+        ? await loadPair(controller.signal) : clips;
+      const answer = readAnswer(value, study, available);
       if (pending.current === controller && !controller.signal.aborted) setResponse({ key, answer, local: true });
     } catch (e) {
       if (pending.current === controller) setError(e instanceof Error && e.constructor === Error

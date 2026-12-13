@@ -15,6 +15,7 @@ type XY = {x:number; y:number};
 export type Overlay = {
   reach?:{zone:string; tip:XY; goal:XY; avoid?:string};
   pin?:(XY & {left:boolean}); outside:boolean; wrist:XY; pivot:XY; track:string; flex:string; extend:string;
+  ticks:(XY & {value:number})[]; labelTicks:boolean;
   guide:XY[]; focus?:number; flat:boolean; covered:boolean; moving:boolean;
 };
 type ViewerState = { previewOnly?:boolean; reach?:Reach; guide?:AttachmentGuide; degrees:number; id:string; fade:boolean; preview:Direction | null };
@@ -189,6 +190,10 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
       wrist, pin, pivot:project(pose.pivot),
       outside:Math.min(wrist.x,wrist.y,width-wrist.x,height-wrist.y)<24,
       track:arc(1,min,max),
+      // Measure on the actual path, not halfway along its screen projection.
+      // Use neutral as reference for the two-sided wrist paths.
+      ticks:[min,min<0 ? 0 : (min+max)/2,max].map(value=>({...project(handle(value)),value})),
+      labelTicks:!kind && !hand && canDrag() && camera.zoom===1 && height>=230,
       flex:turn ? turnArrow(degrees,1) : kind ? arc(radius,Math.min((min+max)/2,degrees+padding),max) : hand ? arc(1.82,Math.min(5,degrees+3),max) : arc(.65,Math.min(53,degrees+5),73),
       extend:turn ? turnArrow(degrees,-1) : kind ? arc(radius,Math.max((min+max)/2,degrees-padding),min) : hand ? arc(1.82,Math.max(-5,degrees-3),min) : arc(.65,Math.max(22,degrees-5),2), flat, moving:dragging,
       covered: !!selected && !dragging && !fade && !visible,

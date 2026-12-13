@@ -19,7 +19,7 @@ If WebGL 2 is unavailable, direct joint manipulation renders the same 3D surface
 
 Drag the body to rotate it in the [anatomy explorer](http://127.0.0.1:5173/anatomy) or select a structure to zoom in. Use **구조 목록** (Structures) to search by name or area and **표시층** (Layers) to hide muscles or bones. The information button opens links to the detailed map and the calf and ankle explorer. The interface is in Korean.
 
-With compatible exercise data, **오른쪽 팔꿈치 움직이기** (Move right elbow) and **오른쪽 손목 움직이기** (Move right wrist) appear beside or below the body. Open the elbow, drag the wrist handle and release it, then tap the back of the upper arm or choose a muscle from the list. **전신으로** returns to the previous view. Search or use **운동 찾기** (Find exercises) for playback in other regions. Without WebGL 2 the full body is a reference image and supported joints remain interactive using CPU rendering.
+With compatible exercise data, **오른쪽 팔꿈치 움직이기** (Move right elbow) and **오른쪽 손목 움직이기** (Move right wrist) appear beside or below the body. The default side view of the elbow marks the midpoint (37.5°) and endpoint (75°) along the dotted path. These angles describe the model’s range of motion. Drag the wrist handle and release it, then tap the back of the upper arm or choose a muscle from the list. **전신으로** returns to the previous view. Search or use **운동 찾기** (Find exercises) for playback in other regions. Without WebGL 2 the full body is a reference image and supported joints remain interactive using CPU rendering.
 
 Use browser Back to close a joint opened from the home screen and Forward to reopen it. The page temporarily remembers the angle and selection for the default palm-up elbow pose. Reloading starts at the home screen.
 

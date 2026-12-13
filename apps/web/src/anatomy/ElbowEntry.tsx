@@ -75,6 +75,7 @@ type Cache = { current?: {study:Study; url?:URL; models:Partial<Record<0|1,Model
 export type ExplorePose = {angle:number; selected:string|null};
 interface Entry {
   visit?: { open: boolean; enter: () => void; close: () => void };
+  fromRegion?:boolean;
   preview?:ReactNode; explore?:boolean; resume?:ExplorePose; onPose?:(pose:ExplorePose)=>void;
   study:Study; url?:URL; clip?:MotionClip; second?:MotionClip; frame?:number; selected?:string | null;
   pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean; startReach?:boolean;
@@ -115,12 +116,13 @@ export function JointEntry(props:Entry) {
   </>;
 }
 
-function JointDialog({explore,resume,onPose,preview,autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
+function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,setError] = useState('');
   const [attempt,retry] = useState(0);
   const hand=supportsWrist(study);
   const exploreArm=explore && !hand;
+  const returnLabel=explore ? fromRegion ? '선택 부위로' : '전신으로' : preview ? '첫 화면으로' : '원래 장면으로';
   const joint=hand?'손목':'팔꿈치';
   const both = !hand && supportsNeutral(study);
   const [target,request] = useState<0|1>(other && both ? 1 : 0);
@@ -221,12 +223,12 @@ function JointDialog({explore,resume,onPose,preview,autoOpen,startReach,study,cl
   return <dialog ref={dialog} className="elbow-dialog" data-explore-arm={exploreArm || undefined} aria-label={joint+' 직접 움직이기'}
     onCancel={e=>{e.preventDefault();leave();}}>
     <header>
-      {exploreArm && <button onClick={leave}><ArrowLeft size={17} aria-hidden/>전신으로</button>}
+      {explore && <button onClick={leave}><ArrowLeft size={17} aria-hidden/>{returnLabel}</button>}
       <div><h2>오른쪽 {joint}</h2></div>
       <div className="joint-tools">
         {loadAvailable && <button className="load-toggle" aria-pressed={compare} onClick={toggleLoad}>
           <ArrowLeftRight size={16} aria-hidden/>부하 비교</button>}
-        {!exploreArm && <button onClick={leave}><ArrowLeft size={17}/>{explore ? '전신으로' : preview ? '첫 화면으로' : '원래 장면으로'}</button>}
+        {!explore && <button onClick={leave}><ArrowLeft size={17}/>{returnLabel}</button>}
       </div>
     </header>
     {!exploreArm && modes}
@@ -268,6 +270,7 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
   const label=(d:Direction)=>turn ? d==='flex'?'엎치기':'뒤치기' :
     tilt ? d==='flex'?'엄지 쪽':'새끼 쪽' : name(d);
   const movement=path ? degrees===0 ? turn?'시작':'중립' : turn?'엎침':label(degrees>0?'flex':'extend') : hand && degrees<0 ? '폄' : hand && !degrees ? '중립' : '굽힘';
+  const modelRange=tilt ? '새끼 '+Math.abs(min)+'° · 엄지 '+max+'°' : hand ? '양쪽 '+max+'°' : min+'~'+max+'°';
   const amount=path ? Math.abs(degrees)>0 && Math.abs(degrees)<.05 ? '0.1° 미만' : Number(Math.abs(degrees).toFixed(1))+'°' : hand ? wristAmount(degrees) : shown(degrees);
   const [id,setId] = useState(selected ?? '');
   const [fade,setFade] = useState(false);
@@ -305,6 +308,7 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
     setId(next); show(null); setHint(false);
   };
   const marker = useId();
+  const rangeId = useId();
   const controls = useRef<HTMLDivElement>(null);
   const lostGrip = explorer && !reach && !inspecting && overlay?.outside && !overlay.moving;
   function gestureHint() {
@@ -385,6 +389,15 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
               </>}
               {!reach && !overlay.flat && overlay.focus===undefined && <>
                 <path d={overlay.track} fill="none" stroke="#416a6788" strokeDasharray="3 5" strokeWidth="1.6"/>
+                <g className="joint-ticks">
+                  {overlay.ticks.map(({x,y,value},i)=>{
+                    if (Math.hypot(x-overlay.wrist.x,y-overlay.wrist.y)<30) return null;
+                    return <g key={value} transform={`translate(${x} ${y})`}>
+                      <circle r={i===1?4:5}/>
+                      {overlay.labelTicks && <text x={i===0?-11:11} y={i===1?12:4} textAnchor={i===0?'end':'start'}>{value}°</text>}
+                    </g>;
+                  })}
+                </g>
                 {directions.map(d=>{
                   if ((d==='flex' && degrees>=max-1e-8) || (d==='extend' && degrees<=min+1e-8)) return null;
                   const active=d===direction;
@@ -414,7 +427,7 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
               style={{left:overlay.pin.x,top:overlay.pin.y}}>{current[1]}</span>}
             {overlay.reach && reach && <HandHandle reach={reach} change={setGoal} point={overlay.reach.goal}/>}
             {!reach && overlay.focus===undefined && <div data-wrist="" aria-hidden={lostGrip || undefined} data-bone={hand && !direction} role="slider" aria-label={turn?'엄지 쪽 고리로 아래팔 회전 조절':tilt?'손을 끌어 손목 기울기 조절':hand?'손을 끌어 손목 굽힘과 폄 조절':'손목을 끌어 팔꿈치 굽힘 조절'} tabIndex={lostGrip?-1:0}
-              aria-valuenow={+degrees.toFixed(2)} aria-valuemin={min} aria-valuemax={max} aria-valuetext={movement+' '+amount}
+              aria-describedby={rangeId} aria-valuenow={+degrees.toFixed(2)} aria-valuemin={min} aria-valuemax={max} aria-valuetext={movement+' '+amount}
               style={{left:overlay.wrist.x,top:overlay.wrist.y}} onKeyDown={event=>{
                 const step=event.shiftKey?5:1;
                 const by:Record<string,number>={ArrowRight:step,ArrowUp:step,ArrowLeft:-step,ArrowDown:-step,Home:min-max,End:max-min};
@@ -428,7 +441,7 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
             aria-valuetext={movement+' '+amount} value={degrees} onChange={e=>change(e.currentTarget.valueAsNumber)}/>}
         </div>}
         {reach ? <HandReading result={reach.result}/> : <>
-        <div className="elbow-degree"><span>시작 자세에서</span><strong>{amount}</strong> {movement}</div>
+        <div className="elbow-degree"><span id={rangeId}>모형 범위 {modelRange}</span><strong>{amount}</strong> {movement}</div>
         {current && <div className="elbow-role">{direction ? label(direction)+(tilt?'으로 기울여요':'를 도와요') : turn ? part==='FJ3391'?'자뼈 고정':part==='FJ3349'?'노뼈 회전':'회전 중 위치 관찰' : hand ? '손뼈의 이동 경로' : '아래팔뼈의 이동 경로'}</div>}
         </>}
         <div className="elbow-zoom">

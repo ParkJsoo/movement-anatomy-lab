@@ -37,6 +37,8 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
 .elbow-stage { cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
 .elbow-stage:active { cursor:grabbing; }
 .elbow-arcs, .elbow-degree { pointer-events:none; }
+.joint-ticks { fill:#115e55; stroke:white; stroke-width:1.5; }
+.joint-ticks text { font-size:13px; font-weight:650; stroke-width:4; paint-order:stroke; }
 .elbow-stage [data-wrist] {
   position:absolute; transform:translate(-50%,-50%); border-radius:50%; width:46px; height:46px;
   display:grid; place-items:center; background:#0e6657e8; border:2px solid white; color:white;

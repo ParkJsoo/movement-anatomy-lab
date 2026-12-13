@@ -1,7 +1,7 @@
 import type { Reach, Goal } from './HandTarget';
 import { wristFlat } from './wristPath';
 import { wristFixed } from './wristPose';
-import { jointRenderer } from './jointRenderer';
+import { jointPixelRatio, jointRenderer } from './jointRenderer';
 import * as T from 'three';
 import { bindElbowInput } from './elbowInput';
 import type { AttachmentGuide } from './attachmentGuide';
@@ -44,15 +44,13 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
   const handle = (degrees:number)=>'handleAt' in pose ? pose.handleAt(degrees) : pose.rotate(pose.wrist,degrees);
   const scene = new T.Scene();
   const renderer = jointRenderer();
-  const detail = Math.min(1.75,window.devicePixelRatio);
-  renderer.setPixelRatio(detail);
+  const cpu=renderer.domElement.dataset.render==='cpu';
   renderer.domElement.setAttribute('aria-label',hand ? '오른쪽 손목과 아래팔' : turn ? '오른쪽 아래팔 회전' : index ? '오른쪽 팔꿈치와 엄지가 위에 가까운 아래팔' : '오른쪽 팔꿈치와 손바닥을 위로 향한 아래팔');
   host.prepend(renderer.domElement);
   const camera = new T.OrthographicCamera(-1,1,1,-1,1,5000);
-  const key = new T.DirectionalLight(0xfff9ec,2.2);
-  const rim = new T.DirectionalLight(0xf0fbff,1.4);
-  rim.position.set(300,500,-450);
-  scene.add(key, rim, new T.HemisphereLight(0xffffff,0x8a7b76,1.7));
+  const key = new T.DirectionalLight(0xfffbf5,2.85);
+  const rim = new T.DirectionalLight(0xeaf6ff,1.15);
+  scene.add(key, rim, new T.HemisphereLight(0xffffff,0x897770,1.05));
   const meshes = clip.structures.map(({id,layer}) => {
     const mesh = new T.Mesh(surface(clip,pose,id,initial.degrees),
       new T.MeshStandardMaterial({side:T.DoubleSide, roughness:.75}));
@@ -97,7 +95,8 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     camera.position.copy(target).addScaledVector(direction,1800);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    key.position.copy(direction).multiplyScalar(500).add(new T.Vector3(0,420,290));
+    key.position.set(.65,.9,1).applyQuaternion(camera.quaternion);
+    rim.position.set(-1,.45,-.45).applyQuaternion(camera.quaternion);
     camera.updateProjectionMatrix();
     flat = 'kind' in pose ? !projectedPath(pose,camera,width,height) :
       'limit' in pose ? wristFlat(pose,camera) : Math.abs(camera.getWorldDirection(new T.Vector3()).x)<.24;
@@ -223,6 +222,10 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     camera.zoom = T.MathUtils.clamp(camera.zoom*factor,.65,4);
     align(); schedule();
   }
+  function resolution() {
+    const ratio=jointPixelRatio(cpu,dragging,window.devicePixelRatio,width,height);
+    renderer.setDrawingBufferSize(width,height,ratio);
+  }
   function resize() {
     width = host.clientWidth; height = host.clientHeight;
     if (!width || !height) return;
@@ -230,7 +233,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     camera.left = -width*scale/2; camera.right = -camera.left;
     camera.top = height*scale/2; camera.bottom = -camera.top;
     if (closeUp) camera.zoom = jointZoom();
-    renderer.setSize(width,height);
+    resolution();
     align(); schedule();
   }
   const input = bindElbowInput(host,{
@@ -255,7 +258,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
       dragging = value;
       // Keep the original vertices and pointer coordinates. Limit only
       // the transient framebuffer while the hand is in motion.
-      renderer.setPixelRatio(value ? Math.min(detail,560/Math.max(width,height)) : detail);
+      resolution();
       schedule();
     },
     rotate(dx,dy) {
@@ -293,7 +296,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
       meshes.forEach(m=>m.material.dispose());
       ghosts.forEach(g=>g.material.dispose());
       renderer.dispose();
-      if ('forceContextLoss' in renderer) renderer.forceContextLoss();
+      if (renderer instanceof T.WebGLRenderer) renderer.forceContextLoss();
       renderer.domElement.remove();
     },
   };

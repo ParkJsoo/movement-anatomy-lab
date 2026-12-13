@@ -1,5 +1,5 @@
 import { allSolid, showSurface } from './surfaceDisplay';
-import { selectionOnMap, linkedSelection, rememberVisit, previousVisit, cameFrom } from './structureLinks';
+import { takeStudyReturn, selectionOnMap, linkedSelection, rememberVisit, previousVisit, cameFrom } from './structureLinks';
 import { atlasPath } from './atlas';
 import { Maximize, Minimize, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
@@ -158,6 +158,27 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
     viewers.current?.scrollIntoView({block:'nearest'});
   };
 
+  function showStage() {
+    const panel = viewers.current;
+    if (!panel) return;
+    panel.focus({ preventScroll:true });
+    panel.scrollIntoView({ block:'start', behavior:'instant' });
+  }
+  useEffect(() => {
+    // A restored document may come from the back-forward cache without remounting.
+    const restore = () => {
+      if (takeStudyReturn()) requestAnimationFrame(showStage);
+      else {
+        const top = previousVisit()?.scrollTop;
+        if (Number.isFinite(top)) window.scrollTo({top, behavior:'instant'});
+      }
+    };
+    restore();
+    const resume = (event: PageTransitionEvent) => { if (event.persisted) restore(); };
+    window.addEventListener('pageshow', resume);
+    return () => window.removeEventListener('pageshow', resume);
+  }, []);
+
   const rememberAngle = () => { camera.current = refs[variant].current?.camera() ?? camera.current; };
   useEffect(() => {
     // Refit preset views when a second pane narrows the viewport. Never overwrite
@@ -230,7 +251,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
   };
   const leaveScene = () => {
     setPlaying(false);
-    rememberVisit({ scene: snapshot(), labels });
+    rememberVisit({ scene: snapshot(), labels, scrollTop:window.scrollY });
   };
   useImperativeHandle(leave, () => leaveScene);
   const jumpTo = (selector: string) => {
@@ -304,7 +325,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
               setCompare(!compare);
             }}>두 조건 비교</button>
           </div>
-          <div ref={viewers} className={`motion-viewers${compare ? ' comparing' : ''}`}>
+          <div ref={viewers} tabIndex={-1} className={`motion-viewers${compare ? ' comparing' : ''}`}>
             {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
               {compare && <h2>{study.clips[index].label}</h2>}
               <AnatomyViewer asset={clips[index]} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} frameBounds={frameBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
@@ -369,7 +390,7 @@ function StudyPlayer({ study, clips, initial, current, target, link, archived, l
               selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
               pause={() => setPlaying(false)} />
           </section>
-          <ExerciseTopics study={study} selected={selection} pause={() => setPlaying(false)} />
+          <ExerciseTopics onReturn={showStage} study={study} selected={selection} pause={() => setPlaying(false)} />
         </div>
       </div>
       <div className="room-tools">

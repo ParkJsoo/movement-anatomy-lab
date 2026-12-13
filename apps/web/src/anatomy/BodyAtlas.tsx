@@ -4,7 +4,7 @@ import { depthFocus, depthGroups, depthView, type Depth } from './muscleDepth';
 import { allSolid, showSurface, validDisplay } from './surfaceDisplay';
 import { DisplayControls } from './DisplayControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cameFrom, previousVisit, rememberVisit, studiesFor } from './structureLinks';
+import { returnToStudy, cameFrom, previousVisit, rememberVisit, studiesFor } from './structureLinks';
 import { BODY_GROUPS } from './bodyAreas';
 import { atlasPath, areas, displayName, focusFor, initialArea, validCamera, type AtlasCamera, type Area, type Surface } from './atlas';
 import { AtlasView } from './AtlasView';
@@ -186,7 +186,7 @@ export default function BodyAtlas() {
 
   return <div className="anatomy-app atlas">
     <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
-      {fromStudy ? <button onClick={() => history.back()}>운동으로 돌아가기</button>
+      {fromStudy ? <button onClick={returnToStudy}>운동으로 돌아가기</button>
         : <a href="/anatomy">탐색 홈</a>}</header>
     <main>
       {topic ? <ConditionGuide key={topic.id} topic={topic} returnToMap={fromMap} choose={fromMap ? next => {

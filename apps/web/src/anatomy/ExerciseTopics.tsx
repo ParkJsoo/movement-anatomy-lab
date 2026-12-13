@@ -19,8 +19,8 @@ export function relatedTopics(study: Pick<Study, 'bodyAreas'> & Partial<Pick<Stu
     .sort((a,b) => Number(includesStructure(b, selected)) - Number(includesStructure(a, selected)));
 }
 
-export function ExerciseTopics({ study, selected, pause }: {
-  study: Study; selected?: { id: string; name: string }; pause: () => void;
+export function ExerciseTopics({ study, selected, pause, onReturn }: {
+  study: Study; selected?: { id: string; name: string }; pause: () => void; onReturn?: () => void;
 }) {
   const [topic, setTopic] = useState<Condition | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -48,7 +48,7 @@ export function ExerciseTopics({ study, selected, pause }: {
       onClose={event => { if (!event.currentTarget.open) setTopic(null); }}>
       {topic && <>
         <ConditionGuide key={topic.id} topic={topic} related={related} choose={setTopic}
-          close={() => dialog.current?.close()} />
+          close={() => { dialog.current?.close(); onReturn?.(); }} />
         <footer><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html" target="_blank" rel="noreferrer">BodyParts3D</a>
           {' '}© The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
           <p>4.0 축소 모델의 일부를 변환하고 설명용 조직이나 형태 변화를 추가했습니다. 표면 간격과 부착 경계를 측정할 수 없습니다.</p>

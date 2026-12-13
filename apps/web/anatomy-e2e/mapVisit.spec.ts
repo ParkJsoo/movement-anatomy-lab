@@ -55,4 +55,6 @@ test('부위에서 연 운동과 상단 지도를 오갈 때 해제된 선택과
   await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2,{timeout:20_000});
   await expect(select).toHaveValue('');
   await expect(page.getByRole('slider')).toHaveValue('39');
+  await expect(page.locator('.motion-view canvas').first()).toBeInViewport({ratio:0.9});
+  await expect(page.getByRole('slider')).toBeInViewport();
 });

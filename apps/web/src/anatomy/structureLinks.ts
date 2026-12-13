@@ -72,3 +72,19 @@ export function cameFrom(path: string) {
   const ref = new URL(document.referrer);
   return ref.origin === location.origin && ref.pathname === path;
 }
+
+// Only an explicit return requests a jump to the model. Referrers omit
+// fragments (including public phase links). Keep the flag local to the tab.
+const returnFlag = 'movement-anatomy.return-stage';
+export function returnToStudy() {
+  try { sessionStorage.setItem(returnFlag, document.referrer); } catch { /* storage disabled */ }
+  history.back();
+}
+
+export function takeStudyReturn() {
+  try {
+    const from = sessionStorage.getItem(returnFlag);
+    sessionStorage.removeItem(returnFlag);
+    return from === location.href.split('#')[0];
+  } catch { return false; }
+}

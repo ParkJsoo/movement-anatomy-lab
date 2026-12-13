@@ -122,3 +122,39 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
   .elbow-degree { left:8px; }
   .elbow-degree span { font-size:10px; }
 }
+
+.joint-paths { display:flex; align-items:center; gap:6px; padding:0 20px 12px; }
+.joint-paths span { margin-left:8px; color:#44645d; font-size:13px; }
+.joint-paths button[aria-pressed=true],.attachment-info button[aria-pressed=true] {
+  color:white; background:#135d50;
+}
+.joint-paths button[aria-pressed=true]:hover,.attachment-info button[aria-pressed=true]:hover {
+  background:#104e43;
+}
+.attachment-info button { width:100%; }
+.attachment-info>div { padding:9px 11px; background:#f7f6ee; border-radius:10px; margin-top:6px; }
+.attachment-info b { display:inline-block; border-radius:50%; background:#202a38; color:#ffdb82; width:20px; text-align:center; }
+.attachment-info small { font-size:12px; color:#44504e; }
+@media(max-width:920px) {
+  .joint-paths { padding:0 10px 8px; flex-wrap:wrap; }
+  .joint-paths button { flex:1; }
+  .joint-paths span { flex-basis:100%; margin:0; font-size:12px; }
+  .attachment-info { order:-1; }
+}
+.attachment-control {
+  position:absolute; bottom:8px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:10px; width:min(94%,360px);
+  padding:5px 10px; background:#fffffff2; border-radius:12px; border:1px solid var(--line);
+}
+.attachment-control input { flex:1; min-width:0; height:44px; accent-color:var(--green); }
+.attachment-info button.attachment-point { justify-content:start; font-size:13px; padding:4px 6px; margin-bottom:5px; }
+.attachment-point span { margin-left:auto; font-size:12px; color:#0d6555; }
+
+/* Keep the grab plane fixed as notes and attachment controls expand. */
+@media(min-width:921px) {
+  .elbow-work {
+    position:sticky; top:72px; align-self:start;
+    height:clamp(500px,calc(96dvh - 180px),840px);
+  }
+  .elbow-figure { min-height:0; }
+}

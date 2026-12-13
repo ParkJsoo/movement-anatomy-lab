@@ -2,6 +2,7 @@ import type { MotionClip } from './motion';
 
 export interface AttachmentGuide {
   indices: number[];
+  partners: readonly [string,string];
   start: string;
   end: string;
   detail: string;
@@ -21,6 +22,17 @@ const labels = new Map<string, [string, string, string]>([
   ['FJ1489', ['위팔뼈 가쪽', '셋째 손허리뼈 바닥', '손등 쪽에서 중지 방향으로 이어지는 힘줄이에요.']],
   ['FJ1490', ['위팔뼈 가쪽', '둘째 손허리뼈 바닥', '손등 쪽에서 검지 방향으로 이어지는 힘줄이에요.']],
   ['FJ1472', ['위팔뼈 가쪽', '다섯째 손허리뼈 바닥', '손등 쪽에서 새끼손가락 방향으로 이어져요. 자뼈에서 시작하는 부분은 생략했어요.']],
+]);
+
+// Counterpart surfaces for the two patches. Some heads meet a shared
+// tendon represented on another muscle, rather than a bone.
+const partners = new Map<string, readonly [string,string]>([
+  ['FJ1478',['FJ3384','FJ3349']], ['FJ1512',['FJ3384','FJ1478']],
+  ['FJ1486',['FJ3368','FJ3391']], ['FJ1487',['FJ3368','FJ3349']],
+  ['FJ1477',['FJ3368','FJ3391']], ['FJ1496',['FJ3368','FJ3352']],
+  ['FJ1473',['FJ3368','FJ3382']], ['FJ1518',['FJ3391','FJ1473']],
+  ['FJ1489',['FJ3368','FJ3354']], ['FJ1490',['FJ3368','FJ3352']],
+  ['FJ1472',['FJ3368','FJ3358']],
 ]);
 
 type Route = [count: number, path: number[]];
@@ -136,9 +148,10 @@ export function attachmentGuide(
 ): AttachmentGuide | null {
   const route = editions.get(clip.identity.asset)?.get(id);
   const label = labels.get(id);
-  if (!route || !label) return null;
+  const pair = partners.get(id);
+  if (!route || !label || !pair) return null;
   const part = clip.structures.find(item => item.id === id);
   if (!part || part.count !== route[0] || (part.layer !== 'deep' && part.layer !== 'superficial')) return null;
   const [start, end, detail] = label;
-  return { indices: route[1].slice(), start, end, detail };
+  return { indices: route[1].slice(), partners:pair, start, end, detail };
 }

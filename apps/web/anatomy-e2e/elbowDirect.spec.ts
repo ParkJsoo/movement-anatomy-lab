@@ -98,6 +98,10 @@ test('두 조건 비교·원래 구조·재생 위치와 저장본을 보존한�
   await open.click();
   await expect(button('엄지 위에 가까움')).toHaveAttribute('aria-pressed','true');
   await expect(select).toHaveValue('FJ1487');
+  await button('아래팔 돌리기').click();
+  await expect(handle).toHaveAttribute('aria-valuenow','0');
+  await button('굽힘·폄').click();
+  await expect(button('엄지 위에 가까움')).toHaveAttribute('aria-pressed','true');
   await expect(handle).toHaveAttribute('aria-valuenow','37.5');
   await handle.press('Home');
   await select.selectOption('FJ3391');
@@ -164,8 +168,11 @@ test('두 손 방향 전환은 각도와 시점을 유지하고 실패·취소 �
   await thumb.click();
   await expect(dialog.getByRole('alert')).toContainText('버전');
   await expect(palm).toHaveAttribute('aria-pressed','true');
-  await button('전환 취소').click();
+  await button('아래팔 돌리기').click();
   await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await button('굽힘·폄').click();
+  await expect(palm).toHaveAttribute('aria-pressed','true');
+  await expect(handle).toHaveAttribute('aria-valuenow','70');
   let finish!:()=>void;
   const wait=new Promise<void>(r=>{finish=r;});
   await page.route('**/motion.bin',async r=>{await wait;await r.abort();},{times:1});

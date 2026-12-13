@@ -42,8 +42,11 @@ describe('직접 조작 표면 경로', () => {
 
   it('다른 갈래와 만나는 끝을 뼈 부착점으로 안내하지 않는다', () => {
     const short = attachmentGuide(clip(palm, 'FJ1512', 1851), 'FJ1512')!;
+    expect(short.partners).toEqual(['FJ3384','FJ1478']);
+    expect(attachmentGuide(clip(palm,'FJ1478',2552),'FJ1478')?.partners).toEqual(['FJ3384','FJ3349']);
     expect(short.end).toContain('긴갈래');
     const ulnar = attachmentGuide(clip(wrist, 'FJ1518', 1427), 'FJ1518')!;
+    expect(ulnar.partners).toEqual(['FJ3391','FJ1473']);
     expect(ulnar.end).toContain('위팔갈래');
     expect(ulnar.detail).toContain('콩알뼈');
   });

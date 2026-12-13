@@ -1,3 +1,4 @@
+import { jointRenderer } from './jointRenderer';
 import * as T from 'three';
 import { bindElbowInput } from './elbowInput';
 import type { ElbowPose } from './elbowPose';
@@ -28,9 +29,10 @@ function surface(clip: Pick<MotionClip,'structures'>, pose: ElbowPose, id:string
   return geometry;
 }
 
-export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: ElbowPose, initial:ViewerState, events: Events) {
+export type JointView = {yaw:number; pitch:number; offset:T.Vector3; zoom:number; closeUp:boolean};
+export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: ElbowPose, initial:ViewerState, events: Events, previous?:JointView) {
   const scene = new T.Scene();
-  const renderer = new T.WebGLRenderer({ antialias:true, alpha:true });
+  const renderer = jointRenderer();
   const detail = Math.min(1.75,window.devicePixelRatio);
   renderer.setPixelRatio(detail);
   renderer.domElement.setAttribute('aria-label','오른쪽 팔꿈치와 손바닥을 위로 향한 아래팔');
@@ -163,16 +165,24 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     }, zoom,
   });
   function lost(event:Event) { event.preventDefault(); events.lost(); }
-  renderer.domElement.addEventListener('webglcontextlost',lost);
+  const lossEvent=renderer.domElement.dataset.render==='cpu' ? 'contextlost' : 'webglcontextlost';
+  renderer.domElement.addEventListener(lossEvent,lost);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-  resize(); view('side');
+  resize();
+  if (previous) {
+    yaw=previous.yaw; pitch=previous.pitch; closeUp=previous.closeUp;
+    target.copy(pose.pivot).add(previous.offset);
+    camera.zoom=closeUp ? jointZoom() : previous.zoom;
+    align(); schedule();
+  } else view('side');
   return {
-    view, zoom,
+    snapshot:():JointView=>({yaw,pitch,closeUp,offset:target.clone().sub(pose.pivot),zoom:camera.zoom}),
+    view, zoom, cpu:renderer.domElement.dataset.render==='cpu',
     update(next:ViewerState) { state=next; schedule(); },
     dispose() {
       input(); observer.disconnect(); cancelAnimationFrame(pending);
-      renderer.domElement.removeEventListener('webglcontextlost',lost);
+      renderer.domElement.removeEventListener(lossEvent,lost);
       scene.traverse(object => {
         if (object instanceof T.Mesh) object.geometry.dispose();
       });

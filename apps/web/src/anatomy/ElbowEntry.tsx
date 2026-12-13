@@ -1,8 +1,10 @@
+import { renderFailure, type RenderFailure } from './webgl';
+import { RenderRecovery } from './RenderRecovery';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Hand, Minus, Plus, RotateCcw } from 'lucide-react';
 import { createElbowPose, supportsElbow, type ElbowPose } from './elbowPose';
-import { elbowViewport, type Direction, type Overlay, type View } from './elbowViewport';
+import { elbowViewport, type Direction, type JointView, type Overlay, type View } from './elbowViewport';
 import { loadMotion, type MotionClip, type Study } from './motion';
 import { atlasFor } from './structureLinks';
 import './elbow.css';
@@ -110,8 +112,10 @@ function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
   const [hover,setHover] = useState<Direction|null>(null);
   const [hint,setHint] = useState(false);
   const [overlay,setOverlay] = useState<Overlay>();
-  const [error,setError] = useState(false);
+  const [error,setError] = useState<RenderFailure|null>(null);
+  const [cpu,setCpu] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  const camera = useRef<JointView>(undefined);
   const runtime = useRef<ReturnType<typeof elbowViewport> | null>(null);
   const [part,,direction,note,reference] = parts.find(([key])=>key===id) ?? parts[0];
   const pick = (next:string)=>{ setId(next); show(null); setHint(false); };
@@ -126,11 +130,12 @@ function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
     if (error) return;
     try {
       const instance = elbowViewport(host.current!,asset,pose,state,{
-        change:value=>{show(null);change(value);},pick,hint:()=>setHint(true), overlay:setOverlay,lost:()=>setError(true),
-      });
+        change:value=>{show(null);change(value);},pick,hint:()=>setHint(true), overlay:setOverlay,lost:()=>{ setOverlay(undefined); setError('lost'); },
+      },camera.current);
+      setCpu(instance.cpu);
       runtime.current = instance;
-      return ()=>{ instance.dispose(); runtime.current=null; };
-    } catch { setError(true); }
+      return ()=>{ camera.current=instance.snapshot(); instance.dispose(); runtime.current=null; };
+    } catch (e) { setError(renderFailure(e)); }
   },[asset,pose,error]);
   useLayoutEffect(()=>{ runtime.current?.update(state); },[degrees,part,preview,fade,hover]);
   function view(preset:View) {
@@ -141,8 +146,8 @@ function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
     change(value=>clamp(Math.round(value*10+by*10)/10));
   }
   if (error) return <div role="alert" className="elbow-message">
-    <p>3D 화면을 열 수 없어요. 원래 장면은 그대로 유지됩니다.</p>
-    <button onClick={()=>setError(false)}>3D 다시 시도</button>
+    <RenderRecovery reason={error} retry={()=>setError(null)} />
+    <p>원래 장면은 그대로 유지됩니다.</p>
   </div>;
   return <div className="elbow-grid" ref={controls}>
     <div className="elbow-work">
@@ -214,6 +219,11 @@ function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
       <button className="elbow-fade" aria-pressed={fade} onClick={()=>setFade(!fade)}>
         {fade?'주변 구조 원래대로':overlay?.covered?'선택한 구조 찾기 · 주변 흐리기':'주변 구조 흐리기'}
       </button>
+      {cpu && <details className="cpu-mode">
+        <summary>CPU로 3D 표시 중</summary>
+        WebGL 2를 사용할 수 없어 같은 모형을 CPU로 그려요. 조명이 단순해지고 동작이 느릴 수 있어요.
+        Chrome 설정의 시스템에서 그래픽 가속 사용 여부를 확인해 보세요.
+      </details>}
       <p className="elbow-limits">끝 자세 버튼으로 옅은 뼈를 따로 볼 수 있어요. 굵은 화살표는 근육이 돕는 방향을 나타내요. 힘이나 근활성도는 측정하지 않아요. 어깨와 아래팔의 회전은 고정되며 +75°는 이 모형에서 준비한 범위예요.</p>
     </section>
   </div>;

@@ -94,3 +94,4 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
   .elbow-panel label { order:-1; }
   .elbow-panel select { margin-top:2px; }
 }
+.cpu-mode summary { cursor:pointer; font-weight:600; padding:8px 0; color:var(--green); }

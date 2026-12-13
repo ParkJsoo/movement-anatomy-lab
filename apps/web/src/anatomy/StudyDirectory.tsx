@@ -1,11 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { BODY_GROUPS, STATIC_SURFACES } from './bodyAreas';
-import { atlasPath } from './atlas';
+import { atlasPath, type Surface } from './atlas';
+import { findSurfaces, indexSurfaces } from './atlasSearch';
+import { studiesFor } from './structureLinks';
 import { conditions } from './conditions';
 import { loadPreview, type Study } from './motion';
 import { Search, ChevronRight } from 'lucide-react';
 
 export const studyPath = '/anatomy/studies';
+
+declare const __ATLAS_NAMES__: Omit<Surface, 'fit'>[];
+const surfaceIndex = indexSurfaces(__ATLAS_NAMES__);
 
 const aliases = new Map([
   ['heel-raise', '카프레이즈 카프레이스 calf raise'], ['elbow-flexion', '암컬 바이셉스컬 이두컬 biceps curl'],
@@ -70,7 +75,9 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
   const term = compact(query);
   const matches = (...names: string[]) => names.some(name => compact(name).includes(term));
   const regions = areaNames.filter(a => matches(a.label) || term === compact(a.group) || (term === '하지' && a.group === '골반·하지'));
-  const exercises = studies.filter(s => !term || matches(s.label, s.region, s.id, aliases.get(s.id) ?? '',
+  const surfaces = term ? findSurfaces(surfaceIndex, query) : [];
+  const linked = new Set(surfaces.flatMap(({item}) => studiesFor(studies, item.id).map(match => match.study)));
+  const exercises = studies.filter(s => !term || linked.has(s) || matches(s.label, s.region, s.id, aliases.get(s.id) ?? '',
     ...s.clips.map(c => c.label)) || regions.some(a => s.bodyAreas?.includes(a.id)));
   const injuries = term ? conditions.filter(c => matches(c.title, c.location, c.overlay, topicAliases.get(c.id) ?? '') ||
     regions.some(a => a.id === c.area)) : [];
@@ -84,7 +91,7 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     </div>
     {byExercise ? <>
       <label className="exercise-search"><Search size={20} aria-hidden />
-        <input type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 부위, 부상 검색" value={query}
+        <input type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 근육, 뼈, 부위, 부상 검색" value={query}
           onChange={event => setQuery(event.target.value)} />
       </label>
       <p className="exercise-count" role="status">{term && !exercises.length && !injuries.length

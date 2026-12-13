@@ -30,7 +30,7 @@ const framing: Record<Area, [number,number,number,number,boolean?]> = {
 export function initialArea(query: string | null): Area {
   return areas.find(area => area.id === query)?.id ?? 'all';
 }
-export function displayName(surface: Surface) {
+export function displayName(surface: Pick<Surface, 'side' | 'label'>) {
   return (surface.side === 'left' ? '왼쪽 ' : surface.side === 'right' ? '오른쪽 ' : '') + surface.label;
 }
 export function focusFor(area: Area, left: boolean): Focus {

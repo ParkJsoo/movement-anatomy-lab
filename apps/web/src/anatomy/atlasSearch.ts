@@ -50,7 +50,7 @@ const synonyms = new Map(Object.entries({
 }));
 const compact = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s·()_–-]/g, '');
 
-export function indexSurfaces(items: Surface[]) {
+export function indexSurfaces<T extends Omit<Surface, 'fit'>>(items: T[]) {
   return items.map(item => {
     const region = areas.find(a => a.id === item.area)!.label;
     const side = item.side === 'left' ? ['왼쪽', '왼', '좌측', 'left'] :
@@ -69,7 +69,7 @@ export function indexSurfaces(items: Surface[]) {
   });
 }
 
-export function findSurfaces(index: ReturnType<typeof indexSurfaces>, query: string) {
+export function findSurfaces<T extends { terms: string[] }>(index: T[], query: string) {
   const exact = compact(query);
   if (!exact) return [];
   if (/^(?:왼쪽|왼|좌측|오른쪽|오른|우측|left|right)?(?:[ctl]|척추|경추|흉추|요추|목뼈|등뼈|허리뼈|갈비뼈|늑골)\d+$/.test(exact))

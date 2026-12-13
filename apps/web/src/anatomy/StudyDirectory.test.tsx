@@ -49,6 +49,23 @@ describe('부위와 운동 탐색', () => {
     find('');
     expect(screen.getAllByRole('link')).toHaveLength(4);
   });
+  it('전신 지도 이름과 구용어 검색은 쪽과 판본이 일치하는 운동만 찾는다', () => {
+    const rows = ['FJ1478', 'FJ1418', 'FJ1420', 'FJ1478'].map((id, i) => {
+      const row = study('example' + i, '연결 운동 ' + i);
+      row.clips[0].atlasIndex = { manifestSha256: (i === 3 ? 'b' : 'a').repeat(64), links: { [id]:id } };
+      return row;
+    });
+    render(<StudyDirectory studies={rows} />);
+    const find = (value: string) => {
+      fireEvent.change(screen.getByRole('searchbox'), {target:{value}});
+      return screen.queryAllByRole('link').map(link => link.getAttribute('href'));
+    };
+    for (const query of ['상완이두근', '오른쪽 위팔두갈래근 긴갈래', 'biceps brachii'])
+      expect(find(query)).toEqual(['/anatomy/studies?study=example0']);
+    expect(find('왼쪽 상완이두근')).toEqual([]);
+    expect(find('대둔근')).toEqual(['/anatomy/studies?study=example1']);
+    expect(find('작은볼기근')).toEqual(['/anatomy/studies?study=example2']);
+  });
   it('운동 카탈로그를 읽지 못해도 지도와 부상 안내를 찾는다', () => {
     render(<StudyDirectory studies={[]} />);
     expect(screen.getByRole('button', { name: '운동으로 보기' })).toBeDisabled();

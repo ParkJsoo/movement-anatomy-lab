@@ -1,0 +1,220 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, Hand, Minus, Plus, RotateCcw } from 'lucide-react';
+import { createElbowPose, supportsElbow, type ElbowPose } from './elbowPose';
+import { elbowViewport, type Direction, type Overlay, type View } from './elbowViewport';
+import { loadMotion, type MotionClip, type Study } from './motion';
+import { atlasFor } from './structureLinks';
+import './elbow.css';
+
+const biceps = '팔꿈치를 굽히는 데 관여해요. 아래팔을 뒤치는 데도 쓰이지만 여기서는 손 방향이 고정돼요.';
+const parts = [
+  ['FJ1478','위팔두갈래근 긴갈래','flex',biceps,'biceps-brachii'],
+  ['FJ1512','위팔두갈래근 짧은갈래','flex',biceps,'biceps-brachii'],
+  ['FJ1486','위팔근','flex','위팔뼈와 자뼈 사이에 있어요. 아래팔을 어느 쪽으로 돌려도 팔꿈치를 굽히는 데 관여해요.','brachialis'],
+  ['FJ1487','위팔노근','flex','위팔에서 노뼈 쪽으로 이어져 팔꿈치를 굽히는 데 관여해요.','brachioradialis'],
+  ['FJ1477','위팔세갈래근 가쪽갈래','extend','위팔 뒤에서 자뼈 쪽으로 이어져 굽힌 팔꿈치를 펴는 데 관여해요.','triceps-brachii'],
+  ['FJ3391','자뼈',null,'새끼손가락 쪽 아래팔뼈예요. 위팔뼈는 고정되고 자뼈와 노뼈가 함께 움직여요.'],
+  ['FJ3349','노뼈',null,'엄지손가락 쪽 아래팔뼈예요. 이 모형에서는 자뼈와 함께 움직여요.'],
+] as const;
+const name = (d: Direction) => d === 'flex' ? '굽히기' : '펴기';
+const directions:Direction[] = ['extend','flex'];
+const shown = (degrees:number) => {
+  if (degrees > 1e-8 && degrees < .05) return '0.1° 미만';
+  if (degrees < 75-1e-8 && degrees >= 74.95) return '74.9° 초과';
+  return '+' + Number(degrees.toFixed(1)) + '°';
+};
+const clamp = (value:number) => Math.max(0,Math.min(75,value));
+
+export function elbowSelection(study:Study, ids:string[]) {
+  return parts.find(([id])=>ids.includes(id) && atlasFor(study.clips[0],id) === id)?.[0];
+}
+
+type Model = {asset:Pick<MotionClip,'structures'>; pose:ElbowPose};
+type Cache = { current?: {study:Study; url?:URL; model:Model} };
+interface Entry {
+  study:Study; url?:URL; clip?:MotionClip; frame?:number; selected?:string | null;
+  pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean;
+}
+export function ElbowEntry(props:Entry) {
+  const cache = useRef<Cache['current']>(undefined);
+  // A native fullscreen exit must not recreate the portal and reset the pose.
+  const [mount,setMount] = useState<Element|null>(()=>props.autoOpen ? document.body : null);
+  if (!supportsElbow(props.study) || (!props.url && !props.clip)) return null;
+  return <>
+    <button className="elbow-entry" aria-haspopup="dialog" onClick={() => {props.pause?.(); setMount(document.fullscreenElement ?? document.body);}}>
+      <Hand size={17} aria-hidden />팔꿈치 직접 움직이기
+    </button>
+    {mount && createPortal(<ElbowDialog {...props} cache={cache} close={()=>{setMount(null); props.onReturn?.();}} />, mount)}
+  </>;
+}
+
+function ElbowDialog({study,clip,url,frame=0,selected,close,other,cache}:Entry & {close:()=>void; cache:Cache}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [error,setError] = useState('');
+  const [attempt,retry] = useState(0);
+  const [model,setModel] = useState<Model>();
+  useLayoutEffect(()=>{
+    const node = dialog.current!;
+    node.showModal();
+    return ()=>node.close();
+  },[]);
+  useEffect(()=>{
+    const controller = new AbortController();
+    const signal = controller.signal;
+    async function prepare() {
+      // Retain only the checked poses and topology while this entry is mounted.
+      if (cache.current?.study === study && cache.current.url === url) {
+        setModel(cache.current.model);
+        return;
+      }
+      const asset = clip ?? await loadMotion(study.clips[0],url!,signal);
+      if (signal.aborted) return;
+      const ready = {asset:{structures:asset.structures},pose:createElbowPose(asset)};
+      cache.current = {study,url,model:ready};
+      setModel(ready);
+    }
+    prepare().catch(e=>{
+      if (!signal.aborted) setError(e instanceof Error ? e.message : '자료를 열 수 없습니다.');
+      controller.abort();
+    });
+    return ()=>controller.abort();
+  },[clip,study,url,attempt]);
+  function leave() {
+    // Consume a direct link synchronously, before search can unmount the entry.
+    dialog.current?.close();
+    close();
+  }
+  return <dialog ref={dialog} className="elbow-dialog" aria-label="팔꿈치 직접 움직이기"
+    onCancel={e=>{e.preventDefault();leave();}}>
+    <header>
+      <div><h2>오른쪽 팔꿈치</h2><span>손바닥 위</span></div>
+      <button onClick={leave}><ArrowLeft size={17}/>원래 장면으로</button>
+    </header>
+    {other && <p className="elbow-other">직접 조작은 손바닥 위 조건으로 열었어요. 돌아가면 원래 손 방향과 자세가 복원돼요.</p>}
+    {error ? <div className="elbow-message" role="alert"><p>{error}</p>
+      <button onClick={()=>{setError(''); retry(n=>n+1);}}>자료 다시 불러오기</button></div> :
+      model ? <ElbowStudio {...model} initial={model.pose.angleAt(frame)} selected={selected} /> :
+      <p className="elbow-message" role="status">오른쪽 팔꿈치의 뼈와 근육을 불러오는 중…</p>}
+    <footer>{study.attributions.map(a=><span key={a.source}><a href={a.source} target="_blank" rel="noreferrer">{a.credit}</a>
+      {' · '}<a href={a.licenseUrl} target="_blank" rel="noreferrer">{a.license}</a> </span>)}· 모형의 뼈 회전과 근육 표면을 각도에 맞춰 재구성했습니다.</footer>
+  </dialog>;
+}
+
+type StudioProps = Model & {initial:number; selected?:string|null};
+function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
+  const [degrees,change] = useState(initial);
+  const [id,setId] = useState(selected ?? '');
+  const [fade,setFade] = useState(false);
+  const [preview,show] = useState<Direction|null>(null);
+  const [hover,setHover] = useState<Direction|null>(null);
+  const [hint,setHint] = useState(false);
+  const [overlay,setOverlay] = useState<Overlay>();
+  const [error,setError] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const runtime = useRef<ReturnType<typeof elbowViewport> | null>(null);
+  const [part,,direction,note,reference] = parts.find(([key])=>key===id) ?? parts[0];
+  const pick = (next:string)=>{ setId(next); show(null); setHint(false); };
+  const marker = useId();
+  const controls = useRef<HTMLDivElement>(null);
+  function selectPart(next:string) {
+    pick(next);
+    if (host.current && host.current.getBoundingClientRect().top < 0) controls.current?.scrollIntoView({ block:'start' });
+  }
+  const state = {degrees,id:part,fade,preview:hover ?? preview};
+  useLayoutEffect(()=>{
+    if (error) return;
+    try {
+      const instance = elbowViewport(host.current!,asset,pose,state,{
+        change:value=>{show(null);change(value);},pick,hint:()=>setHint(true), overlay:setOverlay,lost:()=>setError(true),
+      });
+      runtime.current = instance;
+      return ()=>{ instance.dispose(); runtime.current=null; };
+    } catch { setError(true); }
+  },[asset,pose,error]);
+  useLayoutEffect(()=>{ runtime.current?.update(state); },[degrees,part,preview,fade,hover]);
+  function view(preset:View) {
+    setHint(false); show(null); runtime.current?.view(preset);
+  }
+  function adjust(by:number) {
+    show(null);
+    change(value=>clamp(Math.round(value*10+by*10)/10));
+  }
+  if (error) return <div role="alert" className="elbow-message">
+    <p>3D 화면을 열 수 없어요. 원래 장면은 그대로 유지됩니다.</p>
+    <button onClick={()=>setError(false)}>3D 다시 시도</button>
+  </div>;
+  return <div className="elbow-grid" ref={controls}>
+    <div className="elbow-work">
+      <div className="elbow-figure">
+        <div className="elbow-stage" ref={host} data-ready={!!overlay}>
+          {overlay && <>
+            <svg aria-hidden className="elbow-arcs">
+              {!overlay.flat && <>
+                <path d={overlay.track} fill="none" stroke="#416a6788" strokeDasharray="3 5" strokeWidth="1.6"/>
+                {directions.map(d=>{
+                  if ((d==='flex' && degrees>=75-1e-8) || (d==='extend' && degrees<=1e-8)) return null;
+                  const active=d===direction;
+                  const color=active?'#007465':'#496960';
+                  const key=marker+d;
+                  return <g key={d} data-direction={d}>
+                    <defs><marker id={key} viewBox="0 0 10 10" markerWidth={active?15:11} markerHeight={active?15:11}
+                      markerUnits="userSpaceOnUse" orient="auto" refX="9" refY="5"><path d="M0 0L10 5L0 10Z" fill={color}/></marker></defs>
+                    <path d={overlay[d]} fill="none" strokeWidth={active?4.5:2} stroke={color} markerEnd={'url(#'+key+')'}/>
+                  </g>;
+                })}
+              </>}
+              <circle cx={overlay.pivot.x} cy={overlay.pivot.y} r="4" fill="#284c43" stroke="white" strokeWidth="2"/>
+            </svg>
+            <div data-wrist="" role="slider" aria-label="손목을 끌어 팔꿈치 굽힘 조절" tabIndex={0}
+              aria-valuenow={+degrees.toFixed(2)} aria-valuemin={0} aria-valuemax={75} aria-valuetext={'시작 자세에서 '+shown(degrees)+' 더 굽힘'}
+              style={{left:overlay.wrist.x,top:overlay.wrist.y}} onKeyDown={event=>{
+                const step=event.shiftKey?5:1;
+                const by:Record<string,number>={ArrowRight:step,ArrowUp:step,ArrowLeft:-step,ArrowDown:-step,Home:-75,End:75};
+                if (Object.hasOwn(by,event.key)) { event.preventDefault(); adjust(by[event.key]); }
+              }}><Hand size={20} aria-hidden /></div>
+          </>}
+        </div>
+        <div className="elbow-degree"><span>시작 자세에서</span><strong>{shown(degrees)}</strong> 굽힘</div>
+        <div className="elbow-role">{direction ? name(direction)+'를 도와요' : '아래팔뼈의 이동 경로'}</div>
+        <div className="elbow-zoom">
+          <button aria-label="모형 확대" onClick={()=>runtime.current?.zoom(1.22)}><Plus size={18}/></button>
+          <button aria-label="모형 축소" onClick={()=>runtime.current?.zoom(1/1.22)}><Minus size={18}/></button>
+        </div>
+        {(hint || overlay?.flat) && <button className="elbow-hint" onClick={()=>view('side')}>이 각도에선 끌기 어려워요 · 옆에서 조작</button>}
+      </div>
+      <div className="elbow-views">
+        <button onClick={()=>view('side')}><RotateCcw size={15}/>옆에서 조작</button>
+        <button onClick={()=>view('oblique')}>비스듬히</button>
+        <button onClick={()=>view('back')}>뒤</button>
+        <button onClick={()=>view('joint')}>관절 확대</button>
+      </div>
+    </div>
+    <section className="elbow-panel" aria-label="팔꿈치 조절">
+      <p className="elbow-instruction">손목 고리·근육·아래팔뼈를 끌어 보세요. <br/>빈 곳을 끌면 시점이 돌아가요.</p>
+      <div className="elbow-steps">
+        <button onClick={()=>adjust(-1)} disabled={degrees<=1e-8}>−1° 펴기</button>
+        <button onClick={()=>{change(0); show(null);}}>시작 자세</button>
+        <button onClick={()=>adjust(1)} disabled={degrees>=75-1e-8}>+1° 굽히기</button>
+      </div>
+      <label>같은 자세에서 구조 바꾸기
+        <select aria-label="팔꿈치 구조 선택" value={part} onChange={e=>selectPart(e.target.value)}>
+          {parts.map(([id,title])=><option key={id} value={id}>{title}</option>)}
+        </select>
+      </label>
+      <div className="elbow-actions">
+        {directions.map(d=><button key={d} aria-pressed={preview===d}
+          onPointerEnter={e=>{if(e.pointerType==='mouse') setHover(d);}} onPointerLeave={()=>setHover(null)}
+          onClick={()=>{setHover(null);show(preview===d ? null : d);}} className={direction===d?'assists':''}>
+          {name(d)} 끝 {d==='flex'?'+75°':'0°'}</button>)}
+      </div>
+      <div className="elbow-description" aria-live="polite">
+        <p>{note} {reference && <a href={'https://rad.uw.edu/muscle-atlas/'+reference} target="_blank" rel="noreferrer">근거 ↗</a>}</p>
+      </div>
+      <button className="elbow-fade" aria-pressed={fade} onClick={()=>setFade(!fade)}>
+        {fade?'주변 구조 원래대로':overlay?.covered?'선택한 구조 찾기 · 주변 흐리기':'주변 구조 흐리기'}
+      </button>
+      <p className="elbow-limits">끝 자세 버튼으로 옅은 뼈를 따로 볼 수 있어요. 굵은 화살표는 근육이 돕는 방향을 나타내요. 힘이나 근활성도는 측정하지 않아요. 어깨와 아래팔의 회전은 고정되며 +75°는 이 모형에서 준비한 범위예요.</p>
+    </section>
+  </div>;
+}

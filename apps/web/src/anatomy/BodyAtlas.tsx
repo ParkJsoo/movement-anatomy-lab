@@ -1,3 +1,5 @@
+import { ElbowEntry, elbowSelection } from './ElbowEntry';
+import { supportsElbow } from './elbowPose';
 import { MuscleAttachment } from './MuscleAttachment';
 import { DepthControls } from './DepthControls';
 import { depthFocus, depthGroups, depthView, type Depth } from './muscleDepth';
@@ -27,6 +29,7 @@ export default function BodyAtlas() {
     (new URLSearchParams(location.search).has('structure') || new URLSearchParams(location.search).get('from') === 'study');
   const [query, setQuery] = useState('');
   const { catalog, error, retry } = useStudies();
+  const elbow = catalog?.studies.find(supportsElbow);
   const [area, setArea] = useState(() => initialArea(new URLSearchParams(location.search).get('area')));
   const [focus, setFocus] = useState(() => focusFor(area, false));
   const [items, setItems] = useState<Surface[]>([]);
@@ -249,6 +252,9 @@ export default function BodyAtlas() {
                 }
               }} />
             </>}
+            {elbow && selected.side === 'right' && elbowSelection(elbow,[selected.id]) &&
+              <ElbowEntry study={elbow} url={catalog?.url} selected={selected.id}
+                onReturn={()=>document.querySelector('.atlas-canvas')?.scrollIntoView({block:'center'})} />}
             <MuscleAttachment id={selected.id} />
             {catalog && <section className="surface-exercises" aria-label="선택한 구조가 표시되는 운동">
               <h2>이 구조가 보이는 운동</h2>

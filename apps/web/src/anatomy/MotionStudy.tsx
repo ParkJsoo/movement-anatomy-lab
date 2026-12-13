@@ -1,3 +1,4 @@
+import { ElbowEntry } from './ElbowEntry';
 import { supportsElbow } from './elbowPose';
 import { useStudyClips } from './useStudyClips';
 import { allSolid, showSurface } from './surfaceDisplay';
@@ -169,6 +170,11 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     if (!panel) return;
     panel.focus({ preventScroll:true });
     panel.scrollIntoView({ block:'start', behavior:'instant' });
+    const parent = room.current;
+    if (parent?.classList.contains('expanded')) {
+      const header = parent.querySelector('.room-heading');
+      if (header) parent.scrollTop -= Math.ceil(header.getBoundingClientRect().height);
+    }
   }
   useEffect(() => {
     // A restored document may come from the back-forward cache without remounting.
@@ -331,6 +337,9 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               if (compare && !clips[variant].structures.some(s => s.id === selected)) clearSelection();
               setCompare(!compare);
             })}>두 조건 비교</button>
+            {supportsElbow(study) && <ElbowEntry study={study} clip={clips[0]} selected={selected}
+              frame={variant === 0 ? frame : otherFrame(0)} other={variant !== 0}
+              pause={()=>setPlaying(false)} onReturn={showStage} />}
           </div>
           <div ref={viewers} tabIndex={-1} className={`motion-viewers${compare ? ' comparing' : ''}`}>
             {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>

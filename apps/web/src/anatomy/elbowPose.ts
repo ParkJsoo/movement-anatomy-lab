@@ -102,8 +102,14 @@ export function createElbowPose(clip: MotionClip) {
   const samples = new Map(clip.structures.map(({ id }) =>
     [id, Array.from({ length: muscles.has(id) ? peak + 1 : 1 }, (_, i) => read(id, i))]));
 
+  return sampledPose(samples, angles, new Vector3(count ? x / count : start.x, py, pz));
+}
+
+// Do not close over read() or its full playback buffer in the pose cache.
+function sampledPose(samples: Map<string, Float32Array[]>, angles: number[], pivot: Vector3) {
+  const {y:py,z:pz} = pivot;
   return {
-    pivot: new Vector3(count ? x / count : start.x, py, pz),
+    pivot,
     wrist: center(samples.get(lunate)![0]),
     angleAt(frame: number) {
       if (!Number.isInteger(frame) || frame < 0 || frame >= angles.length) throw Error('없는 팔꿈치 자세입니다.');

@@ -248,13 +248,17 @@ test('운동에서 부상 모형을 열고 닫을 때 멈춘 비교 장면이 �
   await dialog.getByRole('combobox').selectOption('plantar');
   await expect(dialog.getByRole('slider')).toHaveValue('0');
   await button('운동으로 돌아가기').click();
-  await expect(trigger).toBeFocused();
+  // Explicit return takes the user back to the paused scene. Escape dismisses in place.
+  await expect(page.locator('.motion-viewers')).toBeFocused();
+  await expect(page.locator('.motion-view canvas').first()).toBeInViewport({ratio:0.9});
+  await expect(page.getByRole('slider')).toBeInViewport();
   await expect(button('전체화면 닫기')).toHaveAttribute('aria-pressed','true');
   expect(await save()).toEqual(before);
   await trigger.click();
   await expect(dialog.getByRole('combobox')).toHaveValue('achilles');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
   expect(await save()).toEqual(before);
 });
 

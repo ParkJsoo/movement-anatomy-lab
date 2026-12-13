@@ -66,7 +66,14 @@ body:has(.topic-modal[open]) { overflow:hidden; }
   .room-stage .comparing { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
   .room-stage .comparing h2 { font-size:14px; padding:8px 4px 0; }
   .room-stage .comparing .anatomy-viewer-note { display:none; }
-  .room-stage .comparing .mesh-pin span { font-size:11px; }
+  /* The shared selection name is already below the two narrow canvases. */
+  .room-stage .comparing .mesh-pin span { display:none; }
+  .room-stage .comparing .mesh-pin i { background:none; box-shadow:none; }
+  .room-stage .comparing .mesh-pin.pin-covered::after {
+    content:'표시 지점 가려짐'; position:absolute; top:6px; left:6px;
+    padding:4px; color:#435950; background:white; border:1px dashed #80968b;
+    border-radius:6px; font-size:11px;
+  }
   .room-stage .comparing .motion-view > p { padding:6px; font-size:12px; }
   .room-rail, .expanded .room-rail, .room-tools { grid-template-columns:minmax(0,1fr); }
   .room-tools, .room-rail, .room-grid { gap:10px; }

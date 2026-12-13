@@ -1,6 +1,6 @@
 import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
 import { bindTap } from './bindTap';
-import { meshPin, obstructed } from './MeshPin';
+import { meshPin, visiblePoint } from './MeshPin';
 import { StillImage } from './StillImage';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { PhaseStill } from './PhaseStill';
@@ -133,8 +133,6 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       const size = bounds.getSize(new THREE.Vector3());
       const pin = meshPin(container);
       cleanups.push(() => pin.dispose());
-      const point = new THREE.Vector3();
-      const centerOfSelection = new THREE.Vector3();
       const renderedPoses = new Map<string, number>();
       const setPose = (id: string, mesh: THREE.Mesh) => {
         const pose = latest.current.pose ?? 0;
@@ -167,17 +165,9 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           const id = latest.current.selected;
           const mesh = id && meshes.get(id);
           if (motion && mesh && mesh.visible && latest.current.showLabel) {
-            // Attach to an actual vertex near the middle of the selected surface.
-            const positions = mesh.geometry.getAttribute('position');
-            mesh.geometry.boundingBox!.getCenter(centerOfSelection);
-            let nearest = 0, distance = Infinity;
-            for (let i = 0; i < positions.count; i++) {
-              const d = point.fromBufferAttribute(positions, i).distanceToSquared(centerOfSelection);
-              if (d < distance) { nearest = i; distance = d; }
-            }
-            point.fromBufferAttribute(positions, nearest).applyMatrix4(mesh.matrixWorld);
-            pin.show(motion.structures.find(s => s.id === id)!.name, point, camera, 'full',
-              obstructed(point, camera, [mesh], [...meshes.values()]));
+            const point = visiblePoint(mesh, camera, [...meshes.values()]);
+            const anchor = point ?? mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+            pin.show(motion.structures.find(s => s.id === id)!.name, anchor, camera, 'full', !point);
           } else pin.hide();
           canvas.dataset.triangles = String(renderer!.info.render.triangles);
         });

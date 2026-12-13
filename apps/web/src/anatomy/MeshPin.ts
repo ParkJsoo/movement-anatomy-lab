@@ -1,4 +1,61 @@
-import { Raycaster, Vector2, Vector3, type Mesh, type Camera, type Group, type Object3D } from 'three';
+import { Matrix4, Raycaster, Vector2, Vector3, type Mesh, type Camera, type Group, type Object3D } from 'three';
+
+// Probe the actual near surface, not the centre of a box or a point on the
+// far side. A screen-space search works for both rigid and deforming meshes.
+export function visiblePoint(mesh: Mesh, camera: Camera, obstacles: Mesh[]): Vector3 | null {
+  if (!mesh.visible) return null;
+  const opaque = obstacles.filter(other => other !== mesh && other.visible &&
+    !Array.isArray(other.material) && other.material.visible && other.material.opacity === 1);
+  const ray = new Raycaster();
+  const screen = new Vector2();
+  const probe = (x: number, y: number) => {
+    ray.setFromCamera(screen.set(x, y), camera);
+    ray.far = Infinity;
+    const hit = ray.intersectObject(mesh, false)[0];
+    if (!hit || Math.abs(hit.point.clone().project(camera).z) > 1) return null;
+    ray.far = hit.distance - .001;
+    return opaque.some(other => ray.intersectObject(other, false).length) ? null : hit.point;
+  };
+  const transform = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+  const p = new Vector3();
+  const positions = mesh.geometry.getAttribute('position');
+  let left = Infinity, right = -Infinity, top = -Infinity, bottom = Infinity;
+  for (let i = 0; i < positions.count; i++) {
+    p.fromBufferAttribute(positions, i).applyMatrix4(transform);
+    left = Math.min(left, p.x); right = Math.max(right, p.x);
+    top = Math.max(top, p.y); bottom = Math.min(bottom, p.y);
+  }
+  left = Math.max(-1, left); right = Math.min(1, right);
+  top = Math.min(1, top); bottom = Math.max(-1, bottom);
+  if (right <= left || top <= bottom) return null;
+  const centre = probe((left + right) / 2, (bottom + top) / 2);
+  if (centre) return centre;
+
+  // In each occupied tile choose a projected triangle centre. This keeps the
+  // ray count bounded and avoids repeatedly testing empty space on thin tendons.
+  const cells = new Map<number, { x: number; y: number; distance: number }>();
+  const indices = mesh.geometry.index;
+  const get = (i: number) => p.fromBufferAttribute(positions, indices ? indices.getX(i) : i);
+  const point = new Vector3();
+  for (let i = 0; i + 2 < (indices?.count ?? positions.count); i += 3) {
+    point.copy(get(i)).add(get(i+1)).add(get(i+2)).multiplyScalar(1/3).applyMatrix4(transform);
+    if (Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) > 1) continue;
+    const u = 3 * (point.x - left) / (right - left);
+    const v = 3 * (point.y - bottom) / (top - bottom);
+    const col = Math.min(2, Math.floor(u)), row = Math.min(2, Math.floor(v));
+    const key = 3 * row + col;
+    // Bias edge cells outward to find a small exposed strip beside a covering muscle.
+    const distance = (1.5 + (col - 1) * 1.3 - u) ** 2 + (1.5 + (row - 1) * 1.3 - v) ** 2;
+    if (distance < (cells.get(key)?.distance ?? Infinity)) cells.set(key, { x:point.x, y:point.y, distance });
+  }
+  for (const key of [4,3,5,1,7,0,2,6,8]) {
+    const sample = cells.get(key);
+    if (!sample) continue;
+    const hit = probe(sample.x, sample.y);
+    if (hit) return hit;
+  }
+  return null;
+}
 
 // An opaque surface in front of the anchor can hide the selected tissue.
 // Test the near surface of the tissue itself, even if its anchor is on its far side.

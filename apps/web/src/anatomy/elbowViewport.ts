@@ -1,3 +1,5 @@
+import { wristFlat, type WristPath } from './wristPath';
+import { wristFixed } from './wristPose';
 import { jointRenderer } from './jointRenderer';
 import * as T from 'three';
 import { bindElbowInput } from './elbowInput';
@@ -18,7 +20,7 @@ type Events = {
   overlay:(o:Overlay)=>void; lost:()=>void;
 };
 
-function surface(clip: Pick<MotionClip,'structures'>, pose: ElbowPose, id:string, degrees:number) {
+function surface(clip: Pick<MotionClip,'structures'>, pose: ElbowPose | WristPath, id:string, degrees:number) {
   const info = clip.structures.find(s => s.id === id)!;
   const geometry = new T.BufferGeometry();
   const vertices = new Float32Array(info.count * 3);
@@ -30,12 +32,15 @@ function surface(clip: Pick<MotionClip,'structures'>, pose: ElbowPose, id:string
 }
 
 export type JointView = {yaw:number; pitch:number; offset:T.Vector3; zoom:number; closeUp:boolean};
-export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: ElbowPose, initial:ViewerState, events: Events, previous?:JointView, index:0|1=0) {
+export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: ElbowPose | WristPath, initial:ViewerState, events: Events, previous?:JointView, index:0|1=0) {
+  const hand = 'handleAt' in pose;
+  const min = hand ? -pose.limit : 0, max = hand ? pose.limit : 75;
+  const handle = (degrees:number)=>hand ? pose.handleAt(degrees) : pose.rotate(pose.wrist,degrees);
   const scene = new T.Scene();
   const renderer = jointRenderer();
   const detail = Math.min(1.75,window.devicePixelRatio);
   renderer.setPixelRatio(detail);
-  renderer.domElement.setAttribute('aria-label',index ? '오른쪽 팔꿈치와 엄지가 위에 가까운 아래팔' : '오른쪽 팔꿈치와 손바닥을 위로 향한 아래팔');
+  renderer.domElement.setAttribute('aria-label',hand ? '오른쪽 손목과 아래팔' : index ? '오른쪽 팔꿈치와 엄지가 위에 가까운 아래팔' : '오른쪽 팔꿈치와 손바닥을 위로 향한 아래팔');
   host.prepend(renderer.domElement);
   const camera = new T.OrthographicCamera(-1,1,1,-1,1,5000);
   const key = new T.DirectionalLight(0xfff9ec,2.2);
@@ -50,9 +55,9 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     scene.add(mesh);
     return mesh;
   });
-  const fixed = new Set(['FJ3384','FJ3362','FJ3368']);
+  const fixed = hand ? wristFixed : new Set(['FJ3384','FJ3362','FJ3368']);
   // Only the two end poses of the moving bones share this camera.
-  const ghosts = ([0,75] as const).map(deg => {
+  const ghosts = [min,max].map(deg => {
     const material = new T.MeshLambertMaterial({ color:0x568780, transparent:true, depthWrite:false });
     const group = new T.Group();
     for (const {id,layer} of clip.structures) {
@@ -67,6 +72,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
   let closeUp = false;
   function jointZoom() {
     // Leave room for the wrist control along the full arc on narrow screens.
+    if (hand) return Math.min(2.55,Math.min(width,height)*camera.top*2/height/345);
     return Math.min(2.55, Math.min(width,height) * camera.top * 2 / height / 485);
   }
   const target = pose.pivot.clone();
@@ -83,9 +89,9 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     return {x:(p.x+1)*width/2, y:(1-p.y)*height/2};
   }
   function arc(radius:number, from:number, to:number) {
-    const point = pose.pivot.clone().lerp(pose.wrist,radius);
+
     return Array.from({length:25}, (_,n) => {
-      const p = project(pose.rotate(point,from+(to-from)*n/24));
+      const p = project(pose.pivot.clone().lerp(handle(from+(to-from)*n/24),radius));
       return (n ? 'L' : 'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);
     }).join(' ');
   }
@@ -109,16 +115,17 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     }
     rendered = degrees;
     for (const {group,deg,material} of ghosts) {
-      group.visible = !dragging && Math.abs(deg-degrees) > .01 && (!preview || (preview === 'flex') === (deg === 75));
+      group.visible = !dragging && Math.abs(deg-degrees) > .01 && (!preview || (preview === 'flex') === (deg === max));
       material.opacity = preview ? .42 : .20;
     }
     renderer.render(scene,camera);
-    const flat = Math.abs(camera.getWorldDirection(new T.Vector3()).x) < .24;
+    const flat = hand ? wristFlat(pose,camera) : Math.abs(camera.getWorldDirection(new T.Vector3()).x) < .24;
     const selected = meshes.find(m=>m.name===id)!;
     events.overlay({
-      wrist:project(pose.rotate(pose.wrist,degrees)), pivot:project(pose.pivot),
-      track:arc(1,0,75), flex:arc(.65,Math.min(53,degrees+5),73),
-      extend:arc(.65,Math.max(22,degrees-5),2), flat, moving:dragging,
+      wrist:project(handle(degrees)), pivot:project(pose.pivot),
+      track:arc(1,min,max),
+      flex:hand ? arc(1.82,Math.min(5,degrees+3),max) : arc(.65,Math.min(53,degrees+5),73),
+      extend:hand ? arc(1.82,Math.max(-5,degrees-3),min) : arc(.65,Math.max(22,degrees-5),2), flat, moving:dragging,
       covered: !dragging && !fade && !visiblePoint(selected,camera,meshes),
     });
   }
@@ -128,7 +135,8 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     yaw = preset === 'back' ? -Math.PI/2 : preset === 'oblique' ? .66 : 0;
     target.copy(pose.pivot);
     closeUp = preset === 'joint';
-    if (closeUp) target.lerp(pose.rotate(pose.wrist,37.5),.37);
+    if (hand) target.add(new T.Vector3(0,closeUp?-55:45,18));
+    else if (closeUp) target.lerp(handle(37.5),.37);
     else target.add(new T.Vector3(0,-32,110));
     camera.zoom = closeUp ? jointZoom() : 1;
     align(); schedule();
@@ -141,7 +149,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
   function resize() {
     width = host.clientWidth; height = host.clientHeight;
     if (!width || !height) return;
-    const scale = Math.max(865/height, 706/width);
+    const scale = hand ? Math.max(560/height,395/width) : Math.max(865/height, 706/width);
     camera.left = -width*scale/2; camera.right = -camera.left;
     camera.top = height*scale/2; camera.bottom = -camera.top;
     if (closeUp) camera.zoom = jointZoom();

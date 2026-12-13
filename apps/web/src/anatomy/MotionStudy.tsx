@@ -1,4 +1,5 @@
-import { ElbowEntry } from './ElbowEntry';
+import { supportsWrist } from './wristPose';
+import { JointEntry } from './ElbowEntry';
 import { supportsElbow, supportsNeutral } from './elbowPose';
 import { useStudyClips } from './useStudyClips';
 import { allSolid, showSurface } from './surfaceDisplay';
@@ -337,8 +338,8 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               if (compare && !clips[variant].structures.some(s => s.id === selected)) clearSelection();
               setCompare(!compare);
             })}>두 조건 비교</button>
-            {supportsElbow(study) && <ElbowEntry study={study} clip={clips[0]} second={clips[1]} url={url} selected={selected}
-              frame={variant === 0 || supportsNeutral(study) ? frame : otherFrame(0)} other={variant !== 0}
+            {(supportsElbow(study) || supportsWrist(study)) && <JointEntry study={study} clip={clips[0]} second={clips[1]} url={url} selected={selected}
+              frame={variant === 0 || supportsNeutral(study) || supportsWrist(study) ? frame : otherFrame(0)} other={variant !== 0}
               pause={()=>setPlaying(false)} onReturn={showStage} />}
           </div>
           <div ref={viewers} tabIndex={-1} className={`motion-viewers${compare ? ' comparing' : ''}`}>

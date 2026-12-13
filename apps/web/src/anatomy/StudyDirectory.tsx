@@ -1,4 +1,6 @@
-import { ElbowEntry, elbowSelection } from './ElbowEntry';
+import { wristSelection } from './wristParts';
+import { supportsWrist } from './wristPose';
+import { JointEntry, elbowSelection } from './ElbowEntry';
 import { supportsElbow } from './elbowPose';
 import { useEffect, useId, useRef, useState } from 'react';
 import { BODY_GROUPS, STATIC_SURFACES } from './bodyAreas';
@@ -73,7 +75,7 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     BODY_GROUPS.find(group => group.areas.some(area => STATIC_SURFACES[area.id])) ??
     BODY_GROUPS[0]
   ).id);
-  const [direct,setDirect] = useState(()=>new URLSearchParams(location.search).get('joint') === 'elbow');
+  const [direct,setDirect] = useState(()=>new URLSearchParams(location.search).get('joint'));
   const [query, setQuery] = useState('');
   const term = compact(query);
   const matches = (...names: string[]) => names.some(name => compact(name).includes(term));
@@ -84,6 +86,15 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     ...s.clips.map(c => c.label)) || regions.some(a => s.bodyAreas?.includes(a.id)));
   const elbow = exercises.find(supportsElbow);
   const part = elbow && elbowSelection(elbow, surfaces.map(({item})=>item.id));
+  const wrist = exercises.find(supportsWrist);
+  const handPart = wrist && wristSelection(wrist,surfaces.map(({item})=>item.id));
+  function finish() {
+    if (!direct) return;
+    setDirect(null);
+    const address = new URL(location.href);
+    address.searchParams.delete('joint');
+    history.replaceState(history.state,'',address);
+  }
   const injuries = term ? conditions.filter(c => matches(c.title, c.location, c.overlay, topicAliases.get(c.id) ?? '') ||
     regions.some(a => a.id === c.area)) : [];
   const areaPanel = useId();
@@ -102,15 +113,12 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
       <p className="exercise-count" role="status">{term && !exercises.length && !injuries.length
         ? '일치하는 항목이 없습니다. 다른 운동명이나 부위를 검색하세요.'
         : '운동 ' + exercises.length + '개' + (term ? ' · 부상과 증상 ' + injuries.length + '개' : '')}</p>
-      {elbow && (!term || part || matches(elbow.label,aliases.get(elbow.id) ?? '')) &&
-        <ElbowEntry study={elbow} url={catalogUrl} selected={part}
-          autoOpen={direct} onReturn={()=>{
-            if (!direct) return;
-            setDirect(false);
-            const address = new URL(location.href);
-            address.searchParams.delete('joint');
-            history.replaceState(history.state,'',address);
-          }} />}
+      <div className="joint-entries">
+        {elbow && (!term || part || matches(elbow.label,aliases.get(elbow.id) ?? '')) &&
+          <JointEntry study={elbow} url={catalogUrl} selected={part} autoOpen={direct==='elbow'} onReturn={finish} />}
+        {wrist && (!term || handPart || matches(wrist.label,'손목 폄','wrist')) &&
+          <JointEntry study={wrist} url={catalogUrl} selected={handPart} autoOpen={direct==='wrist'} onReturn={finish} />}
+      </div>
       {exercises.length > 0 && <ExerciseLinks studies={exercises} catalogUrl={catalogUrl} />}
       {injuries.length > 0 && <section className="injury-results"><h2>부상과 증상</h2>
         {injuries.map(topic => <a key={topic.id} href={atlasPath + '?condition=' + topic.id}>{topic.title}</a>)}

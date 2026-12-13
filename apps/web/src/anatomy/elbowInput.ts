@@ -1,9 +1,11 @@
+import { wristDrag, type WristPath } from './wristPath';
+import { wristFixed } from './wristPose';
 import { Raycaster, Vector2, Vector3, type Mesh, type OrthographicCamera } from 'three';
 import type { ElbowPose } from './elbowPose';
 
 interface ElbowInput {
   camera: OrthographicCamera;
-  pose: ElbowPose;
+  pose: ElbowPose | WristPath;
   meshes: Mesh[];
   angle: () => number;
   setAngle: (degrees: number) => void;
@@ -25,6 +27,7 @@ const ndc = (p: Vector2, rect: DOMRect) => new Vector2(
 // displacement onto that plane, also when grabbing a muscle away from the wrist.
 function arc(api: ElbowInput, rect: DOMRect, origin: Vector2, point: Vector3) {
   const { camera, pose } = api;
+  if ('handleAt' in pose) return wristDrag(pose,camera,rect,origin,api.angle(),api.setAngle);
   const axis = new Vector3(point.x, pose.pivot.y, pose.pivot.z);
   const pixels = point.clone().project(camera).sub(axis.clone().project(camera));
   if (Math.abs(camera.getWorldDirection(new Vector3()).x) < .24 ||
@@ -64,15 +67,16 @@ export function bindElbowInput(host: HTMLElement, api: ElbowInput): () => void {
     const target = event.target as Element;
     const moving = false;
     api.camera.updateMatrixWorld();
-    const wrist = () => api.pose.rotate(api.pose.wrist, api.angle());
+    const wrist = () => 'handleAt' in api.pose ? api.pose.handleAt(api.angle()) : api.pose.rotate(api.pose.wrist, api.angle());
     if (target.closest('[data-wrist]')) return { start, moving, change: arc(api, rect, start, wrist()) };
     const caster = new Raycaster();
     caster.setFromCamera(ndc(start, rect), api.camera);
     const pickable = api.meshes.filter(m => m.visible && !Array.isArray(m.material) && m.material.opacity > .15);
     const hit = caster.intersectObjects(pickable, false)[0];
-    if (!hit || fixed.has(hit.object.name)) return { start, moving };
+    const hand = 'handleAt' in api.pose;
+    if (!hit || (hand ? wristFixed : fixed).has(hit.object.name)) return { start, moving };
     const id = hit.object.name;
-    const selected = muscles.has(id) || forearm.has(id) ? id : undefined;
+    const selected = hand || muscles.has(id) || forearm.has(id) ? id : undefined;
     const point = muscles.has(id) ? wrist() : hit.point;
     return { start, moving, selected, change: arc(api, rect, start, point) };
   }

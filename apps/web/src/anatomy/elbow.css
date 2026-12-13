@@ -4,7 +4,9 @@
   padding:9px 15px; border-radius:10px; font-size:14px; font-weight:650;
 }
 .anatomy-app button.elbow-entry:hover:not(:disabled) { background:#0b483c; }
-.exercise-count + .elbow-entry { margin-bottom:14px; }
+.joint-entries { display:flex; gap:8px; flex-wrap:wrap; }
+.joint-entries:not(:empty) { margin-bottom:14px; }
+@media(max-width:540px){ .joint-entries .elbow-entry { flex:auto; } }
 body:has(.elbow-dialog[open]) { overflow:hidden; }
 .elbow-dialog {
   --ink:#123d36; --line:#d5e2da; --green:#096b5b; color:var(--ink);
@@ -45,7 +47,7 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
 .elbow-degree span { display:block; }
 .elbow-degree strong { color:var(--green); font-size:30px; font-variant-numeric:tabular-nums; letter-spacing:-.05em; }
 .elbow-zoom { position:absolute; top:12px; right:12px; display:grid; gap:4px; }
-.elbow-dialog button.elbow-hint { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:max-content; max-width:96%; }
+.elbow-dialog button.elbow-hint { align-self:center; margin:4px auto 0; max-width:96%; }
 .elbow-views, .elbow-actions, .elbow-steps { display:flex; gap:6px; }
 .elbow-views { padding:8px; justify-content:center; }
 .elbow-panel { padding:18px 22px; display:flex; flex-direction:column; gap:15px; align-items:stretch; }
@@ -107,4 +109,16 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
   .hand-options { padding:0 10px 8px; }
   .hand-options small { flex-basis:100%; margin:0; font-size:12px; }
   .hand-options button { flex:1; white-space:nowrap; }
+}
+
+[data-joint="wrist"] [data-wrist] {
+  background:#12625180; border-color:#fff; box-shadow:0 0 0 2px #135d50bb;
+}
+[data-joint="wrist"] [data-wrist][data-bone=true] { background:#12625120; }
+[data-joint="wrist"] [data-wrist][data-bone=true] svg { opacity:.22; }
+[data-joint="wrist"] [data-wrist]:hover { background:#0e6657c0; }
+[data-joint="wrist"] [data-wrist]:hover svg { opacity:1; }
+@media (max-width:360px) {
+  .elbow-degree { left:8px; }
+  .elbow-degree span { font-size:10px; }
 }

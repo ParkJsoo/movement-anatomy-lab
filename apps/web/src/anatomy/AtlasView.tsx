@@ -13,10 +13,15 @@ import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
 import { supplementIntegrity, type AtlasCamera, type Focus, type Surface } from './atlas';
 import { bindTap } from './bindTap';
+import { projectJoints, type AtlasAnchors } from './atlasAnchors';
 
 interface Props {
   focus: Focus;
   onCamera?: (view: AtlasCamera) => void;
+  onAnchors?: (anchors: AtlasAnchors | null) => void;
+  onStatus?: (status: 'loading' | 'ready' | 'failed') => void;
+  zoomStep?: number;
+  paused?: boolean;
   condition?: Condition;
   frame?: number;
   resetView?: number;
@@ -28,7 +33,7 @@ interface Props {
   visible: Set<string>;
   display?: Display;
   onLoad: (items: Surface[]) => void;
-  onSelect: (item: Surface) => void;
+  onSelect: (item: Surface, point?: [number, number, number]) => void;
 }
 
 const tint = { disc: 0x719ebd, muscle: 0xb6665c, bone: 0xe3d4bc, band: 0xe8bf75 };
@@ -43,6 +48,11 @@ export function AtlasView(props: Props) {
   const [attempt, setAttempt] = useState(0);
   const failure = status === 'loading' || status === 'ready' ? null : status;
   const retry = () => { setStatus('loading'); setAttempt(n => n+1); };
+
+  useEffect(() => {
+    if (status !== 'ready') latest.current.onAnchors?.(null);
+    latest.current.onStatus?.(status === 'loading' || status === 'ready' ? status : 'failed');
+  }, [status]);
 
   useEffect(() => {
     const container = host.current!;
@@ -156,6 +166,8 @@ export function AtlasView(props: Props) {
       cleanup.push(() => pins.forEach(pin => pin.dispose()));
       let anchorPoint: ReturnType<typeof changePoint> | undefined;
       let previousAdjust = latest.current.adjust;
+      let previousZoom = latest.current.zoomStep ?? 0;
+      let lastAnchors: AtlasAnchors | null = null;
       let split = !!latest.current.split;
       let change = 0;
       const fingertip = meshes.find(mesh => mesh.name === 'FJ3196')!;
@@ -171,9 +183,9 @@ export function AtlasView(props: Props) {
         } else pin.hide();
       };
       const render = () => {
-        if (!raf) raf = requestAnimationFrame(() => {
+        if (!raf && !latest.current.paused) raf = requestAnimationFrame(() => {
           raf = 0;
-          if (signal.aborted || !focus) return;
+          if (signal.aborted || !focus || latest.current.paused) return;
           const w = container.clientWidth, h = container.clientHeight;
           if (!w || !h) return;
           if (split) {
@@ -191,6 +203,15 @@ export function AtlasView(props: Props) {
             pins[1].hide();
             renderer.setViewport(0,0,w,h);
             paint(change,'full');
+          }
+          const { onAnchors, visible } = latest.current;
+          if (onAnchors && !signal.aborted) {
+            const next = split || topic ? null : projectJoints(camera, w, h, visible);
+            if (next?.elbow[0] !== lastAnchors?.elbow[0] || next?.elbow[1] !== lastAnchors?.elbow[1]
+              || next?.wrist[0] !== lastAnchors?.wrist[0] || next?.wrist[1] !== lastAnchors?.wrist[1]) {
+              lastAnchors = next;
+              onAnchors(next);
+            }
           }
         });
       };
@@ -234,6 +255,7 @@ export function AtlasView(props: Props) {
       controls.addEventListener('change', remember);
       controls.addEventListener('change', render);
       update.current = () => {
+        controls.enabled = !latest.current.paused;
         const { selected, visible } = latest.current;
         const { condition, frame = 0 } = latest.current;
         if (topic !== condition) {
@@ -289,6 +311,13 @@ export function AtlasView(props: Props) {
           remember();
           size();
         }
+        const step = latest.current.zoomStep ?? 0;
+        if (step !== previousZoom) {
+          camera.zoom = THREE.MathUtils.clamp(camera.zoom * 1.32 ** (step - previousZoom), controls.minZoom, controls.maxZoom);
+          previousZoom = step;
+          camera.updateProjectionMatrix();
+          remember();
+        }
         const adjust = latest.current.adjust;
         if (adjust && previousAdjust !== adjust) {
           previousAdjust = adjust;
@@ -326,13 +355,15 @@ export function AtlasView(props: Props) {
         render();
       };
       cleanup.push(bindTap(canvas, e => {
-        if (latest.current.condition) return;
+        if (latest.current.condition || latest.current.paused) return;
         const box = canvas.getBoundingClientRect();
+        // A tap can follow a camera reset before the scheduled draw.
+        camera.updateMatrixWorld();
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)*2/box.width-1,1-(e.clientY-box.top)*2/box.height), camera);
         const hit = pickSurface(ray.intersectObjects(meshes.filter(mesh => mesh.visible), false), latest.current.display);
         const item = hit && items.find(s => s.id === hit.object.name);
-        if (item) latest.current.onSelect(item);
+        if (item && hit) latest.current.onSelect(item, hit.point.toArray());
       }));
       const resize = new ResizeObserver(size);
       resize.observe(container);
@@ -345,7 +376,7 @@ export function AtlasView(props: Props) {
     mount().catch(cause => fail(loadingData ? 'data' : renderFailure(cause)));
     return dispose;
   }, [attempt]);
-  useEffect(() => { update.current?.(); }, [props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust]);
+  useEffect(() => { update.current?.(); }, [props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust,props.zoomStep,props.paused]);
   return <>
     {incomplete && status === 'ready' && <p role="alert">추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
       <button onClick={retry}>다시 시도</button></p>}
@@ -353,12 +384,14 @@ export function AtlasView(props: Props) {
       <div ref={host} hidden={!!failure} className="atlas-canvas" data-ready={status === 'ready'} />
       {status === 'loading' && <p role="status">전신 구조를 불러오는 중…</p>}
       {failure && <div role="alert" className="atlas-still">
-        <RenderRecovery reason={failure} retry={retry} />
+        {props.onStatus ? <details className="home-recovery">
+          <summary>3D 복구</summary><RenderRecovery reason={failure} retry={retry}/>
+        </details> : <RenderRecovery reason={failure} retry={retry} />}
         {incomplete && failure === 'unavailable' && <p>추가 자료를 불러오지 못해 기본 지도에서만 검색합니다.</p>}
         {props.condition ? <StillImage src={`/anatomy/static/${props.condition.id}-${stages(props.frame ?? 0).step}.jpg`}
           alt={props.condition.title + ' 단계 그림'} caption="정적 그림입니다. 아래에서 설명 단계를 선택하세요." />
           : <StillImage src="/anatomy/static/atlas.jpg" alt="전신 앞면의 근육과 뼈"
-            caption="전신 정적 그림입니다. 부위·시점·구조 선택은 반영되지 않습니다." />}
+            caption={props.onStatus ? "전신 참고 그림 · 선택과 시점은 반영되지 않아요." : "전신 정적 그림입니다. 부위·시점·구조 선택은 반영되지 않습니다."} />}
       </div>}
     </div>
   </>;

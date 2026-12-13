@@ -18,7 +18,7 @@ export function LoadSummary({pair,open}:{pair:Pair; open:()=>void}) {
   const id=useId();
   return <button className="load-summary" onClick={open} aria-label="두 조건 자세히 보기" aria-describedby={id+'0 '+id+'1'}>
     {pair.map((value,i)=>{
-      const {required,task}=loadRole(value,null);
+      const {required,task}=loadRole(value,undefined);
       return <span key={i} id={id+i}>{i+1} · {required ? actions[required]+' '+roleText[task][1] : '판단 보류'}</span>;
     })}
   </button>;
@@ -26,7 +26,7 @@ export function LoadSummary({pair,open}:{pair:Pair; open:()=>void}) {
 
 function Case({index,value,onChange,selected,choose}:{
   index:number; value:Condition; onChange:(value:Condition)=>void;
-  selected:Action|null; choose:(action:Action)=>void;
+  selected:Action|null|undefined; choose:(action:Action)=>void;
 }) {
   const name='조건 '+index;
   const {required,task,relation}=loadRole(value,selected);
@@ -60,11 +60,11 @@ function Case({index,value,onChange,selected,choose}:{
 }
 
 interface Props {
-  pair:Pair; setPair:(pair:Pair)=>void; part:Part; parts:Part[]; pick:(id:string)=>void;
+  pair:Pair; setPair:(pair:Pair)=>void; part?:Part; parts:Part[]; pick:(id:string)=>void;
   joint:string; poseLabel:string; linked:boolean;
 }
 export function LoadComparison({pair,setPair,part,parts,pick,joint,poseLabel,linked}:Props) {
-  const selected=part[2];
+  const selected=part?.[2];
   function choose(action:Action) {
     const candidate=parts.find(([, ,a])=>a===action);
     if (candidate) pick(candidate[0]);
@@ -85,7 +85,7 @@ export function LoadComparison({pair,setPair,part,parts,pick,joint,poseLabel,lin
       <Case index={2} selected={selected} value={pair[1]} choose={choose} onChange={next=>setPair([pair[0],next])}/>
     </div>
     <p className="load-difference" aria-live="polite"><ArrowLeftRight size={16} aria-hidden/>{difference(pair)}</p>
-    <p>{selected ? '반대편 근육도 함께 힘을 낼 수 있어요.' : '뼈를 선택했어요. 근육을 고르면 두 조건에서의 역할도 보여요.'} 색은 선택 표시예요. 근력이나 근활성도를 측정하지 않아요.</p>
+    <p>{!part ? '근육을 고르면 두 조건에서의 역할도 보여요.' : selected ? '반대편 근육도 함께 힘을 낼 수 있어요.' : '뼈를 선택했어요. 근육을 고르면 두 조건에서의 역할도 보여요.'} 색은 선택 표시예요. 근력이나 근활성도를 측정하지 않아요.</p>
     <details>
       <summary>가정과 근거 살펴보기</summary>
       <p>{joint==='팔꿈치'?'예를 들어 덤벨 무게가 팔꿈치를 펴는 방향으로 작용할 때는 들어 올리거나 천천히 내려도 굽힘근 쪽이 대응해요.':'예를 들어 손바닥을 위로 두고 아래팔을 수평으로 받친 상태에서 손에 든 무게가 손목을 펴려 할 때 굽힘근 쪽이 대응해요.'}</p>

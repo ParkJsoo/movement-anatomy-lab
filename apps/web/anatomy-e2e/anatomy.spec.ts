@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function enter(page: Page) {
   await page.goto('/anatomy');
+  await page.getByRole('button',{name:'더 보기'}).click();
   await page.getByRole('button', { name: /골반·하지 종아리/ }).click();
 }
 test('real surfaces, layers, concept return, saved view and comparison guidance', async ({ page }, testInfo) => {

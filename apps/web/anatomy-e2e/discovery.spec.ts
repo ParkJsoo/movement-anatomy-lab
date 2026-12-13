@@ -5,9 +5,12 @@ test('첫 화면에서 운동이나 근육을 검색하고 연결된 장면과 �
   const files:string[]=[];
   page.on('request',request=>{if (request.url().endsWith('/motion.bin')) files.push(request.url());});
   await page.goto('/anatomy');
-  const cover=page.getByRole('button',{name:'팔꿈치 직접 움직이기'});
-  await expect(cover.locator('img')).toBeVisible();
+  const cover=page.getByRole('button',{name:'오른쪽 팔꿈치 움직이기'});
+  await expect(cover).toBeVisible();
+  await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:20000});
+  await page.getByRole('button',{name:'더 보기'}).click();
   await expect(page.getByRole('link',{name:'3D 전신 지도 열기'})).toHaveAttribute('href','/anatomy/atlas');
+  await page.getByRole('button',{name:'닫기'}).click();
   const search=page.getByRole('searchbox');
   await search.fill('이두컬');
   await search.press('Enter');
@@ -37,7 +40,7 @@ test('첫 화면에서 운동이나 근육을 검색하고 연결된 장면과 �
   }
 });
 
-test('첫 화면의 두 관절은 목록을 거치지 않고 열리고 닫으면 선택한 그림으로 돌아온다', async ({page,isMobile})=>{
+test('첫 화면의 두 관절은 목록을 거치지 않고 열리고 닫으면 선택한 표지로 돌아온다', async ({page,isMobile})=>{
   test.skip(!process.env.ANATOMY_ELBOW_TEST || !process.env.ANATOMY_INDEX_TEST,'두 관절 자료를 갖춘 목록');
   if (!isMobile) await page.setViewportSize({width:1280,height:720});
   await page.goto('/anatomy');
@@ -45,20 +48,20 @@ test('첫 화면의 두 관절은 목록을 거치지 않고 열리고 닫으면
   await expect(group.getByRole('button')).toHaveCount(2);
   for (const joint of ['팔꿈치','손목']) {
     const name=joint+' 직접 움직이기';
-    const open=group.getByRole('button',{name});
+    const open=group.getByRole('button',{name:'오른쪽 '+joint+' 움직이기'});
     await expect(open).toBeInViewport();
     await open.click();
     const dialog=page.getByRole('dialog',{name});
     const handle=dialog.getByRole('slider');
     await expect(handle).toBeVisible({timeout:20000});
-    await expect(dialog.getByText(/고리를 끌어 .*굽히고 펴 보세요/)).toBeInViewport();
+    await expect(dialog.getByText(/고리를 끌어.*굽히고 펴 보세요/)).toBeInViewport();
     await expect(handle).toBeInViewport();
     await expect(dialog.getByRole('button',{name:'관절 확대'})).toBeInViewport({ratio:1});
     await expect(dialog.getByRole('button',{name:'부하 비교'})).toHaveAttribute('aria-pressed','false');
     await handle.press('Shift+ArrowUp');
     await expect(handle).toHaveAttribute('aria-valuenow','5');
     if (joint==='손목') await page.keyboard.press('Escape');
-    else await dialog.getByRole('button',{name:'첫 화면으로'}).click();
+    else await dialog.getByRole('button',{name:'전신으로'}).click();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/\/anatomy$/);
     await expect(open).toBeFocused();
@@ -91,10 +94,10 @@ test('목록 오류 때는 직접 조작을 표시하지 않고 유효한 판본
   await page.goto('/anatomy');
   const retry=page.getByRole('button',{name:'다시 시도'});
   await expect(retry).toBeVisible();
-  await expect(page.getByRole('button',{name:/직접 움직이기/})).toHaveCount(0);
-  await expect(page.getByRole('link',{name:'3D 전신 지도 열기'})).toBeVisible();
+  await expect(page.getByRole('button',{name:/움직이기/})).toHaveCount(0);
+  await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:20000});
   await page.unroute('**/catalog.json');
   await retry.click();
-  await expect(page.getByRole('button',{name:'팔꿈치 직접 움직이기'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'오른쪽 팔꿈치 움직이기'})).toBeVisible();
   await expect(retry).toHaveCount(0);
 });

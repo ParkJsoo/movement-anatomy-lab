@@ -1,0 +1,233 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, ArrowLeft, ArrowRight, ChevronRight, Expand, Info, Layers, ListFilter, Minus, Plus, Search, X } from 'lucide-react';
+import { AtlasView } from './AtlasView';
+import type { AtlasAnchors } from './atlasAnchors';
+import { areas, atlasPath, displayName, focusFor, validCamera, type AtlasCamera, type Focus, type Surface } from './atlas';
+import { findSurfaces, indexSurfaces } from './atlasSearch';
+import { JointEntry, elbowSelection, type ExplorePose } from './ElbowEntry';
+import { wristSelection } from './wristParts';
+import { useJointVisit } from './useJointVisit';
+import { useStudies } from './useStudies';
+import { studyPath } from './StudyDirectory';
+import { Favorites } from './Favorites';
+import { previousVisit, rememberVisit } from './structureLinks';
+import './atlas.css';
+import './motionStudy.css';
+import './bodyHome.css';
+
+const layers = { muscle:'근육', bone:'뼈', band:'힘줄·지지띠', disc:'척추사이원반' };
+const all = Object.keys(layers);
+const front = () => ({...focusFor('all',false), span:1820});
+type Panel = '구조 목록'|'표시층'|'더 보기';
+type Point = [number,number,number];
+
+// On the full body a long bone can span multiple regions. Keep the picked
+// structure but frame the nearby joint when the hit lies within it.
+function hitRegion(item:Surface, point?:Point) {
+  if (point && item.side) {
+    for (const id of ['elbow','wrist-hand','knee'] as const) {
+      const [x,y,z] = focusFor(id,item.side==='left').center;
+      const dy = id==='wrist-hand' ? 810 : y;
+      if (Math.hypot(point[0]-x,point[1]-dy,point[2]-z)<(id==='knee'?84:65)) return id;
+    }
+  }
+  return item.area;
+}
+
+export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}) {
+  const {catalog, error, retry} = useStudies();
+  const visit = useJointVisit(catalog?.studies);
+  const [items,setItems] = useState<Surface[]>([]);
+  const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
+  const [anchors,setAnchors] = useState<AtlasAnchors|null>(null);
+  const [focus,setFocus] = useState<Focus>(front);
+  const [zoom,setZoom] = useState(0);
+  const [selected,setSelected] = useState<Surface>();
+  const [region,setRegion] = useState<Surface['area']>();
+  const available = useMemo(()=>all.filter(key=>items.some(item=>item.layer===key)),[items]);
+  const [wanted,setShown] = useState(all);
+  const shown = useMemo(()=>{
+    const active = available.filter(key=>wanted.includes(key));
+    return active.length ? active : available;
+  },[available,wanted]);
+  const [panel,setPanel] = useState<Panel>();
+  const [query,setQuery] = useState('');
+  const [area,setArea] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const camera = useRef<AtlasCamera>(null);
+  const overview = useRef<AtlasCamera>(null);
+  const arm = useRef<{id:number; pose:ExplorePose}>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const ready = status==='ready';
+  const index = useMemo(()=>indexSurfaces(items),[items]);
+  const matches = useMemo(()=> (query.trim()?findSurfaces(index,query):index)
+    .filter(row=>!area || row.item.area===area),[index,query,area]);
+  const visible = useMemo(()=>new Set(items.filter(item=>shown.includes(item.layer)).map(item=>item.id)),[items,shown]);
+  const right = selected?.side==='left' ? items.find(s=>s.side==='right' && s.area===selected.area &&
+    s.layer===selected.layer && s.label===selected.label) : selected;
+  const elbowPart = right && visit.elbow && elbowSelection(visit.elbow,[right.id]);
+  const wristPart = right && visit.wrist && wristSelection(visit.wrist,[right.id]);
+  // Radius and ulna also occur in the elbow clip. A wrist hit takes priority.
+  const direct = region==='wrist-hand' ? visit.wrist : region==='elbow' ? visit.elbow :
+    elbowPart ? visit.elbow : wristPart ? visit.wrist : undefined;
+  const nearby = catalog?.studies.filter(s=>region && s.bodyAreas?.includes(region));
+
+  const pose = arm.current && arm.current.id===visit.active?.id ? arm.current.pose : undefined;
+  const placed = !selected && ready && anchors && anchors.wrist[1]-anchors.elbow[1]>51 &&
+    anchors.elbow[1]>68 && anchors.elbow[0]>=246 && anchors.wrist[0]>=233 ? anchors : null;
+
+  function reset() {
+    setSelected(undefined);
+    setRegion(undefined);
+    setFocus({...front(),camera:overview.current ?? undefined});
+    overview.current=null;
+  }
+  function pick(item:Surface,point?:Point) {
+    const local = hitRegion(item,point);
+    if (!selected) overview.current=camera.current;
+    setSelected(item);
+    setRegion(local);
+    if (!shown.includes(item.layer)) setShown([...shown,item.layer]);
+    if (!point || !selected || local!==region || selected.side!==item.side) setFocus(focusFor(local,item.side==='left'));
+    if (panel) dialog.current?.close();
+  }
+  function toggle(key:string) {
+    if (shown.includes(key)) {
+      if (selected?.layer===key) reset();
+      setShown(shown.filter(id=>id!==key));
+    } else setShown([...shown,key]);
+  }
+  function show(next:Panel) {
+    setPanel(next);
+    dialog.current?.showModal();
+  }
+  function leave() {
+    try {
+      rememberVisit({body:{selected:selected?.id,region,shown,camera:camera.current,overview:overview.current,query:search.current?.value}});
+    }
+    catch { /* Navigation still works when history writes are restricted. */ }
+  }
+  const restored = useRef(false);
+  function load(next:Surface[]) {
+    setItems(next);
+    if (restored.current) {
+      if (selected && !next.some(item=>item.id===selected.id)) reset();
+      return;
+    }
+    restored.current=true;
+    const saved = previousVisit()?.body;
+    if (!saved) return;
+    const item = next.find(s=>s.id===saved.selected);
+    if (saved.selected && !item) return;
+    const local = item && (areas.find(a=>a.id===saved.region)?.id ?? item.area);
+    if (item) { setSelected(item); setRegion(local); }
+    if (Array.isArray(saved.shown) && saved.shown.length && saved.shown.every((s:string)=>all.includes(s)) &&
+      (!item || saved.shown.includes(item.layer))) setShown(saved.shown);
+    if (search.current && typeof saved.query==='string') search.current.value=saved.query;
+    if (item && validCamera(saved.overview)) overview.current=saved.overview;
+    if (validCamera(saved.camera)) setFocus({...(local?focusFor(local,item?.side==='left'):front()),camera:saved.camera});
+  }
+  useEffect(()=>{
+    function dismissPanel() {
+      dialog.current?.close();
+      document.querySelector<HTMLDialogElement>('.body-home .favorite-list[open]')?.close();
+    }
+    window.addEventListener('popstate',dismissPanel);
+    return ()=>window.removeEventListener('popstate',dismissPanel);
+  },[]);
+  useEffect(()=>{
+    const escape = (e:KeyboardEvent)=>{
+      if (e.key==='Escape' && selected && !document.querySelector('dialog[open]')) reset();
+    };
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[selected]);
+
+  return <main className="body-home" onClickCapture={event=>{
+    if ((event.target as Element).closest('a[href]')) leave();
+  }}>
+    <header className="body-top">
+      <h1><span aria-hidden><Activity size={22}/></span>운동해부학 랩</h1>
+      {configured && <form action={studyPath} role="search" onSubmit={leave}>
+        <Search aria-hidden size={19}/>
+        <input ref={search} name="q" type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 근육, 뼈, 부상 검색"/>
+        <button aria-label="검색"><ArrowRight size={19}/></button>
+      </form>}
+      <nav aria-label="탐색">
+        {configured && <><a aria-label="운동 찾기" href={studyPath+'?view=exercise'}>운동 찾기 <ChevronRight size={16}/></a>
+          <Favorites/></>}
+        <button aria-label="더 보기" title="더 보기" onClick={()=>show('더 보기')}><Info size={20}/></button>
+      </nav>
+    </header>
+    <div className="body-stage" data-state={status}>
+      <AtlasView focus={focus} visible={visible} onLoad={load} onCamera={v=>camera.current=v}
+        selected={selected?.id ?? null} onSelect={pick} onStatus={setStatus} onAnchors={setAnchors}
+        paused={!!visit.active} zoomStep={zoom}/>
+      {ready && <div className="body-zoom">
+        <button title="확대" aria-label="확대" onClick={()=>setZoom(n=>n+1)}><Plus/></button>
+        <button title="축소" aria-label="축소" onClick={()=>setZoom(n=>n-1)}><Minus/></button>
+        <button title="시점 복원" aria-label="시점 복원" onClick={()=>setFocus(selected && region ? focusFor(region,selected.side==='left'):front())}><Expand size={19}/></button>
+      </div>}
+      {selected && <section className="body-picked" aria-label="선택한 구조">
+        <button onClick={reset}><ArrowLeft size={17}/>전신으로</button>
+        <p>{areas.find(a=>a.id===region)?.label} · {layers[selected.layer]}</p>
+        <h2>{displayName(selected)}</h2>
+        <a href={atlasPath+'?structure='+encodeURIComponent(selected.id)}>구조 자세히 보기 <ChevronRight size={15}/></a>
+        {!!nearby?.length && <div className="body-related">
+          <span>같은 부위 운동</span>
+          <a href={studyPath+'?study='+encodeURIComponent(nearby[0].id)}>{nearby[0].label} 재생 <ChevronRight size={15}/></a>
+          {nearby.length>1 && <a href={studyPath+'?q='+encodeURIComponent(areas.find(a=>a.id===region)!.label)}>더 보기</a>}
+        </div>}
+      </section>}
+      {catalog && <section className={'body-joints'+(placed?' anchored':'')} aria-label="관절 직접 움직이기">
+        {(['elbow','wrist'] as const).map(joint=>{
+          const study=visit[joint];
+          if (!study || (selected && direct!==study && visit.active?.joint!==joint)) return null;
+          const pos=placed?.[joint];
+          return <div key={joint} style={pos?{left:pos[0],top:pos[1]}:undefined}>
+            <JointEntry explore study={study} url={catalog.url} visit={visit.entry(joint)}
+              selected={selected?.side==='right' ? (joint==='elbow'?elbowPart:wristPart) : undefined}
+              resume={pose} onPose={value=>{if (visit.active) arm.current={id:visit.active.id,pose:value};}}/>
+          </div>;
+        })}
+      </section>}
+      {error && <p className="body-alert" role="alert">운동을 불러오지 못했어요. <button onClick={retry}>다시 시도</button></p>}
+    </div>
+    <footer className="body-tools">
+      {ready && <div>
+        <button onClick={()=>setFocus({...focus,back:false,camera:undefined})}>앞면</button>
+        <button onClick={()=>setFocus({...focus,back:true,camera:undefined})}>뒷면</button>
+      </div>}
+      <button onClick={()=>show('구조 목록')}><ListFilter size={18}/>구조 목록</button>
+      {ready && <button onClick={()=>show('표시층')}><Layers size={18}/>표시층{shown.length!==available.length && ' '+shown.length}</button>}
+      {!ready && <a href={atlasPath}>상세 지도</a>}
+    </footer>
+    <dialog className="body-sheet" ref={dialog} aria-label={panel} onClose={()=>setPanel(undefined)}>
+      <header><h2>{panel}</h2><button aria-label="닫기" onClick={()=>dialog.current?.close()}><X size={20}/></button></header>
+      {panel==='구조 목록' && <>
+        <input type="search" placeholder="구조 이름 검색" aria-label="구조 이름 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <select aria-label="부위" value={area} onChange={e=>setArea(e.target.value)}>
+          <option value="">전신</option>{areas.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}
+        </select>
+        <div className="body-list">{matches.map(({item})=><button key={item.id} onClick={()=>pick(item)}>
+          {displayName(item)}<small>{layers[item.layer]}</small></button>)}
+          {!matches.length && <p>{items.length?'일치하는 구조가 없습니다.':status==='loading'?'전신 자료를 불러오는 중…':'구조 목록을 아직 사용할 수 없습니다.'}</p>}
+        </div>
+      </>}
+      {panel==='표시층' && <>{Object.entries(layers).filter(([key])=>available.includes(key)).map(([key,label])=>
+        <label key={key}><input type="checkbox" checked={shown.includes(key)} disabled={shown.length===1 && shown.includes(key)}
+          onChange={()=>toggle(key)}/>{label}</label>)}
+        <button onClick={()=>setShown(all)}>모두 표시</button></>}
+      {panel==='더 보기' && <>
+        <a href={atlasPath}>3D 전신 지도 열기 <ArrowRight size={16}/></a>
+        {configured && <a href={studyPath+'?view=area'}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
+        <button onClick={enter} aria-label={configured?'골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
+        {!configured && <p>운동 자료가 연결되지 않아 직접 조작과 운동 재생을 사용할 수 없습니다.</p>}
+        <a href="/">VO₂ 실험실 <ArrowRight size={16}/></a>
+        <h3>자료 정보</h3>
+        <p>청록색은 고른 구조를 표시합니다. 이 모형은 주요 구조의 위치를 보여주며 일부 표면은 겹치거나 떨어져 있습니다.</p>
+        <p><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">BodyParts3D</a>, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 4.0 축소 모델의 주요 구조를 골라 형식과 좌표계를 변환하고 일부 표면을 다듬었습니다.</p>
+      </>}
+    </dialog>
+  </main>;
+}

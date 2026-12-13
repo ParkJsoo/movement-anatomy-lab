@@ -15,7 +15,7 @@ export const actions:Record<Action,string>={flex:'굽힘근',extend:'폄근'};
 const opposite:Record<Action,Action>={flex:'extend',extend:'flex'};
 const stronger:Record<Action,Load>={flex:'flexMore',extend:'extendMore'};
 
-export function examplePair(example:Example, action:Action|null):Pair {
+export function examplePair(example:Example, action:Action|null|undefined):Pair {
   const drive=action ?? 'flex';
   const load=opposite[drive];
   switch (example) {
@@ -32,10 +32,10 @@ function external(load:Load):Action|null {
 
 // Static or slow, steady movement, other joints fixed, passive moments
 // neglected. No inference about a specific muscle's activation or fibers.
-export function loadRole({load,phase}:Condition, selected:Action|null) {
+export function loadRole({load,phase}:Condition, selected:Action|null|undefined) {
   const outside=external(load);
   const required=outside && opposite[outside];
-  const relation=selected===null ? 'bone' : !required ? 'unknown' :
+  const relation=selected===undefined ? 'unselected' : selected===null ? 'bone' : !required ? 'unknown' :
     selected===required ? 'supports' : 'opposes';
   const task=!required ? 'unknown' : phase==='hold' ? 'isometric' :
     phase===required ? 'concentric' : 'eccentric';

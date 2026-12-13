@@ -17,6 +17,14 @@ describe('같은 자세에서 가정한 관절 부하',()=>{
     }
   });
 
+  it('미선택에서는 뼈를 선택한 것으로 보지 않고 근육군의 작용만 보여준다',()=>{
+    const [condition]=examplePair('motion',undefined);
+    expect(loadRole(condition,undefined)).toEqual({
+      required:'flex',task:'concentric',relation:'unselected',
+    });
+    expect(loadRole(condition,null).relation).toBe('bone');
+  });
+
   it('외부 모멘트가 상쇄돼도 휴식이나 근활성 0으로 해석하지 않는다',()=>{
     for (const phase of phases) for (const action of ['flex','extend',null] as const)
       expect(loadRole({load:'balanced',phase},action)).toEqual({

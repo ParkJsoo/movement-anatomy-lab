@@ -14,10 +14,10 @@ export type View = 'side' | 'back' | 'oblique' | 'joint';
 type XY = {x:number; y:number};
 export type Overlay = {
   reach?:{zone:string; tip:XY; goal:XY; avoid?:string};
-  wrist:XY; pivot:XY; track:string; flex:string; extend:string;
+  pin?:(XY & {left:boolean}); outside:boolean; wrist:XY; pivot:XY; track:string; flex:string; extend:string;
   guide:XY[]; focus?:number; flat:boolean; covered:boolean; moving:boolean;
 };
-type ViewerState = { reach?:Reach; guide?:AttachmentGuide; degrees:number; id:string; fade:boolean; preview:Direction | null };
+type ViewerState = { previewOnly?:boolean; reach?:Reach; guide?:AttachmentGuide; degrees:number; id:string; fade:boolean; preview:Direction | null };
 type Events = {
   goal:(value:Goal)=>void;
   change:(degrees:number)=>void; pick:(id:string)=>void; hint:()=>void;
@@ -157,9 +157,9 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
       mesh.material.depthWrite = !dim;
       mesh.material.opacity = dim ? (partner && !fade ? .06 : .15) : 1;
     }
-    const selected = meshes.find(m=>m.name===id)!;
-    const positions=selected.geometry.getAttribute('position');
-    if (focus!==undefined && state.guide) {
+    const selected = meshes.find(m=>m.name===id);
+    const positions=selected?.geometry.getAttribute('position');
+    if (positions && focus!==undefined && state.guide) {
       const indices=state.guide.indices;
       target.fromBufferAttribute(positions,focus===0 ? indices[0] : indices[indices.length-1]);
       align();
@@ -167,20 +167,31 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     rendered = degrees;
     wristAngle=reach?.result.wrist;
     for (const {group,deg,material} of ghosts) {
-      group.visible = (focus===undefined || !!preview) && !dragging && Math.abs(deg-degrees) > .01 && (!preview || (preview === 'flex') === (deg === max));
+      group.visible = ((!state.previewOnly && focus===undefined) || !!preview) && !dragging && Math.abs(deg-degrees) > .01 && (!preview || (preview === 'flex') === (deg === max));
       material.opacity = preview ? .42 : .20;
     }
     renderer.render(scene,camera);
-    const guide=state.guide?.indices.map(i=>project(new T.Vector3().fromBufferAttribute(positions,i))) ?? [];
+    const guide=positions && state.guide ? state.guide.indices.map(i=>project(new T.Vector3().fromBufferAttribute(positions,i))) : [];
+    const visible=selected && !dragging && (!fade || state.previewOnly)
+      ? visiblePoint(selected,camera,meshes) : null;
+    const point=visible && state.previewOnly && !reach && !kind && !state.guide && !preview
+      ? project(visible) : null;
+    // Narrow screens already show the name directly under the model. Never
+    // draw a leader to a hidden surface or across the wrist control.
+    const wrist=project(handle(degrees));
+    const pin=point && width>=550 && point.y>=126 && point.y<=height-32 &&
+      Math.min(point.x,width-point.x)>215 && Math.abs(point.y-wrist.y)>46
+      ? {...point,left:point.x < Math.min(width*.5,wrist.x)} : undefined;
     const padding=(max-min)*.1;
     const radius=1.95;
     events.overlay({
       guide,focus,reach:reach && canDrag() ? goalOverlay(reach) : undefined,
-      wrist:project(handle(degrees)), pivot:project(pose.pivot),
+      wrist, pin, pivot:project(pose.pivot),
+      outside:Math.min(wrist.x,wrist.y,width-wrist.x,height-wrist.y)<24,
       track:arc(1,min,max),
       flex:turn ? turnArrow(degrees,1) : kind ? arc(radius,Math.min((min+max)/2,degrees+padding),max) : hand ? arc(1.82,Math.min(5,degrees+3),max) : arc(.65,Math.min(53,degrees+5),73),
       extend:turn ? turnArrow(degrees,-1) : kind ? arc(radius,Math.max((min+max)/2,degrees-padding),min) : hand ? arc(1.82,Math.max(-5,degrees-3),min) : arc(.65,Math.max(22,degrees-5),2), flat, moving:dragging,
-      covered: !dragging && !fade && !visiblePoint(selected,camera,meshes),
+      covered: !!selected && !dragging && !fade && !visible,
     });
   }
   function schedule() { if (!pending) pending = requestAnimationFrame(draw); }

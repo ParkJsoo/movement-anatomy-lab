@@ -195,3 +195,108 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
 .elbow-figure[data-avoid=reading] .hand-reading,
 .elbow-figure[data-avoid=zoom] .elbow-zoom { top:auto; bottom:10px; }
 .elbow-figure .recover-goal { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); }
+
+/* In the body explorer the arm occupies the same workspace as the atlas.
+   Scrolling a long list of controls must not move the grab plane. */
+.elbow-dialog[data-explore-arm][open] {
+  display:flex; flex-direction:column; width:100%; height:100dvh; max-height:100dvh;
+  border-radius:0; --green:#115e55; background:#f4f7f5;
+}
+[data-explore-arm] header {
+  display:grid; grid-template-columns:1fr auto 1fr; gap:4px; border-bottom:1px solid var(--line);
+}
+[data-explore-arm] header>button { justify-self:start; }
+[data-explore-arm] header .joint-tools { justify-self:end; }
+[data-explore-arm] .elbow-grid {
+  grid-template-columns:minmax(0,1fr) clamp(328px,27vw,400px); grid-template-rows:minmax(0,1fr);
+  flex:1; min-height:410px;
+}
+[data-explore-arm] .elbow-grid:has(.joint-gesture) { grid-template-rows:auto minmax(0,1fr); }
+[data-explore-arm] .elbow-work { position:static; height:100%; background:#f4f7f5; }
+[data-explore-arm] .elbow-figure {
+  min-height:0; background:radial-gradient(ellipse at center,#fff,#f4f7f5 77%);
+}
+[data-explore-arm] .elbow-stage [data-wrist]:not([data-goal]) {
+  cursor:grab; width:50px; height:50px; background:#115e55; border:3px solid white;
+  box-shadow:0 0 0 6px #115e5520,0 3px 9px #123d3630;
+}
+[data-explore-arm] .elbow-stage [data-wrist]:active { cursor:grabbing; }
+[data-explore-arm] .elbow-arcs > path { stroke:#115e55; stroke-width:2.5px; }
+[data-explore-arm] .arm-grip {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  font-size:14px; font-weight:600; color:#115e55; padding:6px;
+}
+[data-explore-arm] .elbow-views { padding-bottom:18px; }
+[data-explore-arm] .elbow-panel {
+  background:white; overflow:auto; min-width:0; overscroll-behavior:contain;
+  border-left:1px solid var(--line); padding:24px; gap:12px;
+}
+[data-explore-arm] .elbow-panel>* { flex-shrink:0; }
+[data-explore-arm] .elbow-panel>label { order:-5; font-size:15px; }
+[data-explore-arm] .elbow-panel>label select { margin-top:8px; font-weight:600; }
+[data-explore-arm] .elbow-description { order:-3; color:#365850; line-height:1.6; }
+[data-explore-arm] .elbow-description p { margin:0; }
+[data-explore-arm] .elbow-steps { margin-block:10px; }
+[data-explore-arm] .arm-options { border-top:1px solid var(--line); }
+[data-explore-arm] .arm-options summary { cursor:pointer; min-height:44px; padding-top:12px; font-weight:650; }
+[data-explore-arm] .joint-paths, [data-explore-arm] .hand-options {
+  display:flex; gap:5px; padding:8px 0; flex-wrap:wrap;
+}
+[data-explore-arm] .joint-paths button,[data-explore-arm] .hand-options button {
+  flex:auto; padding:5px; font-size:13px; white-space:normal;
+}
+[data-explore-arm] .hand-options::before { display:none; }
+[data-explore-arm] footer { padding:12px 0; margin-top:10px; }
+[data-explore-arm] .cpu-mode { order:1; font-size:13px; }
+@media(max-width:920px) {
+  [data-explore-arm] .elbow-grid {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:clamp(310px,60dvh,690px) minmax(0,1fr);
+    min-height:470px;
+  }
+  [data-explore-arm] .elbow-grid:has(.joint-gesture) { grid-template-rows:auto clamp(290px,56dvh,650px) minmax(0,1fr); }
+  [data-explore-arm] .elbow-panel { padding:12px 16px 24px; gap:10px; border-left:none; border-top:1px solid var(--line); }
+  [data-explore-arm] .elbow-views { padding-bottom:8px; }
+  [data-explore-arm] .elbow-panel>label { display:flex; align-items:center; gap:10px; font-size:14px; }
+  [data-explore-arm] .elbow-panel>label select { margin:0; flex:1; }
+  [data-explore-arm] .elbow-steps { margin:0; }
+}
+@media(max-width:540px) {
+  [data-explore-arm] .elbow-panel { padding:10px 12px 24px; }
+  [data-explore-arm] .arm-grip { font-size:13px; padding:4px; }
+  [data-explore-arm] .elbow-stage [data-wrist]:not([data-goal]) { width:46px; height:46px; }
+}
+.arm-pin {
+  position:absolute; transform:translate(40px,-50%); pointer-events:none;
+  width:max-content; max-width:168px; padding:6px 11px;
+  font-weight:650; background:#115e55; color:white; border-radius:8px;
+}
+.arm-pin[data-left=true] { transform:translate(calc(-100% - 40px),-50%); }
+.arm-pin::before,.arm-pin::after {
+  content:""; position:absolute; top:50%; right:100%; width:40px; height:1px;
+  transform:translateY(-50%); background:#115e55;
+}
+.arm-pin::after { width:10px; height:10px; right:calc(100% + 35px); border:2px solid white; border-radius:50%; }
+.arm-pin[data-left=true]::before { right:auto; left:100%; }
+.arm-pin[data-left=true]::after { right:auto; left:calc(100% + 35px); }
+@media(min-width:540px) and (max-width:920px) and (max-height:530px) {
+  [data-explore-arm] .elbow-grid, [data-explore-arm] .elbow-grid:has(.joint-gesture) {
+    grid-template-columns:minmax(0,1fr) clamp(272px,47vw,304px); grid-template-rows:minmax(0,1fr); min-height:260px;
+  }
+  [data-explore-arm] .elbow-grid:has(.joint-gesture) { grid-template-rows:auto minmax(0,1fr); }
+  [data-explore-arm] header { padding:6px 12px; }
+  [data-explore-arm] .arm-grip { padding:2px; font-size:12px; }
+  [data-explore-arm] .elbow-views button { padding:3px; font-size:12px; }
+  [data-explore-arm] .elbow-zoom { top:4px; right:4px; }
+  [data-explore-arm] .elbow-role { top:52px; left:6px; font-size:11px; }
+  [data-explore-arm] .elbow-degree { top:6px; left:8px; font-size:11px; }
+  [data-explore-arm] .elbow-degree strong { font-size:20px; }
+  [data-explore-arm] .elbow-stage [data-wrist]:not([data-goal]) { width:44px; height:44px; }
+  [data-explore-arm] .elbow-panel { padding:8px; }
+  [data-explore-arm] .elbow-panel>label { gap:6px; font-size:12px; }
+  [data-explore-arm] .elbow-panel>label select { padding:4px; font-size:14px; }
+  [data-explore-arm] .load-case { padding:6px; }
+  [data-explore-arm] .load-case select { padding:3px; font-size:12px; }
+  [data-explore-arm] .elbow-views button svg { display:none; }
+  [data-explore-arm] .joint-gesture { font-size:12px; padding:3px; }
+  [data-explore-arm] .elbow-views { gap:4px; padding:4px; }
+}

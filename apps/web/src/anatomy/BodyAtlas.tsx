@@ -1,7 +1,6 @@
 import { wristSelection } from './wristParts';
-import { supportsWrist } from './wristPose';
+import { availableJoints } from './useJointVisit';
 import { JointEntry, elbowSelection } from './ElbowEntry';
-import { supportsElbow } from './elbowPose';
 import { MuscleAttachment } from './MuscleAttachment';
 import { DepthControls } from './DepthControls';
 import { depthFocus, depthGroups, depthView, type Depth } from './muscleDepth';
@@ -31,8 +30,7 @@ export default function BodyAtlas() {
     (new URLSearchParams(location.search).has('structure') || new URLSearchParams(location.search).get('from') === 'study');
   const [query, setQuery] = useState('');
   const { catalog, error, retry } = useStudies();
-  const elbow = catalog?.studies.find(supportsElbow);
-  const wrist = catalog?.studies.find(supportsWrist);
+  const {elbow,wrist} = availableJoints(catalog?.studies);
   const [area, setArea] = useState(() => initialArea(new URLSearchParams(location.search).get('area')));
   const [focus, setFocus] = useState(() => focusFor(area, false));
   const [items, setItems] = useState<Surface[]>([]);
@@ -227,7 +225,7 @@ export default function BodyAtlas() {
             {displayName(selected)}
           </div>}
           {problem && <p role="alert">{problem}</p>}
-          <AtlasView display={active ? {hidden:[],faded:active.faded} : display} focus={view} onCamera={state => { pose.current = state; }} visible={visible} selected={selected?.id ?? null} onSelect={pick} onLoad={setItems} />
+          <AtlasView display={active ? {hidden:[],faded:active.faded} : display} focus={view} onCamera={state => { pose.current = state; }} visible={visible} selected={selected?.id ?? null} onSelect={item => pick(item)} onLoad={setItems} />
           {active && depth && selected && <DepthControls group={active.group} depth={depth} selected={selected.id}
             change={compare} close={() => pick(selected,true)} />}
           {!selected && <DisplayControls display={display} change={setDisplay} />}

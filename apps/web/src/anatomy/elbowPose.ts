@@ -1,13 +1,20 @@
 import { Vector3 } from 'three';
+import { center, interpolate } from './angularSamples';
 import { sameIdentity, type MotionClip, type Study } from './motion';
 
-// This axis, the held phase and the moving surfaces belong to this one palm-up
-// clip. A matching display name or an alternate forearm pose is not sufficient.
+// These postures have separate meshes and attachment landmarks. Only the
+// flexion angle transfers between them, never the vertex buffers.
 const manifest = '483ac1454a26a2c0bbd16ad3ca5799d73bdc94e8e6e8bba6562b603bf59faf88';
 const identity = {
   clip: 'elbow-wrist-original-bf2c3d8c0dcdb9ca0e1a47826db6af4cb7efa48d504b687517264ba744b63f80',
   asset: 'bp3d4-elbow-e45bf2d031f3a378',
   explanation: 'elbow-flexion-a82d80a4a5709c1eaf8536b503b019216c7df1a79b84a5c3b2d8086dd5266659',
+};
+const neutralManifest = 'dcdcaf4cbd2b7134cb1f7b73b93e129fdfdc68181883605ac42f268fd11af9c3';
+const neutralIdentity = {
+  clip: 'elbow-wrist-thumb-up-9aaf196ac9b282f63a655d4d59247a6e9fc3126b38f9fd1bbc3f72be671f082b',
+  asset: 'bp3d4-elbow-39fec68d3a992fc0',
+  explanation: identity.explanation,
 };
 const fixed = new Set(['FJ3384', 'FJ3362', 'FJ3368']);
 const muscles = new Set(['FJ1478', 'FJ1512', 'FJ1486', 'FJ1487', 'FJ1477']);
@@ -23,14 +30,10 @@ export function supportsElbow(study: Study): boolean {
     sameIdentity(source.identity, identity) && source.starts.join(',') === '0,1,48,65,120';
 }
 
-function center(points: Float32Array) {
-  const c = new Vector3();
-  for (let i = 0; i < points.length; i += 3) {
-    c.x += points[i];
-    c.y += points[i + 1];
-    c.z += points[i + 2];
-  }
-  return c.multiplyScalar(3 / points.length);
+export function supportsNeutral(study: Study): boolean {
+  const source = study.clips[1];
+  return supportsElbow(study) && source.manifestSha256 === neutralManifest &&
+    sameIdentity(source.identity, neutralIdentity) && source.starts.join(',') === '0,1,48,65,120';
 }
 
 // Least-squares rotation around world -X. Centering the entire ulna removes
@@ -47,31 +50,15 @@ function flexion(base: Float32Array, start: Vector3, points: Float32Array) {
   return Math.atan2(cross, dot) / radians;
 }
 
-// Cubic Hermite through four adjacent angular samples, with nonuniform
-// secant weights and one-sided endpoint derivatives. No temporal blending.
-function interpolate(values: Float32Array[], angles: number[], degree: number, out: Float32Array) {
-  let hi = 1;
-  while (hi < peak && angles[hi] < degree) hi++;
-  const a = values[hi - 2], b = values[hi - 1], c = values[hi], d = values[hi + 1];
-  const span = angles[hi] - angles[hi - 1], u = (degree - angles[hi - 1]) / span;
-  const prev = angles[hi - 1] - angles[hi - 2], next = angles[hi + 1] - angles[hi];
-  const left = a ? span / (prev + span) : 0;
-  const right = d ? span / (next + span) : 0;
-  for (let i = 0; i < out.length; i++) {
-    const slope = (c[i] - b[i]) / span;
-    const l = a ? left * ((b[i] - a[i]) / prev - slope) : 0;
-    const r = d ? right * ((d[i] - c[i]) / next - slope) : 0;
-    out[i] = b[i] * (1 - u) + c[i] * u + span * u * (1 - u) * ((1 - u) * l - u * r);
-  }
-}
-
 export type ElbowPose = ReturnType<typeof createElbowPose>;
 
-// Called on the first clip after supportsElbow and loadMotion's file checks.
+// Called separately after the corresponding source and file hash checks.
 export function createElbowPose(clip: MotionClip) {
   const invalid = '직접 움직일 수 있는 오른쪽 팔꿈치 자료가 아닙니다.';
   const sizes = new Map(clip.structures.map(s => [s.id, s.count * 3]));
-  if (!sameIdentity(clip.identity, identity) || clip.frameCount !== 121 || sizes.size !== 37 ||
+  const neutral = sameIdentity(clip.identity, neutralIdentity);
+  if ((!neutral && !sameIdentity(clip.identity, identity)) || clip.frameCount !== 121 ||
+      clip.structures.length !== 37 || sizes.size !== 37 || sizes.get('FJ1478') !== (neutral ? 11863 : 2552) * 3 ||
       [...fixed, ...muscles, ulna, 'FJ3349', lunate].some(id => !sizes.has(id)) ||
       clip.structures.some(s => (s.layer === 'bones') === muscles.has(s.id))) throw Error(invalid);
 

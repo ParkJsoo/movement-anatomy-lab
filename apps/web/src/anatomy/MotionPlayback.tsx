@@ -5,13 +5,14 @@ interface Props {
   frameCount: number;
   fps: number;
   phase: string;
+  steps?: {label:string; frame:number}[];
   comparing: boolean;
   playing: boolean;
   setFrame: (next: number) => void;
   setPlaying: (next: boolean) => void;
 }
 
-export function MotionPlayback({ frame, frameCount, fps, phase, comparing, playing, setFrame, setPlaying }: Props) {
+export function MotionPlayback({ frame, frameCount, fps, phase, steps, comparing, playing, setFrame, setPlaying }: Props) {
   const [slow, setSlow] = useState(false);
   const [repeat, setRepeat] = useState(false);
   const [reduced, setReduced] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -67,6 +68,20 @@ export function MotionPlayback({ frame, frameCount, fps, phase, comparing, playi
       }}>{playing ? '정지' : '재생'}</button>
       <button className="motion-nudge" aria-label="이전 프레임" onClick={() => seek(frame - 1)} disabled={frame === 0}>‹<span> 이전 프레임</span></button>
       <button className="motion-nudge" aria-label="다음 프레임" onClick={() => seek(frame + 1)} disabled={frame === last}><span>다음 프레임 </span>›</button>
+      {steps && <label className="phase-jump">단계 이동
+        <select aria-label="단계 이동" value={steps.some(step=>step.frame===frame) ? frame : ''}
+          onKeyDown={event => {
+            if (event.altKey || event.metaKey || event.ctrlKey || !['ArrowDown','ArrowUp'].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key==='ArrowDown' ? steps.find(step=>step.frame>frame)
+              : [...steps].reverse().find(step=>step.frame<frame);
+            if (next) seek(next.frame);
+          }}
+          onChange={event => seek(Number(event.target.value))}>
+          <option value="" disabled>선택</option>
+          {steps.map(step=><option key={step.frame} value={step.frame}>{step.label}</option>)}
+        </select>
+      </label>}
       <label className="motion-scrub">
         <span>{position}</span>
         <input type="range" min={0} max={last} value={frame} aria-label="재생 위치"

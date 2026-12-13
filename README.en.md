@@ -87,7 +87,7 @@ If 3D is unavailable, the body map and calf view show fixed reference images, an
 
 Clip manifest `schemaVersion` 1 uses scaled Int16 coordinates. To preserve small gaps at attachment surfaces, use version 2 with `coordinateScale: 1` and store millimetres as Float32. Both formats use little-endian values ordered by structure, frame, vertex, then XYZ. Float32 doubles the coordinate file size for the same structures and frame count.
 
-The playback bar shows the current phase and frame. Half speed changes viewing speed only. Enable repeat to loop the clip. The comparison follows matching phases. Select either condition to play it separately. Reduced motion stops continuous playback and keeps phase and frame navigation available. Its initial value follows the system preference.
+Use **단계 이동** beside the playback slider to jump to a phase. **뼈만 보기** shows the bones together, including those around the selection. The playback bar shows the current phase and frame. Half speed changes viewing speed only. Enable repeat to loop the clip. The comparison follows matching phases. Select either condition to play it separately. Reduced motion stops continuous playback and keeps phase and frame navigation available. Its initial value follows the system preference.
 
 The optional clip manifest field `supportReferenceMm` draws a fixed line between the initial heel and forefoot landmarks. Supply two distinct points in source millimetres with the same Z height, heel first. For example, `[[-72,-44,-77],[-128,-174,-77]]` places both points at a ground height of −77 mm. Isolating a structure hides the line. The guide cannot establish actual foot contact or pressure.
 

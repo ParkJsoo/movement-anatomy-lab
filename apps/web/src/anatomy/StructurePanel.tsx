@@ -11,10 +11,11 @@ interface Props {
   pick: (id: string) => void; clear: () => void; seek: (index: number) => void;
   zoom: (ids: string[]) => void; isolate: () => void; toggleLayer: (layer: MotionLayer) => void;
   reset: () => void;
+  bonesOnly?: () => void;
 }
 
 export function StructurePanel({ display, change, atlasId, leave, study, phase, structures, selection, layers, isolated,
-  pick, clear, seek, zoom, isolate, toggleLayer, reset }: Props) {
+  pick, clear, seek, zoom, isolate, toggleLayer, reset, bonesOnly }: Props) {
   const groups = (['superficial','deep','tendons','bones','ligaments','discs','cartilage'] as const)
     .map(layer => ({ layer, items: structures.filter(s => s.layer === layer) })).filter(g => g.items.length);
   const muscles = structures.filter(s => s.layer === 'superficial' || s.layer === 'deep');
@@ -62,6 +63,7 @@ export function StructurePanel({ display, change, atlasId, leave, study, phase, 
     <fieldset><legend>표시층</legend>{groups.map(({layer}) => <label key={layer}><input type="checkbox"
       checked={layers.includes(layer)} onChange={() => toggleLayer(layer)} />{MOTION_LAYERS[layer]}</label>)}</fieldset>
     <div className="motion-controls">
+      {bonesOnly && groups.some(g=>g.layer==='bones') && <button onClick={bonesOnly}>뼈만 보기</button>}
       <button onClick={reset}>전체 구조 보기</button>
       <small>청록색은 선택한 구조입니다.</small>
     </div>

@@ -167,7 +167,16 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   const seek = (next: number) => {
     setPlaying(false);
     setFrame(Math.max(0, Math.min(lastFrame, next)));
-    viewers.current?.scrollIntoView({block:'nearest'});
+    const panel = viewers.current;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    const header = expanded ? room.current?.querySelector('.room-heading')?.getBoundingClientRect().bottom : 0;
+    const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, header ?? 0);
+    // Keep the controls under the pointer when only the edge of the model is clipped.
+    if (visible < rect.height * .8) {
+      if (expanded) showStage();
+      else panel.scrollIntoView({block:'nearest'});
+    }
   };
 
   function showStage() {
@@ -415,6 +424,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               <button aria-pressed={labels} onClick={() => setLabels(!labels)}><Tag size={16}/>이름표</button>
             </div>
             <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
+              steps={study.phases.map((item,i)=>({label:item.label,frame:starts[i]}))}
               comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
           </div>
           {shown.some(index => clips[index].supportReference) && !isolated &&
@@ -427,6 +437,13 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               if (selected && next.hidden.includes(selected)) clearSelection();
             }} atlasId={atlasId} leave={leaveScene} study={study} phase={phase} structures={structures} selection={selection} layers={layers}
             isolated={isolated} pick={pick} clear={clearSelection} seek={i => seek(starts[i])} zoom={zoom}
+            bonesOnly={() => {
+              setPlaying(false);
+              setIsolated(false);
+              if (selection && selection.layer !== 'bones') clearSelection();
+              setLayers(['bones']);
+              setDisplay(allSolid);
+            }}
             isolate={() => {
               if (!isolated && selection) reveal(selection.id);
               setIsolated(!isolated);

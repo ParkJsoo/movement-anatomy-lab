@@ -1,4 +1,5 @@
 import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
+import { closeupRadius } from './closeup';
 import { bindTap } from './bindTap';
 import { meshPin, visiblePoint } from './MeshPin';
 import { StillImage } from './StillImage';
@@ -18,7 +19,7 @@ export interface ViewerHandle {
   view: (preset: ViewPreset | CameraState) => void;
   outsideView: (id: string) => boolean;
   structureBounds: (id: string) => Bounds | null;
-  focus: (bounds: Bounds) => void;
+  focus: (bounds: Bounds, follow?: boolean) => void;
 }
 interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
@@ -47,7 +48,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       if (typeof preset !== 'string') lastCamera.current = structuredClone(preset);
       runtime.current?.view(preset);
     },
-    focus: box => runtime.current?.focus(box),
+    focus: (box, follow) => runtime.current?.focus(box, follow),
     outsideView: id => {
       const box = runtime.current?.structureBounds(id);
       if (!box || !runtime.current) return false;
@@ -240,15 +241,22 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         const box = mesh.geometry.boundingBox!;
         return [box.min.toArray() as Vec3, box.max.toArray() as Vec3];
       };
-      const focus: ViewerHandle['focus'] = ([min, max]) => {
+      const focus: ViewerHandle['focus'] = ([min, max], follow) => {
         if (renderer!.getContext().isContextLost()) return;
         const box = new THREE.Box3(new THREE.Vector3().fromArray(min), new THREE.Vector3().fromArray(max));
         const target = box.getCenter(new THREE.Vector3());
-        const radius = box.getSize(new THREE.Vector3()).length() / 2;
+        const radius = closeupRadius([min, max], latest.current.isolated ? undefined : latest.current.motionBounds);
+        // A split-pane change can precede the observer's aspect update.
+        if (container.clientWidth && container.clientHeight) {
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+        }
         const direction = camera.position.clone().sub(controls!.target).normalize();
         const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
         const cone = Math.min(halfFov, Math.atan(Math.tan(halfFov) * camera.aspect));
-        const distance = Math.max(controls!.minDistance, radius / Math.sin(cone) * 1.1);
+        // Follow the moving centre without zooming in and out on each pose.
+        const distance = Math.max(controls!.minDistance, radius / Math.sin(cone),
+          follow ? camera.position.distanceTo(controls!.target) : 0);
         view({ position: target.clone().addScaledVector(direction, distance).toArray() as Vec3,
           target: target.toArray() as Vec3 });
       };

@@ -1,0 +1,86 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function distance(page: Page) {
+  await page.getByRole('button', { name: '장면 저장', exact: true }).click();
+  return page.evaluate(() => {
+    const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene.camera;
+    return Math.hypot(...position.map((p: number, i: number) => p - target[i]));
+  });
+}
+
+test('무릎 확대는 무릎뼈를 중심에 두고 자세·비교·방향을 바꿔도 주변을 보여 준다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST, '스쿼트 카탈로그가 필요합니다.');
+  await page.goto('/anatomy/studies?study=squat');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const markers = page.locator('.motion-view .mesh-pin:not(.pin-covered):visible i');
+  const centered = async (count: number) => {
+    await expect(markers).toHaveCount(count);
+    await expect.poll(() => markers.evaluateAll(lines => Math.max(...lines.map(line => {
+      const pin = line.parentElement!;
+      const pos = new DOMMatrixReadOnly(getComputedStyle(line).transform);
+      return Math.max(Math.abs(pos.e / pin.clientWidth - .5), Math.abs(pos.f / pin.clientHeight - .5));
+    })))).toBeLessThan(count === 1 ? .05 : .2);
+  };
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  const wide = await distance(page);
+  await page.getByLabel('구조 찾기').selectOption('FJ3381');
+  await click('관절 확대');
+  await centered(1);
+  await click('최저점');
+  await centered(1);
+  await click('선택 구조 확대');
+  const close = await distance(page);
+  expect(close).toBeLessThan(wide * .6);
+  expect(close).toBeGreaterThan(wide * .15);
+  await click('두 조건 비교');
+  await centered(2);
+  const split = await distance(page);
+  await click('비스듬히');
+  await centered(2);
+  expect(await distance(page)).toBeCloseTo(split, 4);
+  await click('전체 맞춤');
+  expect(await distance(page)).toBeGreaterThan(split);
+});
+
+test('확대 중 선택을 바꾸면 격리와 자세 전환 뒤에도 새 구조를 추적하고 숨기면 해제한다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST, '스쿼트 카탈로그가 필요합니다.');
+  await page.goto('/anatomy/studies?study=squat');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const picker = page.getByLabel('구조 찾기');
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  const wide = await distance(page);
+  await picker.selectOption('FJ3381');
+  await click('선택 구조 확대');
+  await picker.selectOption('FJ3387');
+  await click('선택만 보기');
+  await click('최저점');
+  await click('깊은 스쿼트');
+  const marker = page.locator('.motion-view .mesh-pin:not(.pin-covered):visible i');
+  await expect(marker).toBeVisible();
+  await expect.poll(() => marker.evaluate(line => {
+    const pos = new DOMMatrixReadOnly(getComputedStyle(line).transform);
+    return Math.abs(pos.f / line.parentElement!.clientHeight - .5);
+  })).toBeLessThan(.1);
+  await click('이 구조 숨기기');
+  await expect(picker).toHaveValue('');
+  await click('시작');
+  expect(await distance(page)).toBeCloseTo(wide, 4);
+  await click('관절 확대');
+  await page.getByRole('checkbox', { name: '뼈', exact: true }).uncheck();
+  expect(await distance(page)).toBeCloseTo(wide, 4);
+});
+
+test('구조를 고르지 않은 관절 확대도 조건 전환과 비교 해제에서 유지된다', async ({page}) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST);
+  await page.goto('/anatomy/studies?study=squat');
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  await page.getByLabel('구조 찾기').selectOption('');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await click('관절 확대');
+  const start = await distance(page);
+  await click('두 조건 비교');
+  await click('두 조건 비교');
+  expect(await distance(page)).toBeCloseTo(start, 4);
+  await click('깊은 스쿼트');
+  expect(await distance(page)).toBeLessThan(start * 1.2);
+});

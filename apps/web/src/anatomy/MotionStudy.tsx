@@ -8,6 +8,7 @@ import { atlasPath } from './atlas';
 import { Maximize, Minimize, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { jointAnchors, sameOrbit } from './closeup';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type LoadedClips, type MotionClip, type Study } from './motion';
 import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateMotionScene, type MotionScene } from './motionScene';
@@ -192,17 +193,19 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     return () => window.removeEventListener('pageshow', resume);
   }, []);
 
+  const closeup = useRef<string[] | null>(null);
   const rememberAngle = () => { camera.current = refs[variant].current?.camera() ?? camera.current; };
   useEffect(() => {
-    // Refit preset views when a second pane narrows the viewport. Never overwrite
-    // a hand-positioned camera, a structure close-up or a saved scene on resize.
+    // Refit automatic views to the changed pane. Restored and hand-positioned
+    // cameras keep their saved positions.
     const view = autoView.current ?? camera.current;
     if (view) {
       first.current?.view(view);
       second.current?.view(view);
     }
     const observer = new ResizeObserver(() => {
-      if (autoView.current) {
+      if (closeup.current) frameCloseup(closeup.current);
+      else if (autoView.current) {
         first.current?.view(autoView.current);
         second.current?.view(autoView.current);
       }
@@ -219,13 +222,23 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     setSelected(id);
     // Automatic views refit on selection. A restored or hand-positioned
     // camera stays put unless a newly requested structure is out of view.
-    if (!autoView.current) reveal(id);
+    if (closeup.current) frameCloseup([id]);
+    else if (!autoView.current) reveal(id);
     if (!layers.includes(structure.layer)) setLayers([...layers, structure.layer]);
   };
-  const clearSelection = () => { setSelected(null); setIsolated(false); };
+  const clearSelection = () => {
+    setSelected(null);
+    setIsolated(false);
+    if (closeup.current) {
+      closeup.current = null;
+      setCamera(startView);
+    }
+  };
   const setCamera = (preset: ViewPreset) => {
-    autoView.current = preset;
+    if (preset === 'fit') closeup.current = null;
+    autoView.current = closeup.current ? null : preset;
     refs[variant].current?.view(preset);
+    if (closeup.current) frameCloseup(closeup.current);
     rememberAngle();
     if (camera.current) refs[1 - variant].current?.view(camera.current);
   };
@@ -233,8 +246,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     if (jumpId) setCamera('fit');
   }, [jumpId]);
   const focusIds = structures.filter(s => study.focusStructures?.includes(s.id) && !display.hidden.includes(s.id) && layers.includes(s.layer)).map(s => s.id);
-  const zoom = (ids: string[]) => {
-    setPlaying(false);
+  const frameCloseup = (ids: string[], follow = false) => {
     const visible = shown.flatMap(index => {
       const viewer = refs[index].current;
       if (!viewer) return [];
@@ -244,13 +256,33 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
       });
     });
     const primary = visible.find(item => item.index === variant) ?? visible[0];
-    if (!primary) return;
+    if (!primary) { closeup.current = null; return; }
     autoView.current = null;
-    primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds));
-    viewers.current?.scrollIntoView({block:'nearest'});
+    closeup.current = ids;
+    primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds), follow);
     camera.current = primary.viewer.camera();
     if (camera.current) refs[1 - primary.index].current?.view(camera.current);
   };
+  const zoom = (ids: string[]) => {
+    setPlaying(false);
+    frameCloseup(ids);
+    viewers.current?.scrollIntoView({block:'nearest'});
+  };
+  useEffect(() => {
+    if (closeup.current) frameCloseup(closeup.current, true);
+  }, [frame]);
+  useEffect(() => {
+    if (!closeup.current) return;
+    // A hidden structure can still have valid geometry. Never use it as a
+    // tracking target, including when a layer or a variant removes it.
+    const ids = isolated && selected ? [selected] : closeup.current.filter(id =>
+      !display.hidden.includes(id) && structures.some(s => s.id === id && layers.includes(s.layer)));
+    if (ids.length) frameCloseup(ids);
+    else {
+      closeup.current = null;
+      setCamera(startView);
+    }
+  }, [isolated, display.hidden, layers, compare, variant]);
   const reveal = (id: string) => {
     if (shown.some(index => refs[index].current?.outsideView(id))) zoom([id]);
   };
@@ -331,11 +363,11 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
                 rememberAngle();
                 if (index !== variant) { setPlaying(false); setFrame(otherFrame(index, ready)); }
                 setCompare(false); setVariant(index === 0 ? 0 : 1);
-                if (!ready[index].structures.some(s => s.id === selected)) clearSelection();
+                if (selected && !ready[index].structures.some(s => s.id === selected)) clearSelection();
               })}>{source.label}</button>)}
             <button aria-pressed={compare} onClick={() => show(true, () => {
               rememberAngle();
-              if (compare && !clips[variant].structures.some(s => s.id === selected)) clearSelection();
+              if (compare && selected && !clips[variant].structures.some(s => s.id === selected)) clearSelection();
               setCompare(!compare);
             })}>두 조건 비교</button>
             {(supportsElbow(study) || supportsWrist(study)) && <JointEntry study={study} clip={clips[0]} second={clips[1]} url={url} selected={selected}
@@ -347,7 +379,12 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               {compare && <h2>{study.clips[index].label}</h2>}
               <AnatomyViewer asset={clips[index]} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} frameBounds={frameBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
                 initialView={startView} display={display} showLabel={labels} layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
-                onCamera={angle => { autoView.current = null; camera.current = angle; refs[1 - index].current?.view(angle); }} />
+                onCamera={angle => {
+                  if (!camera.current || !sameOrbit(camera.current, angle)) closeup.current = null;
+                  autoView.current = null;
+                  camera.current = angle;
+                  refs[1 - index].current?.view(angle);
+                }} />
               <p>{!isolated && !clips[index].structures.some(s => layers.includes(s.layer) && !display.hidden.includes(s.id)) &&
                 <strong>보이는 구조가 없습니다. 전체 구조 보기를 눌러 복원하세요. </strong>}
                 {isolated && !clips[index].structures.some(s => s.id === selected) &&
@@ -368,7 +405,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
           </div>
           <div className="motion-controls" aria-label="관찰 각도">
-            {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(focusIds)}>관절 확대</button>}
+            {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds))}>관절 확대</button>}
             {viewPresets.map(([preset, label]) => <button key={preset} onClick={() => setCamera(preset)}>{label}</button>)}
             <button aria-pressed={labels} onClick={() => setLabels(!labels)}><Tag size={16}/>이름표</button>
           </div>

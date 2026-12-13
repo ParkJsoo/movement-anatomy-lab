@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudyDirectory } from './StudyDirectory';
 import type { BodyAreaId } from './bodyAreas';
 import type { Study } from './motion';
@@ -20,7 +20,7 @@ const studies = [
   study('curl', '팔꿈치 굽힘', ['elbow']),
   study('old / clip', '이전 카탈로그 운동'),
 ];
-afterEach(cleanup);
+afterEach(()=>{cleanup(); vi.unstubAllGlobals();});
 
 describe('부위와 운동 탐색', () => {
   it('운동을 먼저 표시하고 별칭·부위·부상과 빈 결과를 구분한다', () => {
@@ -121,4 +121,13 @@ describe('부위와 운동 탐색', () => {
     expect(screen.getByRole('button', { name: '운동으로 보기' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('link', { name: /이전 카탈로그 운동/ })).toBeInTheDocument();
   });
+});
+
+it('운동 이름이나 ID가 같아도 판본이 다르면 부하 비교와 직접 조작을 열지 않는다', () => {
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  const row=study('elbow-flexion','팔꿈치 굽힘',['elbow']);
+  render(<StudyDirectory studies={[row]} catalogUrl={new URL('https://example.org/catalog.json')} />);
+  expect(screen.queryByRole('link',{name:'팔꿈치 부하 비교'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'팔꿈치 직접 움직이기'})).toBeNull();
+  expect(screen.getByRole('link',{name:/팔꿈치 굽힘/})).toHaveAttribute('href','/anatomy/studies?study=elbow-flexion');
 });

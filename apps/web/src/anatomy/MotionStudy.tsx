@@ -43,8 +43,8 @@ export default function MotionStudy() {
   const study = hash ? target?.study : catalog?.studies.find(study => study.id === selected);
   const saved = params.has('item') || params.has('saved');
   const requested = study?.id ?? (!hash && saved ? selected : null);
-  return <div className="anatomy-app">
-    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
+  return <div className={requested ? "anatomy-app" : "anatomy-app discovery-shell"}>
+    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">{!requested && <span aria-hidden>M</span>}Movement Anatomy Lab</a>
       {cameFrom(atlasPath) && selected
         ? <button onClick={() => { leave.current?.(); history.back(); }}>전신 지도로 돌아가기</button>
         : <a onClick={() => leave.current?.()} href={requested ? atlasPath + '?from=study' : atlasPath}>전신 지도</a>}<a href={`${studyPath}?view=exercise`}>운동 목록</a></header>

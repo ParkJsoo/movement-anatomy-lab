@@ -3,8 +3,56 @@ import { AnatomyViewer, type ViewerHandle } from './AnatomyViewer';
 import { CLIP_VERSION, EXPLANATION_VERSION, LAYERS, PHASES, REFERENCES, loadAsset, structureExplanation, type AnatomyAsset, type Layer } from './content';
 import { SCENE_KEY, validateScene, type SceneState } from './scene';
 import { staticSurface } from './bodyAreas';
-import { studyPath } from './StudyDirectory';
+import { loadComparisonPath, Preview, PreviewCredits, studyPath } from './StudyDirectory';
+import { useStudies } from './useStudies';
+import { supportsElbow } from './elbowPose';
+import { ArrowRight, ArrowUpRight, Map, Search, Layers, Activity } from 'lucide-react';
 import './anatomy.css';
+
+function DiscoveryHome({configured,enter}:{configured:boolean; enter:()=>void}) {
+  const {catalog} = useStudies();
+  const elbow=catalog?.studies.find(supportsElbow);
+  const feature=elbow ?? catalog?.studies[0];
+  return <section className="discovery-home" aria-label="부위와 운동 선택">
+    <div className="discovery-lead">
+      <div>
+        <h1>운동으로 살펴보는<br/>3D 인체 해부</h1>
+        {configured && <form action={studyPath} role="search">
+          <Search aria-hidden size={21}/>
+          <input name="q" type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 근육, 뼈, 부상 검색" />
+          <button aria-label="검색"><ArrowRight size={22} /></button>
+        </form>}
+        <div className="discovery-links">
+          {configured && <a href={studyPath+'?view=exercise'}><Activity size={19}/>운동 목록 열기</a>}
+          <a href="/anatomy/atlas"><Map size={19}/>3D 전신 지도 열기</a>
+        </div>
+      </div>
+      {feature && catalog ? <a className="discovery-cover"
+        href={elbow ? loadComparisonPath : studyPath+'?study='+encodeURIComponent(feature.id)}>
+        <Preview key={feature.id} study={feature} url={catalog.url}/>
+        <span className="cover-label">
+          <span>{elbow ? '팔꿈치 · 부하 비교' : feature.region}</span>
+          <strong>{elbow ? '같은 자세, 다른 근육의 역할' : feature.label}</strong>
+        </span>
+        <ArrowUpRight aria-hidden size={26}/>
+      </a> : <a className="discovery-cover" href="/anatomy/atlas">
+        <span className="exercise-preview"><img src="/anatomy/static/atlas.jpg" alt="전신 앞면의 근육과 뼈" /></span>
+        <span className="cover-label"><span>전신 지도</span><strong>근육과 뼈 찾아보기</strong></span>
+        <ArrowUpRight aria-hidden size={26}/>
+      </a>}
+    </div>
+    <div className="discovery-more">
+      {configured ? <a href={studyPath+'?view=area'}><Layers size={20}/>부위별 운동 찾기<ArrowRight size={18}/></a> :
+        <button onClick={enter}><Activity size={20}/>서서 뒤꿈치 들기 · 단계 설명<ArrowRight size={18}/></button>}
+      <button onClick={enter} aria-label="골반·하지 종아리와 발목 자세히 보기"><Search size={20}/>종아리와 발목 자세히 보기<ArrowRight size={18}/></button>
+    </div>
+    {!configured && <p>이 환경에는 재생하거나 비교할 운동 장면이 연결되어 있지 않습니다.</p>}
+    {feature ? <PreviewCredits studies={[feature]}/> :
+      <details className="preview-credits"><summary>장면 출처와 이용 조건</summary>
+        <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">BodyParts3D</a> © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 4.0 축소 모델의 주요 구조를 골라 좌표계와 파일 형식을 변환하고 정면을 표시했습니다.
+      </details>}
+  </section>;
+}
 
 export default function AnatomyApp() {
   const configured = Boolean(import.meta.env.VITE_ANATOMY_STUDIES_URL);
@@ -68,35 +116,11 @@ export default function AnatomyApp() {
       setNotice('저장한 버전의 정적 장면을 다시 열었습니다.');
     } catch (error) { setNotice(error instanceof Error ? error.message : '장면을 열 수 없습니다. 원래 저장 내용은 보존됩니다.'); }
   };
-  return <div className="anatomy-app">
-    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><span className="anatomy-label">3D 해부 탐색</span><a href="/">기존 VO₂ 실험실 ↗</a></header>
+  return <div className={entered ? "anatomy-app" : "anatomy-app discovery-shell"}>
+    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><a href="/">VO₂ 실험실 ↗</a></header>
     <main className="anatomy-main">
-      <div className="anatomy-heading"><div><p className="anatomy-eyebrow">움직임을 이해하는 구조 탐색</p><h1>{entered ? '종아리와 발목의 연결' : '어디부터 살펴볼까요?'}</h1><p>실제 해부 표면에서 구조를 선택하고, 연결과 설명을 함께 살펴보세요.</p></div>{entered && <span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span>}</div>
-      {!entered ? <section className="anatomy-start" aria-label="부위와 운동 선택">
-        <div>
-          <h2>부위로 보기</h2>
-          <a className="anatomy-directory-link" href="/anatomy/atlas">3D 전신 지도 열기 →</a>
-          <button className="anatomy-region" onClick={() => setEntered(true)}>
-            <span>골반·하지</span><strong>종아리 · 발목 · 발</strong><span>오른쪽 다리의 정적 구조 살펴보기 <b>→</b></span>
-          </button>
-          <p>뼈와 근육, 힘줄을 하나씩 선택하거나 층을 숨겨 연결을 확인하세요.</p>
-          {configured && <a className="anatomy-directory-link" href={studyPath + '?view=area'}>부위별 운동 찾기 →</a>}
-        </div>
-        <div>
-          <h2>운동으로 보기</h2>
-          {configured ? <>
-            <a className="anatomy-region secondary" href={`${studyPath}?view=exercise`}>
-              <span>3D 운동 장면</span><strong>운동 재생과 비교</strong><span>운동 목록 열기 <b>→</b></span>
-            </a>
-            <p>한 단계를 멈춰 두 조건을 비교하세요. 각 장면에서 관찰할 점과 모델의 한계를 함께 확인할 수 있습니다.</p>
-          </> : <>
-            <button className="anatomy-region secondary" onClick={() => setEntered(true)}>
-              <span>정적 모델과 단계별 설명</span><strong>서서 뒤꿈치 들기</strong><span>관련 구조와 설명 보기 <b>→</b></span>
-            </button>
-            <p>이 환경에는 재생하거나 비교할 운동 장면이 연결되어 있지 않습니다.</p>
-          </>}
-        </div>
-      </section> : <>
+      {!entered ? <DiscoveryHome configured={configured} enter={()=>setEntered(true)} /> : <>
+        <div className="anatomy-heading"><h1>종아리와 발목의 연결</h1><span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span></div>
         <div className="anatomy-breadcrumb"><button onClick={() => setEntered(false)}>부위·운동 선택</button><span>/ 골반·하지 / 오른쪽 종아리·발목</span></div>
         <div className="anatomy-workspace">
           <aside className="anatomy-sidebar" aria-label="구조 탐색">
@@ -135,7 +159,7 @@ export default function AnatomyApp() {
           </aside>
         </div>
       </>}
-      <footer className="anatomy-footer"><p>BodyParts3D © ライフサイエンス統合データベースセンター licensed under CC表示 4.0 国際</p><p><a href="https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README.html" target="_blank" rel="noreferrer">원본·권리</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · Release 4.0의 축소 OBJ를 웹용으로 변환. 원본 좌표·삼각형 보존, 표시용 법선·색상 추가. <a href="/anatomy/manifest.json" target="_blank" rel="noreferrer">자산 목록과 버전</a></p></footer>
+      {entered && <footer className="anatomy-footer"><p>BodyParts3D © ライフサイエンス統合データベースセンター licensed under CC表示 4.0 国際</p><p><a href="https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README.html" target="_blank" rel="noreferrer">원본·권리</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · Release 4.0의 축소 OBJ를 웹용으로 변환. 원본 좌표·삼각형 보존, 표시용 법선·색상 추가. <a href="/anatomy/manifest.json" target="_blank" rel="noreferrer">자산 목록과 버전</a></p></footer>}
     </main>
     {concept && <dialog ref={conceptDialog} className="anatomy-concept-overlay" aria-labelledby="concept-title" onCancel={e => { e.preventDefault(); setConcept(false); conceptButton.current?.focus(); }}><section className="anatomy-concept">
       <p className="anatomy-eyebrow">생리 개념 · 독립적인 설명 도식</p><h2 id="concept-title" tabIndex={-1} ref={conceptHeading}>힘을 내는 것과 짧아지는 것은 다릅니다</h2>

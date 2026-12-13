@@ -84,3 +84,57 @@ test('구조를 고르지 않은 관절 확대도 조건 전환과 비교 해제
   await click('깊은 스쿼트');
   expect(await distance(page)).toBeLessThan(start * 1.2);
 });
+
+test('확대 비교 장면을 전신에서 다시 열어 시점을 바꾸고 즐겨찾기에서 두 구도를 구별한다',async ({page})=>{
+  test.skip(!process.env.ANATOMY_GUIDES_TEST);
+  test.setTimeout(60000);
+  const click = (name: string) => page.getByRole('button',{name,exact:true}).click();
+  await page.goto('/anatomy/studies?study=squat');
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  await page.getByLabel('구조 찾기',{exact:true}).selectOption('FJ3381');
+  await click('최저점');
+  await click('두 조건 비교');
+  await click('관절 확대');
+  await click('앞');
+  const close=await distance(page);
+  await page.getByRole('link',{name:'전신으로'}).click();
+  await click('즐겨찾기 1');
+  await page.getByRole('link',{name:/최저점.*무릎뼈.*관절 확대 · 앞$/}).click();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2,{timeout:20000});
+  expect(await distance(page)).toBeCloseTo(close,4);
+  await click('옆');
+  expect(await distance(page)).toBeCloseTo(close,4);
+  await click('선택 구조 확대');
+  expect(await distance(page)).toBeLessThan(close * .9);
+  await click('즐겨찾기 3');
+  for (const label of ['관절 확대 · 앞','관절 확대 · 옆','선택 구조 확대 · 옆'])
+    await expect(page.getByRole('dialog').getByRole('link',{name:new RegExp(label+'$')})).toBeVisible();
+});
+
+test('세로 태블릿에서 비교 화면을 펼치면 좁아진 화각에 긴 뼈를 다시 맞춘다',async ({page})=>{
+  test.skip(!process.env.ANATOMY_GUIDES_TEST);
+  await page.setViewportSize({width:820,height:1040});
+  await page.addInitScript(()=>Object.defineProperty(document,'fullscreenEnabled',{value:false}));
+  await page.goto('/anatomy/studies?study=squat');
+  const click=(name:string)=>page.getByRole('button',{name,exact:true}).click();
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  await page.getByLabel('구조 찾기',{exact:true}).selectOption('FJ3365');
+  await click('최저점');
+  await click('선택만 보기');
+  await click('선택 구조 확대');
+  await click('두 조건 비교');
+  const compact=await distance(page);
+  await click('전체화면');
+  const expanded=await distance(page);
+  expect(expanded).toBeGreaterThan(compact*1.25);
+  await click('옆');
+  expect(await distance(page)).toBeCloseTo(expanded,4);
+  await click('전체화면 닫기');
+  expect(await distance(page)).toBeCloseTo(compact,4);
+  await page.getByRole('link',{name:'전신으로'}).click();
+  await page.setViewportSize({width:320,height:900});
+  await page.getByRole('button',{name:/즐겨찾기/}).click();
+  await page.locator('.favorite-list a').first().click();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2,{timeout:15000});
+  expect(await distance(page)).toBeGreaterThan(compact*1.25);
+});

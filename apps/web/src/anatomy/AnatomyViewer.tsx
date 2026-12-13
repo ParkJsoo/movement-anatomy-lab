@@ -19,7 +19,7 @@ export interface ViewerHandle {
   view: (preset: ViewPreset | CameraState) => void;
   outsideView: (id: string) => boolean;
   structureBounds: (id: string) => Bounds | null;
-  focus: (bounds: Bounds, follow?: boolean) => void;
+  focus: (bounds: Bounds, follow?: boolean, detail?: boolean) => void;
 }
 interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
@@ -48,7 +48,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       if (typeof preset !== 'string') lastCamera.current = structuredClone(preset);
       runtime.current?.view(preset);
     },
-    focus: (box, follow) => runtime.current?.focus(box, follow),
+    focus: (box, follow, detail) => runtime.current?.focus(box, follow, detail),
     outsideView: id => {
       const box = runtime.current?.structureBounds(id);
       if (!box || !runtime.current) return false;
@@ -241,11 +241,11 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         const box = mesh.geometry.boundingBox!;
         return [box.min.toArray() as Vec3, box.max.toArray() as Vec3];
       };
-      const focus: ViewerHandle['focus'] = ([min, max], follow) => {
+      const focus: ViewerHandle['focus'] = ([min, max], follow, detail) => {
         if (renderer!.getContext().isContextLost()) return;
         const box = new THREE.Box3(new THREE.Vector3().fromArray(min), new THREE.Vector3().fromArray(max));
         const target = box.getCenter(new THREE.Vector3());
-        const radius = closeupRadius([min, max], latest.current.isolated ? undefined : latest.current.motionBounds);
+        const radius = closeupRadius([min, max], latest.current.isolated ? undefined : latest.current.motionBounds, detail);
         // A split-pane change can precede the observer's aspect update.
         if (container.clientWidth && container.clientHeight) {
           camera.aspect = container.clientWidth / container.clientHeight;

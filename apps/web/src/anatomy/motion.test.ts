@@ -211,6 +211,12 @@ describe('운동 클립', () => {
     const scene = { version: 1, study: 'test', content: motionStudyVersion(study), clips: [a.identity, b.identity], frame: 1, variant: 1,
       compare: true, selected: 'B', layers: ['tendons'], camera: null };
     expect(validateMotionScene(scene, study, [a, b])).toEqual(scene);
+    const zoomed = { ...scene, camera:{position:[0,0,40],target:[0,0,0]}, closeup:{kind:'selection',ids:['B']} };
+    expect(validateMotionScene(zoomed,study,[a,b])).toEqual(zoomed);
+    for (const closeup of [null,{}, {kind:'selection',ids:[]},{kind:'selection',ids:['A']},
+      {kind:'joint',ids:['B']},{kind:'selection',ids:['B','B']},{kind:'other',ids:['B']}])
+      expect(() => validateMotionScene({...zoomed,closeup},study,[a,b])).toThrow(/확대/);
+    expect(() => validateMotionScene({...zoomed,camera:null},study,[a,b])).toThrow(/확대/);
     const indexedStudy: Study = {...study, clips:[source, {...alternate,
       atlasIndex:{manifestSha256:alternate.manifestSha256,links:{FJ1418:'FJ1418'}}}]};
     const glute = {...b, structures:[{...b.structures[1],id:'FJ1418',layer:'superficial' as const}]};

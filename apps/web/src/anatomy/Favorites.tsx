@@ -49,7 +49,7 @@ export function favoriteScene(study: Study, clips: [MotionClip, MotionClip], id:
   return validateMotionScene(readFavorite(id), study, clips);
 }
 
-interface Capture { snapshot: () => MotionScene; title: string; pause: () => void }
+interface Capture { snapshot: () => MotionScene; title: string | ((scene: MotionScene) => string); pause: () => void }
 
 function sameScene({ camera: a, ...first }: MotionScene, { camera: b, ...second }: MotionScene) {
   if (JSON.stringify(first) !== JSON.stringify(second)) return false;
@@ -128,8 +128,9 @@ export function Favorites({ capture, current }: { capture?: Capture; current?: s
       const scene = capture.snapshot();
       const existing = entries.find(item => sameScene(item.scene, scene));
       const titles = new Set(entries.map(item => item.title));
-      let title = capture.title;
-      for (let n = 2; titles.has(title); n++) title = `${capture.title} (${n})`;
+      const base = typeof capture.title === 'string' ? capture.title : capture.title(scene);
+      let title = base;
+      for (let n = 2; titles.has(title); n++) title = `${base} (${n})`;
       const entry = existing ?? { id: crypto.randomUUID(), title, group: '즐겨찾기', scene };
       write([entry, ...entries.filter(item => item !== existing)], existing ? '이미 저장한 장면입니다.' : '즐겨찾기에 저장했습니다.');
     } catch {

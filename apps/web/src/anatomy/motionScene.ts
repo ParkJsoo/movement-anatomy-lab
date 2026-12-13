@@ -15,6 +15,7 @@ export interface MotionScene {
   display?: Display;
   muscleReference?: string;
   camera: CameraState | null;
+  closeup?: { kind: 'joint' | 'selection'; ids: string[] };
 }
 
 export function muscleReference(atlasId: string | null | undefined, motion?: MuscleSurface) {
@@ -109,5 +110,15 @@ export function validateMotionScene(value: unknown, study: Study, clips: LoadedC
   if (camera !== null && (!camera || !vector(camera.position) || !vector(camera.target) ||
     Math.hypot(...camera.position.map((component, i) => component - camera.target[i])) < 1))
     throw new Error('저장한 관찰 각도를 열 수 없습니다.');
+  if (scene.closeup !== undefined) {
+    const { kind, ids } = scene.closeup ?? {};
+    const shown = new Set(visible.flatMap(clip => clip.structures.filter(s =>
+      scene.layers.includes(s.layer) && !scene.display?.hidden.includes(s.id)).map(s => s.id)));
+    if (!camera || !Array.isArray(ids) || !ids.length || ids.length > shown.size ||
+        new Set(ids).size !== ids.length || ids.some(id => !shown.has(id)) ||
+        (kind === 'selection' ? ids.length !== 1 || ids[0] !== scene.selected :
+         kind !== 'joint' || scene.isolated || ids.some(id => !study.focusStructures?.includes(id))))
+      throw new Error('저장한 확대 위치를 확인할 수 없습니다. 기존 장면은 보존됩니다.');
+  }
   return scene;
 }

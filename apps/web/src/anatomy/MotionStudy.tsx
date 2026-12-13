@@ -8,7 +8,7 @@ import { atlasPath } from './atlas';
 import { ArrowLeft, Maximize, Minimize, Rotate3D, MousePointer2, MoveHorizontal, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { jointAnchors, sameOrbit } from './closeup';
+import { jointAnchors, sameOrbit, cameraLabel } from './closeup';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type LoadedClips, type MotionClip, type Study } from './motion';
 import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateMotionScene, type MotionScene } from './motionScene';
@@ -205,7 +205,9 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     return () => window.removeEventListener('pageshow', resume);
   }, []);
 
-  const closeup = useRef<string[] | null>(null);
+  type Closeup = NonNullable<MotionScene['closeup']>;
+  const closeup = useRef<Closeup | null>(null);
+  const restoringCloseup = useRef(!!initial?.closeup);
   const rememberAngle = () => { camera.current = refs[variant].current?.camera() ?? camera.current; };
   useEffect(() => {
     // Refit automatic views to the changed pane. Restored and hand-positioned
@@ -215,8 +217,13 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
       first.current?.view(view);
       second.current?.view(view);
     }
+    // On the first notification preserve the restored distance, increasing
+    // it only when this pane is narrower than the one saved.
     const observer = new ResizeObserver(() => {
-      if (closeup.current) frameCloseup(closeup.current);
+      if (closeup.current) {
+        frameCloseup(closeup.current, restoringCloseup.current);
+        restoringCloseup.current = false;
+      }
       else if (autoView.current) {
         first.current?.view(autoView.current);
         second.current?.view(autoView.current);
@@ -234,7 +241,9 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     setSelected(id);
     // Automatic views refit on selection. A restored or hand-positioned
     // camera stays put unless a newly requested structure is out of view.
-    if (closeup.current) frameCloseup([id]);
+    if (closeup.current) {
+      if (!closeup.current.ids.includes(id)) frameCloseup({kind:'selection', ids:[id]});
+    }
     else if (!autoView.current) reveal(id);
     if (!layers.includes(structure.layer)) setLayers([...layers, structure.layer]);
   };
@@ -258,7 +267,8 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     if (jumpId) setCamera('fit');
   }, [jumpId]);
   const focusIds = structures.filter(s => study.focusStructures?.includes(s.id) && !display.hidden.includes(s.id) && layers.includes(s.layer)).map(s => s.id);
-  const frameCloseup = (ids: string[], follow = false) => {
+  const frameCloseup = (focus: Closeup, follow = false) => {
+    const { ids, kind } = focus;
     const visible = shown.flatMap(index => {
       const viewer = refs[index].current;
       if (!viewer) return [];
@@ -270,14 +280,14 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     const primary = visible.find(item => item.index === variant) ?? visible[0];
     if (!primary) { closeup.current = null; return; }
     autoView.current = null;
-    closeup.current = ids;
-    primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds), follow);
+    closeup.current = focus;
+    primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds), follow, kind === 'selection');
     camera.current = primary.viewer.camera();
     if (camera.current) refs[1 - primary.index].current?.view(camera.current);
   };
-  const zoom = (ids: string[]) => {
+  const zoom = (ids: string[], kind: Closeup['kind'] = 'selection') => {
     setPlaying(false);
-    frameCloseup(ids);
+    frameCloseup({ids, kind});
     viewers.current?.scrollIntoView({block:'nearest'});
   };
   useEffect(() => {
@@ -287,14 +297,15 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     if (!closeup.current) return;
     // A hidden structure can still have valid geometry. Never use it as a
     // tracking target, including when a layer or a variant removes it.
-    const ids = isolated && selected ? [selected] : closeup.current.filter(id =>
+    const ids = isolated && selected ? [selected] : closeup.current.ids.filter(id =>
       !display.hidden.includes(id) && structures.some(s => s.id === id && layers.includes(s.layer)));
-    if (ids.length) frameCloseup(ids);
+    if (ids.length) frameCloseup({ids, kind: isolated ? 'selection' : closeup.current.kind});
     else {
       closeup.current = null;
       setCamera(startView);
     }
   }, [isolated, display.hidden, layers, compare, variant]);
+  useEffect(() => { closeup.current = initial?.closeup ?? null; }, [initial]);
   const reveal = (id: string) => {
     if (shown.some(index => refs[index].current?.outsideView(id))) zoom([id]);
   };
@@ -304,6 +315,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
         ...(display.hidden.length || display.faded.length ? {
           display:{hidden:[...display.hidden].sort(), faded:[...display.faded].sort()},
         } : {}), camera: refs[variant].current?.camera() ?? camera.current };
+    if (scene.camera && closeup.current) scene.closeup = closeup.current;
     return validateMotionScene(scene, study, available);
   };
   const leaveScene = () => {
@@ -318,8 +330,10 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     section?.focus({preventScroll:true});
   };
   const observation = step.structureNotes?.find(n => n.structureId === selection?.id)?.observation;
-  const title = [study.label, compare ? '두 조건 비교' : study.clips[variant].label,
-    step.label, selection?.name, (frame + 1) + '프레임'].filter(Boolean).join(' · ');
+  const title = (scene: MotionScene) => [study.label, compare ? '두 조건 비교' : study.clips[variant].label,
+    step.label, selection?.name, (frame + 1) + '프레임',
+    scene.closeup && (scene.closeup.kind === 'joint' ? '관절 확대' : '선택 구조 확대'),
+    scene.camera && cameraLabel(scene.camera)].filter(Boolean).join(' · ');
 
   useEffect(() => {
     const changed = () => {
@@ -419,7 +433,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               <p>{observation ?? '구조와 표시층에서 상세 정보와 확대 기능을 확인하세요.'}</p>
             </div>}
             <div className="motion-controls" aria-label="관찰 각도">
-              {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds))}>관절 확대</button>}
+              {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds), 'joint')}>관절 확대</button>}
               {viewPresets.map(([preset, label]) => <button key={preset} onClick={() => setCamera(preset)}>{label}</button>)}
               <button aria-pressed={labels} onClick={() => setLabels(!labels)}><Tag size={16}/>이름표</button>
             </div>

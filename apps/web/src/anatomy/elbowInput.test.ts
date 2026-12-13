@@ -54,6 +54,24 @@ function setup(initial = 0, direction = new Vector3(-1, 0, 0)) {
 }
 
 describe('팔꿈치 직접 움직이기', () => {
+  it('아래팔을 돌릴 때 고정된 자뼈는 선택만 하고 노뼈는 회전한다', () => {
+    for (const name of ['FJ3391', 'FJ3349']) {
+      const t=setup();
+      Object.assign(t.pose, {kind:'turn',min:0,max:30,axis:new Vector3(-1,0,0),
+        handleAt:(degrees:number)=>t.pose.rotate(t.pose.wrist,degrees)});
+      const p=t.add(name,new Vector3(0,-50,40));
+      const q=p.clone().add(t.handle(25)).sub(t.handle(0));
+      t.send('down',p);
+      t.send('up',p);
+      expect(t.pick).toHaveBeenCalledWith(name);
+      t.send('down',p);
+      t.send('move',q);
+      t.send('up',q);
+      expect(t.angle()).toBeCloseTo(name==='FJ3391'?0:25,5);
+      t.dispose();
+    }
+  });
+
   it('손목을 비껴 잡아도 정지 자세에서 출발하고 끝을 넘거나 반전해도 회전하지 않는다', () => {
     for (const direction of [new Vector3(-1, 0, 0), new Vector3(.8, .35, .3)]) {
       const t = setup(32, direction);

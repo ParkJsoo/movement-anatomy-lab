@@ -42,9 +42,10 @@ export function projectedPath(pose: ExtraPath, camera: OrthographicCamera, width
     previous = next;
   }
   return (origin: Vector2, angle: number, change: (degrees:number)=>void) => {
-    const grab = at(angle);
+    // Pointer tracking reuses its Vector2 in subsequent moves.
+    const grab = at(angle), offset = origin.dot(unit);
     return (pointer:Vector2) => {
-      const position = grab + pointer.clone().sub(origin).dot(unit);
+      const position = grab + (pointer.dot(unit)-offset);
       if (!Number.isFinite(position)) return;
       if (position <= 1e-7) return change(min);
       if (position >= length-1e-7) return change(max);

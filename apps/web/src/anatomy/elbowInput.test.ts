@@ -65,6 +65,8 @@ describe('팔꿈치 직접 움직이기', () => {
       t.send('up',p);
       expect(t.pick).toHaveBeenCalledWith(name);
       t.send('down',p);
+      t.send('move',p.clone().lerp(q,.4));
+      t.send('move',p.clone().lerp(q,.8));
       t.send('move',q);
       t.send('up',q);
       expect(t.angle()).toBeCloseTo(name==='FJ3391'?0:25,5);

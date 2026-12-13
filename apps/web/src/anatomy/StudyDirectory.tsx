@@ -1,3 +1,4 @@
+import { availableJoints } from './useJointVisit';
 import { wristSelection } from './wristParts';
 import { supportsWrist } from './wristPose';
 import { JointEntry, elbowSelection } from './ElbowEntry';
@@ -105,10 +106,10 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     ? (jointQuery[1]!=='손목' && supportsElbow(s)) || (jointQuery[1]!=='팔꿈치' && supportsWrist(s))
     : !term || linked.has(s) || matches(s.label, s.region, s.id, aliases.get(s.id) ?? '',
     ...s.clips.map(c => c.label)) || regions.some(a => s.bodyAreas?.includes(a.id)));
-  const candidates = byExercise ? exercises : studies;
-  const elbow = byExercise && namedJoint==='손목' ? undefined : candidates.find(supportsElbow);
+  const candidates = availableJoints(byExercise ? exercises : studies);
+  const elbow = byExercise && namedJoint==='손목' ? undefined : candidates.elbow;
   const part = !namedJoint && elbow ? elbowSelection(elbow, surfaces.map(({item})=>item.id)) : undefined;
-  const wrist = byExercise && namedJoint==='팔꿈치' ? undefined : candidates.find(supportsWrist);
+  const wrist = byExercise && namedJoint==='팔꿈치' ? undefined : candidates.wrist;
   const handPart = !namedJoint && wrist ? wristSelection(wrist,surfaces.map(({item})=>item.id)) : undefined;
   function finish() {
     if (!direct) return;

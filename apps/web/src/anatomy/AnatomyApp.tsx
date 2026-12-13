@@ -6,15 +6,13 @@ import { staticSurface } from './bodyAreas';
 import { Preview, PreviewCredits, studyPath } from './StudyDirectory';
 import { useStudies } from './useStudies';
 import { JointEntry } from './ElbowEntry';
-import { supportsWrist } from './wristPose';
-import { supportsElbow } from './elbowPose';
+import { useJointVisit } from './useJointVisit';
 import { ArrowRight, ArrowUpRight, Map, Search, Layers, Activity } from 'lucide-react';
 import './anatomy.css';
 
 function DiscoveryHome({configured,enter}:{configured:boolean; enter:()=>void}) {
   const {catalog, error, retry} = useStudies();
-  const elbow=catalog?.studies.find(supportsElbow);
-  const wrist=catalog?.studies.find(supportsWrist);
+  const { elbow, wrist, entry } = useJointVisit(catalog?.studies);
   const joints=[elbow,wrist].filter(study=>study!==undefined);
   const feature=catalog?.studies[0];
   return <section className="discovery-home" aria-label="부위와 운동 선택">
@@ -33,7 +31,7 @@ function DiscoveryHome({configured,enter}:{configured:boolean; enter:()=>void}) 
       </div>
       {catalog && joints.length ? <section className="home-joints" aria-label="관절 직접 움직이기">
         <h2>어디를 움직여 볼까요?</h2>
-        <div>{joints.map(study=><JointEntry key={study.id} study={study} url={catalog.url}
+        <div>{joints.map(study=><JointEntry key={study.id} visit={entry(study===elbow?'elbow':'wrist')} study={study} url={catalog.url}
           preview={<Preview study={study} url={catalog.url}/>}/>)}</div>
         <p>{elbow && wrist ? '오른쪽 팔꿈치와 손목' : elbow ? '오른쪽 팔꿈치' : '오른쪽 손목'}만 직접 조작할 수 있어요.</p>
       </section> : configured && !catalog && !error ?

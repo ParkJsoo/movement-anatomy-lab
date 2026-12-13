@@ -73,6 +73,7 @@ type Model = {
 };
 type Cache = { current?: {study:Study; url?:URL; models:Partial<Record<0|1,Model>>} };
 interface Entry {
+  visit?: { open: boolean; enter: () => void; close: () => void };
   preview?:ReactNode;
   study:Study; url?:URL; clip?:MotionClip; second?:MotionClip; frame?:number; selected?:string | null;
   pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean; startReach?:boolean;
@@ -84,12 +85,23 @@ export function JointEntry(props:Entry) {
   const hand=supportsWrist(props.study);
   if ((!hand && !supportsElbow(props.study)) || !props.url) return null;
   const joint=hand?'손목':'팔꿈치';
+  const host = props.visit ? (props.visit.open ? document.body : null) : mount;
+  function enter() {
+    props.pause?.();
+    if (props.visit) props.visit.enter();
+    else setMount(document.fullscreenElement ?? document.body);
+  }
+  function close() {
+    if (props.visit) props.visit.close();
+    else setMount(null);
+    props.onReturn?.();
+  }
   return <>
-    <button className={props.preview ? "discovery-cover joint-cover" : "elbow-entry"} aria-haspopup="dialog" onClick={() => {props.pause?.(); setMount(document.fullscreenElement ?? document.body);}}>
+    <button className={props.preview ? "discovery-cover joint-cover" : "elbow-entry"} aria-haspopup="dialog" onClick={enter}>
       {props.preview}
       <span className="joint-action"><Hand size={17} aria-hidden />{joint} 직접 움직이기</span>
     </button>
-    {mount && createPortal(<JointDialog {...props} cache={cache} close={()=>{setMount(null); props.onReturn?.();}} />, mount)}
+    {host && createPortal(<JointDialog {...props} cache={cache} close={close} />, host)}
   </>;
 }
 

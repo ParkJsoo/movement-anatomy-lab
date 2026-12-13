@@ -95,3 +95,16 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
   .elbow-panel select { margin-top:2px; }
 }
 .cpu-mode summary { cursor:pointer; font-weight:600; padding:8px 0; color:var(--green); }
+
+.hand-options,.joint-progress {
+  display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:0 20px 12px;
+}
+.hand-options small { color:#48625c; font-size:13px; margin-left:8px; }
+.hand-options button[aria-pressed=true] { background:#0d6555; color:white; }
+.hand-options button[aria-pressed=true]:hover:not(:disabled) { background:#0c584a; }
+.joint-progress { padding:12px; background:#fff4da; }
+@media(max-width:920px) {
+  .hand-options { padding:0 10px 8px; }
+  .hand-options small { flex-basis:100%; margin:0; font-size:12px; }
+  .hand-options button { flex:1; white-space:nowrap; }
+}

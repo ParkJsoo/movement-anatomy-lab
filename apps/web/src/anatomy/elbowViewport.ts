@@ -30,12 +30,12 @@ function surface(clip: Pick<MotionClip,'structures'>, pose: ElbowPose, id:string
 }
 
 export type JointView = {yaw:number; pitch:number; offset:T.Vector3; zoom:number; closeUp:boolean};
-export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: ElbowPose, initial:ViewerState, events: Events, previous?:JointView) {
+export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: ElbowPose, initial:ViewerState, events: Events, previous?:JointView, index:0|1=0) {
   const scene = new T.Scene();
   const renderer = jointRenderer();
   const detail = Math.min(1.75,window.devicePixelRatio);
   renderer.setPixelRatio(detail);
-  renderer.domElement.setAttribute('aria-label','오른쪽 팔꿈치와 손바닥을 위로 향한 아래팔');
+  renderer.domElement.setAttribute('aria-label',index ? '오른쪽 팔꿈치와 엄지가 위에 가까운 아래팔' : '오른쪽 팔꿈치와 손바닥을 위로 향한 아래팔');
   host.prepend(renderer.domElement);
   const camera = new T.OrthographicCamera(-1,1,1,-1,1,5000);
   const key = new T.DirectionalLight(0xfff9ec,2.2);
@@ -188,7 +188,9 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
       });
       meshes.forEach(m=>m.material.dispose());
       ghosts.forEach(g=>g.material.dispose());
-      renderer.dispose(); renderer.domElement.remove();
+      renderer.dispose();
+      if ('forceContextLoss' in renderer) renderer.forceContextLoss();
+      renderer.domElement.remove();
     },
   };
 }

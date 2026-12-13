@@ -3,13 +3,13 @@ import { RenderRecovery } from './RenderRecovery';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Hand, Minus, Plus, RotateCcw } from 'lucide-react';
-import { createElbowPose, supportsElbow, type ElbowPose } from './elbowPose';
+import { createElbowPose, supportsElbow, supportsNeutral, type ElbowPose } from './elbowPose';
 import { elbowViewport, type Direction, type JointView, type Overlay, type View } from './elbowViewport';
 import { loadMotion, type MotionClip, type Study } from './motion';
 import { atlasFor } from './structureLinks';
 import './elbow.css';
 
-const biceps = '팔꿈치를 굽히는 데 관여해요. 아래팔을 뒤치는 데도 쓰이지만 여기서는 손 방향이 고정돼요.';
+const biceps = '팔꿈치를 굽히는 데 관여해요. 아래팔을 뒤치는 데도 쓰이지만 여기서는 손 방향별로 따로 만든 자세를 비교해요.';
 const parts = [
   ['FJ1478','위팔두갈래근 긴갈래','flex',biceps,'biceps-brachii'],
   ['FJ1512','위팔두갈래근 짧은갈래','flex',biceps,'biceps-brachii'],
@@ -32,10 +32,10 @@ export function elbowSelection(study:Study, ids:string[]) {
   return parts.find(([id])=>ids.includes(id) && atlasFor(study.clips[0],id) === id)?.[0];
 }
 
-type Model = {asset:Pick<MotionClip,'structures'>; pose:ElbowPose};
-type Cache = { current?: {study:Study; url?:URL; model:Model} };
+type Model = {asset:Pick<MotionClip,'structures'>; pose:ElbowPose; index:0|1};
+type Cache = { current?: {study:Study; url?:URL; models:Partial<Record<0|1,Model>>} };
 interface Entry {
-  study:Study; url?:URL; clip?:MotionClip; frame?:number; selected?:string | null;
+  study:Study; url?:URL; clip?:MotionClip; second?:MotionClip; frame?:number; selected?:string | null;
   pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean;
 }
 export function ElbowEntry(props:Entry) {
@@ -51,11 +51,19 @@ export function ElbowEntry(props:Entry) {
   </>;
 }
 
-function ElbowDialog({study,clip,url,frame=0,selected,close,other,cache}:Entry & {close:()=>void; cache:Cache}) {
+function ElbowDialog({study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,setError] = useState('');
   const [attempt,retry] = useState(0);
+  const both = supportsNeutral(study);
+  const [target,request] = useState<0|1>(other && both ? 1 : 0);
   const [model,setModel] = useState<Model>();
+  const pending = model?.index !== target;
+  function choose(index:0|1) {
+    if (target===index && error) retry(n=>n+1);
+    setError('');
+    request(index);
+  }
   useLayoutEffect(()=>{
     const node = dialog.current!;
     node.showModal();
@@ -66,14 +74,15 @@ function ElbowDialog({study,clip,url,frame=0,selected,close,other,cache}:Entry &
     const signal = controller.signal;
     async function prepare() {
       // Retain only the checked poses and topology while this entry is mounted.
-      if (cache.current?.study === study && cache.current.url === url) {
-        setModel(cache.current.model);
-        return;
-      }
-      const asset = clip ?? await loadMotion(study.clips[0],url!,signal);
+      if (cache.current?.study !== study || cache.current.url !== url)
+        cache.current = {study,url,models:{}};
+      const models = cache.current.models;
+      const found = models[target];
+      if (found) { setModel(found); return; }
+      const asset = (target ? second : clip) ?? await loadMotion(study.clips[target],url!,signal);
       if (signal.aborted) return;
-      const ready = {asset:{structures:asset.structures},pose:createElbowPose(asset)};
-      cache.current = {study,url,model:ready};
+      const ready = {asset:{structures:asset.structures},pose:createElbowPose(asset),index:target};
+      models[target] = ready;
       setModel(ready);
     }
     prepare().catch(e=>{
@@ -81,7 +90,7 @@ function ElbowDialog({study,clip,url,frame=0,selected,close,other,cache}:Entry &
       controller.abort();
     });
     return ()=>controller.abort();
-  },[clip,study,url,attempt]);
+  },[clip,second,study,url,attempt,target]);
   function leave() {
     // Consume a direct link synchronously, before search can unmount the entry.
     dialog.current?.close();
@@ -90,21 +99,28 @@ function ElbowDialog({study,clip,url,frame=0,selected,close,other,cache}:Entry &
   return <dialog ref={dialog} className="elbow-dialog" aria-label="팔꿈치 직접 움직이기"
     onCancel={e=>{e.preventDefault();leave();}}>
     <header>
-      <div><h2>오른쪽 팔꿈치</h2><span>손바닥 위</span></div>
+      <div><h2>오른쪽 팔꿈치</h2>{!both && <span>손바닥 위</span>}</div>
       <button onClick={leave}><ArrowLeft size={17}/>원래 장면으로</button>
     </header>
-    {other && <p className="elbow-other">직접 조작은 손바닥 위 조건으로 열었어요. 돌아가면 원래 손 방향과 자세가 복원돼요.</p>}
-    {error ? <div className="elbow-message" role="alert"><p>{error}</p>
-      <button onClick={()=>{setError(''); retry(n=>n+1);}}>자료 다시 불러오기</button></div> :
-      model ? <ElbowStudio {...model} initial={model.pose.angleAt(frame)} selected={selected} /> :
-      <p className="elbow-message" role="status">오른쪽 팔꿈치의 뼈와 근육을 불러오는 중…</p>}
+    {both && <div className="hand-options" role="group" aria-label="같은 굽힘에서 손 방향 비교">
+      {([0,1] as const).map(i=><button key={i} aria-pressed={model?.index===i} onClick={()=>choose(i)}>
+        {i ? '엄지 위에 가까움' : '손바닥 위'}</button>)}
+      <small>굽힘은 유지하고 손 방향만 바꿔 봐요. 두 자세 사이의 회전은 생략했어요.</small>
+    </div>}
+    {other && !both && <p className="elbow-other">직접 조작은 손바닥 위 조건으로 열었어요. 돌아가면 원래 손 방향과 자세가 복원돼요.</p>}
+    {error ? <div className="joint-progress" role="alert"><p>{error}</p>
+      <button onClick={()=>{setError(''); retry(n=>n+1);}}>자료 다시 불러오기</button>
+      {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div> :
+      pending && <div className="joint-progress" role="status">오른쪽 팔꿈치의 뼈와 근육을 불러오는 중…
+        {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div>}
+    {model && <ElbowStudio {...model} initial={model.pose.angleAt(frame)} selected={selected} />}
     <footer>{study.attributions.map(a=><span key={a.source}><a href={a.source} target="_blank" rel="noreferrer">{a.credit}</a>
       {' · '}<a href={a.licenseUrl} target="_blank" rel="noreferrer">{a.license}</a> </span>)}· 모형의 뼈 회전과 근육 표면을 각도에 맞춰 재구성했습니다.</footer>
   </dialog>;
 }
 
 type StudioProps = Model & {initial:number; selected?:string|null};
-function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
+function ElbowStudio({asset,pose,initial,selected,index}:StudioProps) {
   const [degrees,change] = useState(initial);
   const [id,setId] = useState(selected ?? '');
   const [fade,setFade] = useState(false);
@@ -121,9 +137,13 @@ function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
   const pick = (next:string)=>{ setId(next); show(null); setHint(false); };
   const marker = useId();
   const controls = useRef<HTMLDivElement>(null);
+  function reveal() {
+    const dialog=controls.current?.closest('dialog');
+    if (dialog && dialog.scrollTop>0) dialog.scrollTop=0;
+  }
   function selectPart(next:string) {
     pick(next);
-    if (host.current && host.current.getBoundingClientRect().top < 0) controls.current?.scrollIntoView({ block:'start' });
+    reveal();
   }
   const state = {degrees,id:part,fade,preview:hover ?? preview};
   useLayoutEffect(()=>{
@@ -131,12 +151,12 @@ function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
     try {
       const instance = elbowViewport(host.current!,asset,pose,state,{
         change:value=>{show(null);change(value);},pick,hint:()=>setHint(true), overlay:setOverlay,lost:()=>{ setOverlay(undefined); setError('lost'); },
-      },camera.current);
+      },camera.current,index);
       setCpu(instance.cpu);
       runtime.current = instance;
       return ()=>{ camera.current=instance.snapshot(); instance.dispose(); runtime.current=null; };
     } catch (e) { setError(renderFailure(e)); }
-  },[asset,pose,error]);
+  },[asset,pose,error,index]);
   useLayoutEffect(()=>{ runtime.current?.update(state); },[degrees,part,preview,fade,hover]);
   function view(preset:View) {
     setHint(false); show(null); runtime.current?.view(preset);
@@ -216,7 +236,7 @@ function ElbowStudio({asset,pose,initial,selected}:StudioProps) {
       <div className="elbow-description" aria-live="polite">
         <p>{note} {reference && <a href={'https://rad.uw.edu/muscle-atlas/'+reference} target="_blank" rel="noreferrer">근거 ↗</a>}</p>
       </div>
-      <button className="elbow-fade" aria-pressed={fade} onClick={()=>setFade(!fade)}>
+      <button className="elbow-fade" aria-pressed={fade} onClick={()=>{setFade(!fade);reveal();}}>
         {fade?'주변 구조 원래대로':overlay?.covered?'선택한 구조 찾기 · 주변 흐리기':'주변 구조 흐리기'}
       </button>
       {cpu && <details className="cpu-mode">

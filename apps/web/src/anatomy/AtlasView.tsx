@@ -1,6 +1,8 @@
 import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
 import { meshPin, changePoint, obstructed } from './MeshPin';
 import { StillImage } from './StillImage';
+import { createRenderer, renderFailure, type RenderFailure } from './webgl';
+import { RenderRecovery } from './RenderRecovery';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -37,8 +39,10 @@ export function AtlasView(props: Props) {
   latest.current = props;
   const update = useRef<(() => void) | null>(null);
   const [incomplete, setIncomplete] = useState(false);
-  const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | RenderFailure>('loading');
   const [attempt, setAttempt] = useState(0);
+  const failure = status === 'loading' || status === 'ready' ? null : status;
+  const retry = () => { setStatus('loading'); setAttempt(n => n+1); };
 
   useEffect(() => {
     const container = host.current!;
@@ -46,17 +50,41 @@ export function AtlasView(props: Props) {
     const signal = abort.signal;
     let raf = 0;
     const cleanup: (() => void)[] = [];
-    const fail = () => { if (!signal.aborted) { setStatus('error'); latest.current.onFailure?.(); } };
+    function dispose() {
+      if (signal.aborted) return;
+      abort.abort();
+      update.current = null;
+      cleanup.reverse().forEach(dispose => dispose());
+      cancelAnimationFrame(raf);
+    }
+    const fail = (reason: RenderFailure) => {
+      if (signal.aborted) return;
+      // A slow atlas must not report success after losing the context.
+      dispose();
+      setStatus(reason);
+      latest.current.onFailure?.();
+    };
+    let loadingData = false;
     async function mount() {
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      const canvas = renderer.domElement;
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-      renderer.setClearColor(0xedf1ed);
-      canvas.setAttribute('aria-label', latest.current.condition?.title ?? '전신 해부 지도. 목록에서도 구조를 선택할 수 있습니다.');
-      canvas.setAttribute('role', 'img');
-      container.appendChild(canvas);
-      cleanup.push(() => { renderer.dispose(); canvas.remove(); });
-      canvas.addEventListener('webglcontextlost', fail, { signal });
+      let renderer: THREE.WebGLRenderer | undefined;
+      try {
+        renderer = createRenderer();
+      } catch (cause) {
+        if (latest.current.condition || renderFailure(cause) !== 'unavailable') throw cause;
+        // Keep the map searchable even without WebGL. Use the same verified
+        // supplement and real bounds so the selection survives a retry.
+        setStatus('unavailable');
+      }
+      if (renderer) {
+        const canvas = renderer.domElement;
+        cleanup.push(() => { renderer.dispose(); canvas.remove(); });
+        canvas.addEventListener('webglcontextlost', () => fail('lost'), { signal });
+        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+        renderer.setClearColor(0xedf1ed);
+        canvas.setAttribute('aria-label', latest.current.condition?.title ?? '전신 해부 지도. 목록에서도 구조를 선택할 수 있습니다.');
+        canvas.setAttribute('role', 'img');
+        container.appendChild(canvas);
+      }
       const load = async (file: string, integrity?: string) => {
         const controller = new AbortController();
         const cancel = () => controller.abort();
@@ -72,6 +100,7 @@ export function AtlasView(props: Props) {
         }
       };
       // Injury scenes use only the original atlas and its fitted surfaces.
+      loadingData = true;
       const [buffer, extra] = await Promise.all([load('body.glb'),
         latest.current.condition ? null : load('body-extra.glb', supplementIntegrity).catch(() => null)]);
       if (signal.aborted) return;
@@ -93,21 +122,30 @@ export function AtlasView(props: Props) {
       const release = () => meshes.forEach(item => { item.geometry.dispose(); item.material.dispose(); });
       if (signal.aborted) { release(); return; }
       cleanup.push(release);
+      loadingData = false;
+      const items = meshes.map(mesh => {
+        mesh.geometry.computeBoundingSphere();
+        const { center, radius } = mesh.geometry.boundingSphere!;
+        const fit = { center: center.clone().multiplyScalar(1000).toArray(), span: radius * 2300 };
+        return { ...mesh.userData, id: mesh.name, fit } as Surface;
+      });
+      if (!renderer) {
+        latest.current.onLoad(items);
+        dispose();
+        return;
+      }
+      const canvas = renderer.domElement;
       const world = new THREE.Scene();
       const camera = new THREE.OrthographicCamera(-1,1,1,-1,1,9000);
       const controls = new OrbitControls(camera, canvas);
       cleanup.push(() => controls.dispose());
       controls.minZoom = 0.2;
       controls.maxZoom = 30;
-      const items = meshes.map(mesh => {
+      for (const mesh of meshes) {
         mesh.material.dispose();
         mesh.geometry.computeVertexNormals();
         mesh.material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.87 });
-        mesh.geometry.computeBoundingSphere();
-        const { center, radius } = mesh.geometry.boundingSphere!;
-        const fit = { center: center.clone().multiplyScalar(1000).toArray(), span: radius * 2300 };
-        return { ...mesh.userData, id: mesh.name, fit } as Surface;
-      });
+      }
       const light = new THREE.DirectionalLight(0xfff8eb, 2.2);
       light.position.set(-3,5,6);
       const rim = new THREE.DirectionalLight(0xd8ecff, 1.9);
@@ -300,31 +338,28 @@ export function AtlasView(props: Props) {
       resize.observe(container);
       cleanup.push(() => resize.disconnect());
       update.current();
-      if (renderer.getContext().isContextLost()) { fail(); return; }
+      if (renderer.getContext().isContextLost()) { fail('lost'); return; }
       latest.current.onLoad(items);
       setStatus('ready');
     }
-    mount().catch(fail);
-    return () => {
-      abort.abort();
-      update.current = null;
-      cleanup.reverse().forEach(dispose => dispose());
-      cancelAnimationFrame(raf);
-    };
+    mount().catch(cause => fail(loadingData ? 'data' : renderFailure(cause)));
+    return dispose;
   }, [attempt]);
   useEffect(() => { update.current?.(); }, [props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust]);
   return <>
     {incomplete && status === 'ready' && <p role="alert">추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
-      <button onClick={() => { setStatus('loading'); setAttempt(n => n+1); }}>다시 시도</button></p>}
+      <button onClick={retry}>다시 시도</button></p>}
     <div className="atlas-stage">
-      <div ref={host} hidden={status === 'error'} className="atlas-canvas" data-ready={status === 'ready'} />
+      <div ref={host} hidden={!!failure} className="atlas-canvas" data-ready={status === 'ready'} />
       {status === 'loading' && <p role="status">전신 구조를 불러오는 중…</p>}
-      {status === 'error' && <div role="alert" className="atlas-still">3D 지도를 열 수 없습니다.
+      {failure && <div role="alert" className="atlas-still">
+        <RenderRecovery reason={failure} retry={retry} />
+        {incomplete && failure === 'unavailable' && <p>추가 자료를 불러오지 못해 기본 지도에서만 검색합니다.</p>}
         {props.condition ? <StillImage src={`/anatomy/static/${props.condition.id}-${stages(props.frame ?? 0).step}.jpg`}
           alt={props.condition.title + ' 단계 그림'} caption="정적 그림입니다. 아래에서 설명 단계를 선택하세요." />
           : <StillImage src="/anatomy/static/atlas.jpg" alt="전신 앞면의 근육과 뼈"
             caption="전신 정적 그림입니다. 부위·시점·구조 선택은 반영되지 않습니다." />}
-        <button onClick={() => { setStatus('loading'); setAttempt(n => n+1); }}>다시 시도</button></div>}
+      </div>}
     </div>
   </>;
 }

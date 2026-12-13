@@ -2,6 +2,8 @@ import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
 import { bindTap } from './bindTap';
 import { meshPin, visiblePoint } from './MeshPin';
 import { StillImage } from './StillImage';
+import { createRenderer, renderFailure, type RenderFailure } from './webgl';
+import { RenderRecovery } from './RenderRecovery';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { PhaseStill } from './PhaseStill';
 import * as THREE from 'three';
@@ -36,7 +38,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
   const runtime = useRef<{ render: () => void; camera: THREE.PerspectiveCamera; controls: OrbitControls;
     view: ViewerHandle['view']; focus: ViewerHandle['focus']; structureBounds: ViewerHandle['structureBounds'] } | null>(null);
   const lastCamera = useRef<CameraState | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<RenderFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
   useImperativeHandle(ref, () => ({
@@ -68,9 +70,20 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
     const cleanups: (() => void)[] = [];
-    setReady(false); setError('');
+    function dispose() {
+      if (disposed) return;
+      disposed = true; cancelAnimationFrame(frame); resize?.disconnect(); cleanups.forEach(fn => fn());
+      controls?.dispose(); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());
+      renderer?.dispose(); renderer?.domElement.remove(); runtime.current = null;
+    }
+    function fail(reason: RenderFailure) {
+      if (disposed) return;
+      dispose();
+      setReady(false); setError(reason);
+    }
+    setReady(false); setError(null);
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer = createRenderer();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setClearColor(0xeff2ed);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -247,7 +260,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         const hit = pickSurface(ray.intersectObjects([...meshes.values()].filter(m => m.visible)), latest.current.display);
         if (hit) latest.current.onPick(hit.object.userData.structureId);
       }));
-      const lost = (e: Event) => { e.preventDefault(); setReady(false); setError('3D 연결이 중단되었습니다. 선택과 카메라를 보존했습니다. 다시 시도하거나 구조 목록과 설명을 이용하세요.'); };
+      const lost = (e: Event) => { e.preventDefault(); fail('lost'); };
       canvas.addEventListener('webglcontextlost', lost);
       cleanups.push(() => { canvas.removeEventListener('webglcontextlost', lost); });
       runtime.current = { render, camera, controls, view, focus, structureBounds };
@@ -265,24 +278,21 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       camera.updateProjectionMatrix();
       view(lastCamera.current ?? latest.current.initialView ?? 'back');
       setReady(true);
-    } catch {
-      setError('이 환경에서 3D를 시작하지 못했습니다. 구조 목록과 텍스트 설명을 이용할 수 있습니다.');
+    } catch (cause) {
+      fail(renderFailure(cause));
     }
-    return () => {
-      disposed = true; cancelAnimationFrame(frame); resize?.disconnect(); cleanups.forEach(fn => fn());
-      controls?.dispose(); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());
-      renderer?.dispose(); renderer?.domElement.remove(); runtime.current = null;
-    };
+    return dispose;
   }, [props.asset, attempt]);
   useEffect(() => { runtime.current?.render(); }, [props.display, props.selected, props.layers, props.isolated, props.pose, props.showLabel]);
   return <div className="anatomy-viewer-shell">
     <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
-    {error && <div className="anatomy-render-error" role="alert"><p>{error}</p>
+    {error && <div className="anatomy-render-error" role="alert">
+      <RenderRecovery reason={error} retry={() => setAttempt(n => n + 1)} />
       {'manifest' in props.asset ? <StillImage key={attempt} src="/anatomy/static/calf.jpg"
         alt="오른쪽 종아리 뒤쪽과 발꿈치" caption="종아리 정적 그림입니다. 청록색은 가자미근으로 고정됩니다." />
         : <PhaseStill key={props.asset.identity.clip + '/' + props.phase + '/' + attempt} clip={props.asset}
           phase={props.phase ?? 0} label={props.phaseLabel ?? '시작'} />}
-      <button onClick={() => setAttempt(n => n + 1)}>3D 다시 시도</button></div>}
+    </div>}
     {!error && <div className="anatomy-viewer-note">{'manifest' in props.asset ? '오른쪽 · 정적 해부 표면' : '운동 장면'}<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
   </div>;
 });

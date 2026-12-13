@@ -1,0 +1,15 @@
+.render-recovery {
+  margin: 0 auto; width: 100%; max-width: 34rem; padding: 14px;
+  border-radius: 10px; background: #fff; border: 1px solid #d2dfd7;
+  color: #25483f; text-align: left; font-size: 14px; line-height: 1.55;
+  overflow-wrap: anywhere; word-break: keep-all;
+}
+.render-recovery strong { display: block; }
+.render-recovery summary { cursor: pointer; padding: 11px 0; min-height: 44px; color: #006658; font-weight: 600; }
+.render-recovery details p { margin: 0 0 10px; }
+.render-recovery strong + button { margin-top: 10px; }
+.render-recovery button[type=button] { min-height: 44px; color: white; background: #14594e; border-color: #14594e; }
+.render-recovery button[type=button]:hover:not(:disabled) { color: white; background: #10473d; }
+.atlas-panel:has(.atlas-still) .atlas-touch-help { display: none; }
+.anatomy-viewer-shell .anatomy-render-error { padding: 14px; gap: 12px; }
+:is(.atlas-still, .anatomy-render-error) figcaption { overflow-wrap: anywhere; word-break: keep-all; }

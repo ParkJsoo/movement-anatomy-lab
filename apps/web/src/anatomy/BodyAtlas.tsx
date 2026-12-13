@@ -276,7 +276,7 @@ export default function BodyAtlas() {
             </>}
           </div>}
           {!visible.size && items.length > 0 && <p role="status">현재 보이는 구조가 없습니다. 전체 복원을 눌러 다시 표시하세요.</p>}
-          <p>드래그로 회전하고 두 손가락이나 스크롤로 확대하세요.</p>
+          <p className="atlas-touch-help">드래그로 회전하고 두 손가락이나 스크롤로 확대하세요.</p>
         </section>
         <aside>
           <h2>{region}</h2>

@@ -44,7 +44,10 @@ export function useJointVisit(studies?: Study[]) {
       enter() {
         if (active || closing.current || !joints[joint]) return;
         const next = { joint, id: ++serial.current };
-        try { history.pushState({ ...history.state, bodyJoint: { ...next, owner } }, ''); }
+        // Reloading an open joint shows the body again, but retains the
+        // extra history entry. Count only entries we add on this visit.
+        const depth = (history.state?.bodyJoint?.depth ?? 0) + 1;
+        try { history.pushState({ ...history.state, bodyJoint: { ...next, owner, depth } }, ''); }
         catch { /* The dialog still works in a restricted browsing context. */ }
         setVisit(next);
       },

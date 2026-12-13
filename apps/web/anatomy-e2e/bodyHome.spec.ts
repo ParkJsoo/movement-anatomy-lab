@@ -89,7 +89,7 @@ test('전신을 회전해도 구조가 열리지 않고 무릎을 짧게 누르�
   await button(page,'시점 복원').click();
   await page.mouse.click(x,y);
   await expect(page.locator('.body-picked')).toContainText('무릎');
-  await expect(page.getByRole('link',{name:/스쿼트 재생/})).toBeVisible();
+  await expect(page.getByRole('link',{name:/스쿼트 열기/})).toBeVisible();
   await expect(page.locator('.body-joints button')).toHaveCount(0);
 });
 
@@ -121,6 +121,43 @@ test('가로로 좁은 화면에서 WebGL 없이도 구조 안내와 조작 버�
   await expect(page.locator('.atlas-still figcaption')).toContainText('전신 참고 그림');
   await control.click();
   await expect(page.getByRole('dialog').getByRole('combobox')).toHaveValue('FJ1478',{timeout:20000});
-  await page.keyboard.press('Escape');
+  await button(page,'선택 부위로').click();
   await expect(page.locator('.body-picked')).toContainText('오른쪽 위팔두갈래근 긴갈래');
+});
+
+test('무릎뼈에서 스쿼트를 열고 전신 첫 화면의 즐겨찾기로 비교 장면을 다시 연다',async ({page})=>{
+  test.skip(!process.env.ANATOMY_INDEX_TEST || !process.env.ANATOMY_GUIDES_TEST);
+  test.setTimeout(60000);
+  await home(page);
+  const link=(name:string)=>page.getByRole('link',{name,exact:true});
+  const select=page.getByLabel('구조 찾기',{exact:true});
+  const ready=page.locator('.motion-view [data-ready=true]');
+  async function knee(side:string) {
+    await button(page,'구조 목록').click();
+    await page.getByRole('searchbox',{name:'구조 이름 검색'}).fill(side+' 무릎뼈');
+    await page.locator('.body-list button').first().click();
+  }
+  await knee('왼쪽');
+  await expect(link('스쿼트 열기')).toHaveAttribute('href','/anatomy/studies?study=squat');
+  await button(page,'전신으로').click();
+  await knee('오른쪽');
+  await expect(link('스쿼트 열기')).toHaveAttribute('href',/study=squat&structure=FJ\d+&variant=[0-9a-f]{64}$/);
+  await link('스쿼트 열기').click();
+  await expect(ready).toHaveCount(1,{timeout:20000});
+  await expect(select.locator('option:checked')).toContainText('오른쪽 무릎뼈');
+  await expect(page.locator('.gesture-key')).toContainText('끌어서 회전');
+  await expect(page.getByRole('slider')).toHaveValue('0');
+  await button(page,'최저점').click();
+  const frame=await page.getByRole('slider').inputValue();
+  await button(page,'두 조건 비교').click();
+  await expect(ready).toHaveCount(2);
+  await button(page,'장면 저장').click();
+  await link('전신으로').click();
+  await expect(page.locator('.body-home')).toBeVisible();
+  await expect(button(page,elbow)).toBeVisible();
+  await button(page,'즐겨찾기 1').click();
+  await page.getByRole('dialog').getByRole('link',{name:/스쿼트.*두 조건 비교.*최저점.*무릎뼈/}).click();
+  await expect(ready).toHaveCount(2,{timeout:20000});
+  await expect(page.getByRole('slider')).toHaveValue(frame);
+  await expect(select.locator('option:checked')).toContainText('오른쪽 무릎뼈');
 });

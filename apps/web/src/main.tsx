@@ -5,7 +5,7 @@ import './styles.css';
 
 const BodyAtlas = lazy(() => import('./anatomy/BodyAtlas'));
 const atlas = /^\/anatomy\/atlas\/?$/.test(window.location.pathname);
-if (atlas) document.title = 'Movement Anatomy Lab · 전신 지도';
+if (atlas) document.title = 'Movement Anatomy Lab · 상세 지도';
 const AnatomyApp = lazy(() => import('./anatomy/AnatomyApp'));
 const MotionStudy = lazy(() => import('./anatomy/MotionStudy'));
 const studies = /^\/anatomy\/studies\/?$/.test(window.location.pathname);

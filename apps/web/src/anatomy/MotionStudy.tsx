@@ -5,7 +5,7 @@ import { useStudyClips } from './useStudyClips';
 import { allSolid, showSurface } from './surfaceDisplay';
 import { takeStudyReturn, selectionOnMap, linkedSelection, rememberVisit, previousVisit, cameFrom } from './structureLinks';
 import { atlasPath } from './atlas';
-import { Maximize, Minimize, Tag } from 'lucide-react';
+import { ArrowLeft, Maximize, Minimize, Rotate3D, MousePointer2, MoveHorizontal, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { jointAnchors, sameOrbit } from './closeup';
@@ -45,10 +45,13 @@ export default function MotionStudy() {
   const saved = params.has('item') || params.has('saved');
   const requested = study?.id ?? (!hash && saved ? selected : null);
   return <div className={requested ? "anatomy-app" : "anatomy-app discovery-shell"}>
-    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">{!requested && <span aria-hidden>M</span>}Movement Anatomy Lab</a>
-      {cameFrom(atlasPath) && selected
-        ? <button onClick={() => { leave.current?.(); history.back(); }}>전신 지도로 돌아가기</button>
-        : <a onClick={() => leave.current?.()} href={requested ? atlasPath + '?from=study' : atlasPath}>전신 지도</a>}<a href={`${studyPath}?view=exercise`}>운동 목록</a></header>
+    <header className="anatomy-header explorer-nav">
+      <a href={requested ? '/anatomy?from=study' : '/anatomy'} onClick={() => leave.current?.()}>
+        <ArrowLeft size={18}/>전신으로
+      </a>
+      {cameFrom(atlasPath) && selected && <button onClick={() => { leave.current?.(); history.back(); }}>상세 지도로 돌아가기</button>}
+      {requested && <a onClick={() => leave.current?.()} href={`${studyPath}?view=exercise`}>운동 목록</a>}
+    </header>
     <main className="anatomy-main motion-main">
       {!(catalog && requested) && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
@@ -391,6 +394,11 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
                 <strong>이 장면에는 선택한 구조가 없습니다. </strong>}{study.clips[index].condition}</p>
             </section>)}
           </div>
+          <div className="gesture-key">
+            <span><MousePointer2/>눌러서 선택</span>
+            <span><Rotate3D/>끌어서 회전</span>
+            <span><MoveHorizontal/>막대로 자세 조절</span>
+          </div>
           <div className="room-transport">
             <div className="scene-jumps">
               <button onClick={() => jumpTo('.room-selection select')}>구조와 표시층</button>
@@ -401,13 +409,13 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               <strong>{selection.name} · {MOTION_LAYERS[selection.layer]}</strong>
               <p>{observation ?? '구조와 표시층에서 상세 정보와 확대 기능을 확인하세요.'}</p>
             </div>}
+            <div className="motion-controls" aria-label="관찰 각도">
+              {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds))}>관절 확대</button>}
+              {viewPresets.map(([preset, label]) => <button key={preset} onClick={() => setCamera(preset)}>{label}</button>)}
+              <button aria-pressed={labels} onClick={() => setLabels(!labels)}><Tag size={16}/>이름표</button>
+            </div>
             <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
               comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
-          </div>
-          <div className="motion-controls" aria-label="관찰 각도">
-            {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds))}>관절 확대</button>}
-            {viewPresets.map(([preset, label]) => <button key={preset} onClick={() => setCamera(preset)}>{label}</button>)}
-            <button aria-pressed={labels} onClick={() => setLabels(!labels)}><Tag size={16}/>이름표</button>
           </div>
           {shown.some(index => clips[index].supportReference) && !isolated &&
             <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}

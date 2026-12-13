@@ -50,7 +50,7 @@ export function linkedSelection(study: Study, clips: LoadedClips, params: URLSea
       if (clips[index]?.structures.some(item => item.id === selected)) return { variant:index, selected };
     }
   }
-  throw Error('선택한 구조를 이 운동 판본에서 확인할 수 없습니다. 전신 지도에서 다시 선택하세요.');
+  throw Error('선택한 구조를 이 운동 판본에서 확인할 수 없습니다. 상세 지도에서 다시 선택하세요.');
 }
 
 // Keep view state on the originating browser history entry only. Never
@@ -78,7 +78,9 @@ export function cameFrom(path: string) {
 const returnFlag = 'movement-anatomy.return-stage';
 export function returnToStudy() {
   try { sessionStorage.setItem(returnFlag, document.referrer); } catch { /* storage disabled */ }
-  history.back();
+  const depth = history.state?.bodyJoint?.depth;
+  if (Number.isSafeInteger(depth) && depth > 0 && depth + 1 < history.length) history.go(-depth - 1);
+  else history.back();
 }
 
 export function takeStudyReturn() {

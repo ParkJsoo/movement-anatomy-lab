@@ -11,7 +11,7 @@ test('긴갈래를 선택하면 어깨 쪽 SLAP 사례와 팔꿈치 장면을 �
   await expect(direct).toHaveCount(1);
   await direct.click();
   await expect(page.getByRole('heading',{name:'SLAP 손상'})).toBeVisible();
-  await button('전신 지도로 돌아가기').click();
+  await button('상세 지도로 돌아가기').click();
   await expect(pick).toHaveValue('FJ1478',{timeout:15_000});
   await pick.selectOption('FJ1478M');
   await expect(direct).toHaveCount(0);

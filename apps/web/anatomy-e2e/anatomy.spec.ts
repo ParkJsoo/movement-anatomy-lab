@@ -451,7 +451,7 @@ test('지도에서 손목 두 운동을 찾고 운동과 지도를 왕복해 비
   await expect(page.getByRole('slider')).toHaveValue('1');
   await expect(select).toHaveValue('FJ1489');
   await expect(labels).toHaveAttribute('aria-pressed','false');
-  await page.getByRole('button',{name:'전신 지도로 돌아가기'}).click();
+  await page.getByRole('button',{name:'상세 지도로 돌아가기'}).click();
   await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true');
   await expect(select).toHaveValue('FJ1489');
   await expect(page.getByRole('button',{name:'반투명'})).toHaveAttribute('aria-pressed','true');

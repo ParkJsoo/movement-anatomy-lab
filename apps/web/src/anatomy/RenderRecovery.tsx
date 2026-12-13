@@ -5,7 +5,7 @@ const messages: Record<RenderFailure, string> = {
   unavailable: '3D를 시작하지 못했습니다. 이 탭에서 WebGL 2를 사용할 수 없습니다.',
   lost: '3D 연결이 중단되었습니다. 잠시 후 다시 시도해 주세요.',
   scene: '3D 장면을 표시하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-  data: '전신 지도 자료를 불러오지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.',
+  data: '전신 모형 자료를 불러오지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.',
 };
 
 export function RenderRecovery({ reason, retry }: { reason: RenderFailure; retry: () => void }) {

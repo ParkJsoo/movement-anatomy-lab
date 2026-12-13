@@ -44,7 +44,7 @@ export function ConditionGuide({ topic, returnToMap, close, related = conditions
   return <div className="condition-guide">
     <div className="guide-heading">
       {close ? <button onClick={close}><ArrowLeft size={17}/>운동으로 돌아가기</button> :
-        returnToMap ? <button onClick={() => history.back()}><ArrowLeft size={17}/>전신 지도로 돌아가기</button> :
+        returnToMap ? <button onClick={() => history.back()}><ArrowLeft size={17}/>상세 지도로 돌아가기</button> :
         <a href={atlasPath+'?area='+area.id}><ArrowLeft size={16}/>{area.label} 지도</a>}
       <h1>{topic.title}</h1>
       {related.length > 1 && <label>주제

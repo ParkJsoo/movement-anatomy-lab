@@ -301,6 +301,6 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         : <PhaseStill key={props.asset.identity.clip + '/' + props.phase + '/' + attempt} clip={props.asset}
           phase={props.phase ?? 0} label={props.phaseLabel ?? '시작'} />}
     </div>}
-    {!error && <div className="anatomy-viewer-note">{'manifest' in props.asset ? '오른쪽 · 정적 해부 표면' : '운동 장면'}<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
+    {!error && 'manifest' in props.asset && <div className="anatomy-viewer-note">오른쪽 · 정적 해부 표면<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
   </div>;
 });

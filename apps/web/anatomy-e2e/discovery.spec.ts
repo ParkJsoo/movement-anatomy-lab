@@ -9,7 +9,7 @@ test('첫 화면에서 운동이나 근육을 검색하고 연결된 장면과 �
   await expect(cover).toBeVisible();
   await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:20000});
   await page.getByRole('button',{name:'더 보기'}).click();
-  await expect(page.getByRole('link',{name:'3D 전신 지도 열기'})).toHaveAttribute('href','/anatomy/atlas');
+  await expect(page.getByRole('link',{name:'상세 지도 열기'})).toHaveAttribute('href','/anatomy/atlas');
   await page.getByRole('button',{name:'닫기'}).click();
   const search=page.getByRole('searchbox');
   await search.fill('이두컬');

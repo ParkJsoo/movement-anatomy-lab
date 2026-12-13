@@ -10,7 +10,7 @@ import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
 import { studyPath } from './StudyDirectory';
 import { Favorites } from './Favorites';
-import { previousVisit, rememberVisit } from './structureLinks';
+import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
 import './atlas.css';
 import './motionStudy.css';
 import './bodyHome.css';
@@ -71,6 +71,10 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   const direct = region==='wrist-hand' ? visit.wrist : region==='elbow' ? visit.elbow :
     elbowPart ? visit.elbow : wristPart ? visit.wrist : undefined;
   const nearby = catalog?.studies.filter(s=>region && s.bodyAreas?.includes(region));
+
+  const match = selected && nearby && studiesFor(nearby, selected.id)[0];
+  const exercise = match?.study ?? nearby?.[0];
+  const fromStudy = cameFrom(studyPath) && new URLSearchParams(location.search).get('from')==='study';
 
   const pose = arm.current && arm.current.id===visit.active?.id ? arm.current.pose : undefined;
   const placed = !selected && ready && anchors && anchors.wrist[1]-anchors.elbow[1]>51 &&
@@ -147,7 +151,9 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
     if ((event.target as Element).closest('a[href]')) leave();
   }}>
     <header className="body-top">
-      <h1><span aria-hidden><Activity size={22}/></span>운동해부학 랩</h1>
+      <h1>{fromStudy
+        ? <button onClick={returnToStudy}><ArrowLeft size={17}/>운동으로 돌아가기</button>
+        : <><span aria-hidden><Activity size={22}/></span>운동해부학 랩</>}</h1>
       {configured && <form action={studyPath} role="search" onSubmit={leave}>
         <Search aria-hidden size={19}/>
         <input ref={search} name="q" type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 근육, 뼈, 부상 검색"/>
@@ -173,9 +179,10 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         <p>{areas.find(a=>a.id===region)?.label} · {layers[selected.layer]}</p>
         <h2>{displayName(selected)}</h2>
         <a href={atlasPath+'?structure='+encodeURIComponent(selected.id)}>구조 자세히 보기 <ChevronRight size={15}/></a>
-        {!!nearby?.length && <div className="body-related">
-          <span>같은 부위 운동</span>
-          <a href={studyPath+'?study='+encodeURIComponent(nearby[0].id)}>{nearby[0].label} 재생 <ChevronRight size={15}/></a>
+        {exercise && nearby && <div className="body-related">
+          <span>{match ? '이 구조가 보이는 운동' : '같은 부위 운동'}</span>
+          <a href={studyPath+'?'+(match?.params ?? new URLSearchParams({study:exercise.id}))}>
+            {exercise.label} 열기 <ChevronRight size={15}/></a>
           {nearby.length>1 && <a href={studyPath+'?q='+encodeURIComponent(areas.find(a=>a.id===region)!.label)}>더 보기</a>}
         </div>}
       </section>}
@@ -185,7 +192,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
           if (!study || (selected && direct!==study && visit.active?.joint!==joint)) return null;
           const pos=placed?.[joint];
           return <div key={joint} style={pos?{left:pos[0],top:pos[1]}:undefined}>
-            <JointEntry explore study={study} url={catalog.url} visit={visit.entry(joint)}
+            <JointEntry explore fromRegion={!!selected} study={study} url={catalog.url} visit={visit.entry(joint)}
               selected={selected?.side==='right' ? (joint==='elbow'?elbowPart:wristPart) : undefined}
               resume={pose} onPose={value=>{if (visit.active) arm.current={id:visit.active.id,pose:value};}}/>
           </div>;
@@ -219,7 +226,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
           onChange={()=>toggle(key)}/>{label}</label>)}
         <button onClick={()=>setShown(all)}>모두 표시</button></>}
       {panel==='더 보기' && <>
-        <a href={atlasPath}>3D 전신 지도 열기 <ArrowRight size={16}/></a>
+        <a href={atlasPath}>상세 지도 열기 <ArrowRight size={16}/></a>
         {configured && <a href={studyPath+'?view=area'}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
         <button onClick={enter} aria-label={configured?'골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
         {!configured && <p>운동 자료가 연결되지 않아 직접 조작과 운동 재생을 사용할 수 없습니다.</p>}

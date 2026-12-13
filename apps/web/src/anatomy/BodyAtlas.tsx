@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { wristSelection } from './wristParts';
 import { availableJoints } from './useJointVisit';
 import { JointEntry, elbowSelection } from './ElbowEntry';
@@ -189,15 +190,16 @@ export default function BodyAtlas() {
   }
 
   return <div className="anatomy-app atlas">
-    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand">Movement Anatomy Lab</a>
-      {fromStudy ? <button onClick={returnToStudy}>운동으로 돌아가기</button>
-        : <a href="/anatomy">탐색 홈</a>}</header>
+    <header className="anatomy-header explorer-nav">
+      <a href="/anatomy"><ArrowLeft size={18}/>전신으로</a>
+      {fromStudy && <button onClick={returnToStudy}>운동으로 돌아가기</button>}
+    </header>
     <main>
       {topic ? <ConditionGuide key={topic.id} topic={topic} returnToMap={fromMap} choose={fromMap ? next => {
         history.replaceState(history.state, '', '?condition=' + next.id);
         setTopic(next);
       } : undefined} /> : <>
-      <div className="atlas-heading"><h1>전신 지도</h1><span>정적 구조 탐색</span></div>
+      <div className="atlas-heading"><h1>상세 지도</h1><span>정적 구조 탐색</span></div>
       <div className="atlas-grid">
         <section className="atlas-panel">
           <AtlasSearchInput query={query} setQuery={setQuery} items={items} pick={item => pick(item, true)} />

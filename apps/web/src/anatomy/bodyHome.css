@@ -157,3 +157,8 @@
 @media(min-width:891px) {
  .body-stage:has(.body-joints>div) .body-picked { max-height:calc(95% - 96px); overflow:auto; }
 }
+.body-top h1 button { color:var(--pine); padding-inline:0; font-size:14px; }
+@media(max-width:370px) {
+  .body-top h1 button { font-size:12px; gap:3px; }
+  .body-related { gap:6px; }
+}

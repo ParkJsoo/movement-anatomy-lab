@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle } from './AnatomyViewer';
 import { CLIP_VERSION, EXPLANATION_VERSION, LAYERS, PHASES, REFERENCES, loadAsset, structureExplanation, type AnatomyAsset, type Layer } from './content';
@@ -72,11 +73,11 @@ export default function AnatomyApp() {
   };
   if (!entered) return <BodyHome configured={configured} enter={()=>setEntered(true)} />;
   return <div className="anatomy-app">
-    <header className="anatomy-header"><a href="/anatomy" className="anatomy-brand"><span aria-hidden="true">M</span> Movement Anatomy Lab</a><a href="/">VO₂ 실험실 ↗</a></header>
+    <header className="anatomy-header explorer-nav"><a href="/anatomy"><ArrowLeft size={18}/>전신으로</a><a href="/">VO₂ 실험실 ↗</a></header>
     <main className="anatomy-main">
 
         <div className="anatomy-heading"><h1>종아리와 발목의 연결</h1><span className="anatomy-stage">정적 탐색 · 오른쪽 하지</span></div>
-        <div className="anatomy-breadcrumb"><button onClick={() => setEntered(false)}>부위·운동 선택</button><span>/ 골반·하지 / 오른쪽 종아리·발목</span></div>
+        <div className="anatomy-breadcrumb"><span>골반·하지 / 오른쪽 종아리·발목</span></div>
         <div className="anatomy-workspace">
           <aside className="anatomy-sidebar" aria-label="구조 탐색">
             <h2>구조 탐색</h2><label className="anatomy-search">구조 검색<input value={filter} onChange={e => setFilter(e.target.value)} placeholder="가자미근, tibia…" /></label>

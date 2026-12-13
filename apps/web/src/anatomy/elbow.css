@@ -124,7 +124,12 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
 }
 
 .joint-paths { display:flex; align-items:center; gap:6px; padding:0 20px 12px; }
-.joint-paths span { margin-left:8px; color:#44645d; font-size:13px; }
+.joint-action { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.joint-gesture {
+  grid-column:1 / -1; display:flex; align-items:center; justify-content:center; gap:7px; margin:0; padding:9px 10px;
+  color:#105446; background:#dff1ea; font-size:14px; font-weight:650; text-align:center;
+}
+.joint-gesture svg { flex:none; }
 .joint-paths button[aria-pressed=true],.attachment-info button[aria-pressed=true] {
   color:white; background:#135d50;
 }
@@ -138,7 +143,7 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
 @media(max-width:920px) {
   .joint-paths { padding:0 10px 8px; flex-wrap:wrap; }
   .joint-paths button { flex:1; }
-  .joint-paths span { flex-basis:100%; margin:0; font-size:12px; }
+  .joint-gesture { font-size:13px; padding:7px; }
   .attachment-info { order:-1; }
 }
 .attachment-control {
@@ -152,6 +157,9 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
 
 /* Keep the grab plane fixed as notes and attachment controls expand. */
 @media(min-width:921px) {
+  .joint-paths, .hand-options { display:inline-flex; vertical-align:middle; }
+  .hand-options { padding-left:0; }
+  .hand-options::before { content:""; border-left:1px solid var(--line); height:28px; margin-right:14px; }
   .elbow-work {
     position:sticky; top:72px; align-self:start;
     height:clamp(500px,calc(96dvh - 180px),840px);

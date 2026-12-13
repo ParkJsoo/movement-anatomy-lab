@@ -68,6 +68,7 @@ test('거리와 방향을 조절하고 부착부를 따라가며 두 각도를 �
   await button('부착과 경로 보기').click();
   await page.locator('.attachment-point').last().click();
   await expect(button('전체 보기')).toBeVisible();
+  await expect(page.getByText('목표 방향과 거리를 바꿔 보세요.')).toBeVisible();
   await distance.fill('385');
   await expect(status).toHaveText('목표 도달');
   await expect(page.locator('.attachment-track')).toBeVisible();

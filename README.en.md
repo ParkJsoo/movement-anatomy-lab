@@ -17,7 +17,7 @@ npm --prefix apps/web run dev
 
 If WebGL 2 is unavailable, direct joint manipulation renders the same 3D surfaces on the CPU. Lighting and transparency are simplified and interaction may be slower. Other views offer reference images and structure lists where available. If the problem persists in Chrome, check graphics acceleration in Settings → System. Save your work before changing settings and restarting the browser.
 
-Open the [anatomy explorer](http://127.0.0.1:5173/anatomy) to browse the body map or explore the calf and ankle. With an exercise catalog connected, search for movements, structures or injuries from the home screen, or browse by body area. A compatible elbow pack also enables a load comparison example on the home screen. The interface is in Korean.
+Open the [anatomy explorer](http://127.0.0.1:5173/anatomy) to browse the body map or explore the calf and ankle. With an exercise catalog connected, search for movements, structures or injuries from the home screen, or browse by body area. With compatible packs, select **팔꿈치 직접 움직이기** (Move elbow) or **손목 직접 움직이기** (Move wrist) on the home screen and drag the hand-shaped handle. Direct manipulation is limited to the right elbow and wrist, also available under the upper limb in the body-area list. Use the exercise list to play other movements. The interface is in Korean.
 
 - Search 34 real structures by Korean or English name and select them from the list or surface. Toggle bones, superficial muscles, deep muscles, and tendons, or isolate the selected structure.
 - Drag and scroll to change the view; restore front, back, side, or full framing with buttons. Selection color identifies a structure, not muscle activation or force.

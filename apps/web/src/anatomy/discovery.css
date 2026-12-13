@@ -32,9 +32,10 @@
   font-size:15px; border:0; border-radius:10px; min-height:46px;
   font-weight:680; color:var(--pine); background:white; text-decoration:none;
 }
-.discovery .joint-entries .elbow-entry:hover:not(:disabled) { color:white; }
-.discovery-load { background:var(--pine); color:white; }
-.discovery-load:hover { background:#093a34; }
+.discovery .joint-entries .elbow-entry { background:var(--pine); color:white; }
+.discovery .joint-entries .elbow-entry:hover:not(:disabled) { background:#093a34; }
+.discovery-load { background:transparent; }
+.discovery-load:hover { text-decoration:underline; }
 .discovery .exercise-count { font-size:16px; font-weight:650; color:#415d55; margin:24px 0 12px; }
 .discovery .motion-directory { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; margin:0; }
 .discovery .motion-directory a {
@@ -97,9 +98,26 @@
 .discovery-more a,.discovery-shell .discovery-more button { padding:16px 22px; border-radius:14px; background:white; text-align:left; border:1px solid var(--line); flex:1; }
 .discovery-more svg:last-child { margin-left:auto; }
 .discovery-shell svg { flex-shrink:0; }
+.home-joints { min-width:0; }
+.home-joints h2 { font-size:clamp(22px,2vw,28px); letter-spacing:-.05em; margin:0 0 14px; }
+.home-joints>div { display:flex; gap:14px; }
+.discovery-shell button.joint-cover {
+  flex:1; min-width:0; padding:0; border:1px solid var(--line); border-radius:18px;
+  background:white; color:var(--pine); align-items:stretch;
+}
+.joint-cover .exercise-preview { position:relative; height:clamp(145px,17vw,240px); }
+.joint-cover .exercise-preview[data-preview=wrist-motion] img {
+  align-self:start; object-position:center top; height:138%;
+}
+.joint-cover .exercise-preview::after { background:radial-gradient(ellipse,transparent 50%,#d9ece370); }
+.joint-cover .joint-action { background:var(--pine); color:white; font-size:16px; padding:14px 4px; font-weight:650; }
+.joint-cover:hover .joint-action { background:#093a34; }
+.home-joints p { color:#48645b; font-size:14px; margin:12px 0 0; }
 @media (max-width:1040px) {
   .discovery .motion-directory { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .discovery-lead { gap:4%; }
+  .home-joints>div { gap:9px; }
+  .joint-cover .joint-action { font-size:14px; gap:4px; }
 }
 @media (max-width:760px) {
   .discovery-shell .anatomy-header { padding-block:7px; gap:12px; min-height:58px; }
@@ -126,6 +144,9 @@
   .discovery-links { margin-top:7px; gap:18px; }
   .discovery-links a { font-size:14px; gap:5px; }
   .discovery-cover .exercise-preview { height:clamp(212px,54vw,320px); }
+  .joint-cover .exercise-preview { height:clamp(134px,39vw,214px); }
+  .home-joints h2 { font-size:20px; margin-bottom:10px; }
+  .home-joints p { margin-top:7px; font-size:13px; }
   .discovery-cover strong { font-size:19px; }
   .discovery-cover .cover-label { padding:12px 45px 16px 18px; }
   .discovery-cover>svg { right:16px; bottom:20px; }
@@ -135,5 +156,5 @@
 @media (max-width:370px) {
   .discovery-shell .anatomy-brand>span { display:none; }
   .discovery .joint-entries .elbow-entry { font-size:12px; }
-  .discovery .joint-entries .elbow-entry svg { display:none; }
+  .home-joints .joint-action svg, .discovery .joint-action svg { display:none; }
 }

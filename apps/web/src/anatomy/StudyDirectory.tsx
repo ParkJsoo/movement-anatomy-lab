@@ -53,7 +53,7 @@ export function Preview({ study, url }: { study: Study; url: URL }) {
     else load();
     return () => { observer?.disconnect(); controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [study, url]);
-  return <span ref={box} className="exercise-preview" data-preview={supportsElbow(study) ? 'elbow-flexion' : undefined} aria-hidden>
+  return <span ref={box} className="exercise-preview" data-preview={supportsElbow(study) || supportsWrist(study) ? study.id : undefined} aria-hidden>
     {image ? <img src={image} alt="" onError={() => setImage('')} /> : <ChevronRight size={20} />}
   </span>;
 }
@@ -68,7 +68,7 @@ export function PreviewCredits({studies}:{studies:Study[]}) {
   </details> : null;
 }
 
-export const loadComparisonPath=studyPath+'?joint=elbow&load=compare';
+const loadComparisonPath=studyPath+'?joint=elbow&load=compare';
 
 function ExerciseLinks({ studies, catalogUrl }: { studies: Study[]; catalogUrl?: URL }) {
   return <ul className="motion-directory">
@@ -93,16 +93,23 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
   const [direct,setDirect] = useState(()=>new URLSearchParams(location.search).get('joint'));
   const [query, setQuery] = useState(()=>direct ? '' : new URLSearchParams(location.search).get('q') ?? '');
   const term = compact(query);
+  // A general area search can include structures shared with another joint.
+  // Keep related playback results, but offer only the requested handle.
+  const namedJoint = /^(?:오른쪽)?(팔꿈치|손목)$/.exec(term)?.[1];
+  const jointQuery = /^(?:오른쪽)?(팔꿈치|손목)?(?:직접)?(?:움직이기|조작)$/.exec(term);
   const matches = (...names: string[]) => names.some(name => compact(name).includes(term));
   const regions = areaNames.filter(a => matches(a.label) || term === compact(a.group) || (term === '하지' && a.group === '골반·하지'));
   const surfaces = term ? findSurfaces(surfaceIndex, query) : [];
   const linked = new Set(surfaces.flatMap(({item}) => studiesFor(studies, item.id).map(match => match.study)));
-  const exercises = studies.filter(s => !term || linked.has(s) || matches(s.label, s.region, s.id, aliases.get(s.id) ?? '',
+  const exercises = studies.filter(s => jointQuery
+    ? (jointQuery[1]!=='손목' && supportsElbow(s)) || (jointQuery[1]!=='팔꿈치' && supportsWrist(s))
+    : !term || linked.has(s) || matches(s.label, s.region, s.id, aliases.get(s.id) ?? '',
     ...s.clips.map(c => c.label)) || regions.some(a => s.bodyAreas?.includes(a.id)));
-  const elbow = exercises.find(supportsElbow);
-  const part = elbow && elbowSelection(elbow, surfaces.map(({item})=>item.id));
-  const wrist = exercises.find(supportsWrist);
-  const handPart = wrist && wristSelection(wrist,surfaces.map(({item})=>item.id));
+  const candidates = byExercise ? exercises : studies;
+  const elbow = byExercise && namedJoint==='손목' ? undefined : candidates.find(supportsElbow);
+  const part = !namedJoint && elbow ? elbowSelection(elbow, surfaces.map(({item})=>item.id)) : undefined;
+  const wrist = byExercise && namedJoint==='팔꿈치' ? undefined : candidates.find(supportsWrist);
+  const handPart = !namedJoint && wrist ? wristSelection(wrist,surfaces.map(({item})=>item.id)) : undefined;
   function finish() {
     if (!direct) return;
     setDirect(null);
@@ -129,17 +136,17 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     </div>
     {byExercise ? <>
       <div className="joint-entries">
+        {elbow && (!term || namedJoint || jointQuery || part || matches(elbow.label,aliases.get(elbow.id) ?? '')) &&
+          <JointEntry study={elbow} url={catalogUrl} selected={part} autoOpen={direct==='elbow' || direct==='reach'} startReach={direct==='reach'} onReturn={finish} />}
+        {wrist && (!term || namedJoint || jointQuery || handPart || matches(wrist.label,'손목 폄','wrist')) &&
+          <JointEntry study={wrist} url={catalogUrl} selected={handPart} autoOpen={direct==='wrist'} onReturn={finish} />}
         {!term && elbow && catalogUrl && <a href={loadComparisonPath} className="discovery-load">
           <Scale size={19} aria-hidden/>팔꿈치 부하 비교<ArrowUpRight size={17} aria-hidden/>
         </a>}
-        {elbow && (!term || part || matches(elbow.label,aliases.get(elbow.id) ?? '')) &&
-          <JointEntry study={elbow} url={catalogUrl} selected={part} autoOpen={direct==='elbow' || direct==='reach'} startReach={direct==='reach'} onReturn={finish} />}
-        {wrist && (!term || handPart || matches(wrist.label,'손목 폄','wrist')) &&
-          <JointEntry study={wrist} url={catalogUrl} selected={handPart} autoOpen={direct==='wrist'} onReturn={finish} />}
       </div>
       <p className="exercise-count" role="status">{term && !exercises.length && !injuries.length
         ? '일치하는 항목이 없습니다. 다른 운동명이나 부위를 검색하세요.'
-        : '운동 ' + exercises.length + '개' + (term ? ' · 부상과 증상 ' + injuries.length + '개' : '')}</p>
+        : '운동 재생 ' + exercises.length + '개' + (term ? ' · 부상과 증상 ' + injuries.length + '개' : '')}</p>
       {exercises.length > 0 && <ExerciseLinks studies={exercises} catalogUrl={catalogUrl} />}
       {injuries.length > 0 && <section className="injury-results"><h2>부상과 증상</h2>
         {injuries.map(topic => <a key={topic.id} href={atlasPath + '?condition=' + topic.id}>{topic.title}</a>)}
@@ -155,10 +162,12 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
         <ul className="motion-areas">
           {group.areas.map(area => {
             const available = studies.filter(study => study.bodyAreas?.includes(area.id));
+            const joint = area.id==='elbow' ? elbow : area.id==='wrist-hand' ? wrist : undefined;
             const surface = STATIC_SURFACES[area.id];
             const topics = conditions.filter(topic => topic.area === area.id);
             return <li key={area.id}>
               <h3>{area.label}</h3>
+              {joint && <JointEntry study={joint} url={catalogUrl} />}
               <a href={atlasPath + '?area=' + area.id}>{area.label} 정적 지도</a>
               {surface && <a href={`/anatomy?area=${area.id}`}>{surface.label}</a>}
               {available.length > 0 && <ul>{available.map(study => <li key={study.id}>

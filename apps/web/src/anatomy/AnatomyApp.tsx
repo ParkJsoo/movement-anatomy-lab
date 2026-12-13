@@ -3,23 +3,27 @@ import { AnatomyViewer, type ViewerHandle } from './AnatomyViewer';
 import { CLIP_VERSION, EXPLANATION_VERSION, LAYERS, PHASES, REFERENCES, loadAsset, structureExplanation, type AnatomyAsset, type Layer } from './content';
 import { SCENE_KEY, validateScene, type SceneState } from './scene';
 import { staticSurface } from './bodyAreas';
-import { loadComparisonPath, Preview, PreviewCredits, studyPath } from './StudyDirectory';
+import { Preview, PreviewCredits, studyPath } from './StudyDirectory';
 import { useStudies } from './useStudies';
+import { JointEntry } from './ElbowEntry';
+import { supportsWrist } from './wristPose';
 import { supportsElbow } from './elbowPose';
 import { ArrowRight, ArrowUpRight, Map, Search, Layers, Activity } from 'lucide-react';
 import './anatomy.css';
 
 function DiscoveryHome({configured,enter}:{configured:boolean; enter:()=>void}) {
-  const {catalog} = useStudies();
+  const {catalog, error, retry} = useStudies();
   const elbow=catalog?.studies.find(supportsElbow);
-  const feature=elbow ?? catalog?.studies[0];
+  const wrist=catalog?.studies.find(supportsWrist);
+  const joints=[elbow,wrist].filter(study=>study!==undefined);
+  const feature=catalog?.studies[0];
   return <section className="discovery-home" aria-label="부위와 운동 선택">
     <div className="discovery-lead">
       <div>
         <h1>운동으로 살펴보는<br/>3D 인체 해부</h1>
         {configured && <form action={studyPath} role="search">
           <Search aria-hidden size={21}/>
-          <input name="q" type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 근육, 뼈, 부상 검색" />
+          <input name="q" type="search" aria-label="운동·부위·부상 검색" placeholder="운동·근육·뼈·부상 검색" />
           <button aria-label="검색"><ArrowRight size={22} /></button>
         </form>}
         <div className="discovery-links">
@@ -27,12 +31,19 @@ function DiscoveryHome({configured,enter}:{configured:boolean; enter:()=>void}) 
           <a href="/anatomy/atlas"><Map size={19}/>3D 전신 지도 열기</a>
         </div>
       </div>
-      {feature && catalog ? <a className="discovery-cover"
-        href={elbow ? loadComparisonPath : studyPath+'?study='+encodeURIComponent(feature.id)}>
+      {catalog && joints.length ? <section className="home-joints" aria-label="관절 직접 움직이기">
+        <h2>어디를 움직여 볼까요?</h2>
+        <div>{joints.map(study=><JointEntry key={study.id} study={study} url={catalog.url}
+          preview={<Preview study={study} url={catalog.url}/>}/>)}</div>
+        <p>{elbow && wrist ? '오른쪽 팔꿈치와 손목' : elbow ? '오른쪽 팔꿈치' : '오른쪽 손목'}만 직접 조작할 수 있어요.</p>
+      </section> : configured && !catalog && !error ?
+        <p role="status">직접 움직일 수 있는 관절을 확인하고 있어요…</p> :
+        feature && catalog ? <a className="discovery-cover"
+        href={studyPath+'?study='+encodeURIComponent(feature.id)}>
         <Preview key={feature.id} study={feature} url={catalog.url}/>
         <span className="cover-label">
-          <span>{elbow ? '팔꿈치 · 부하 비교' : feature.region}</span>
-          <strong>{elbow ? '같은 자세, 다른 근육의 역할' : feature.label}</strong>
+          <span>운동 재생 · {feature.region}</span>
+          <strong>{feature.label}</strong>
         </span>
         <ArrowUpRight aria-hidden size={26}/>
       </a> : <a className="discovery-cover" href="/anatomy/atlas">
@@ -41,13 +52,14 @@ function DiscoveryHome({configured,enter}:{configured:boolean; enter:()=>void}) 
         <ArrowUpRight aria-hidden size={26}/>
       </a>}
     </div>
+    {error && <p role="alert">운동 목록을 불러오지 못했어요. <button onClick={retry}>다시 시도</button></p>}
     <div className="discovery-more">
       {configured ? <a href={studyPath+'?view=area'}><Layers size={20}/>부위별 운동 찾기<ArrowRight size={18}/></a> :
         <button onClick={enter}><Activity size={20}/>서서 뒤꿈치 들기 · 단계 설명<ArrowRight size={18}/></button>}
       <button onClick={enter} aria-label="골반·하지 종아리와 발목 자세히 보기"><Search size={20}/>종아리와 발목 자세히 보기<ArrowRight size={18}/></button>
     </div>
     {!configured && <p>이 환경에는 재생하거나 비교할 운동 장면이 연결되어 있지 않습니다.</p>}
-    {feature ? <PreviewCredits studies={[feature]}/> :
+    {feature ? <PreviewCredits studies={joints.length ? joints : [feature]}/> :
       <details className="preview-credits"><summary>장면 출처와 이용 조건</summary>
         <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">BodyParts3D</a> © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 4.0 축소 모델의 주요 구조를 골라 좌표계와 파일 형식을 변환하고 정면을 표시했습니다.
       </details>}

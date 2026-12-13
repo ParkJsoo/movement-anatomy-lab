@@ -12,7 +12,7 @@ import { wristPath, type WristPath } from './wristPath';
 import { createWristPose, supportsWrist } from './wristPose';
 import { renderFailure, type RenderFailure } from './webgl';
 import { RenderRecovery } from './RenderRecovery';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowLeftRight, Hand, Minus, Plus, RotateCcw } from 'lucide-react';
 import { createElbowPose, supportsElbow, supportsNeutral, type ElbowPose } from './elbowPose';
@@ -73,6 +73,7 @@ type Model = {
 };
 type Cache = { current?: {study:Study; url?:URL; models:Partial<Record<0|1,Model>>} };
 interface Entry {
+  preview?:ReactNode;
   study:Study; url?:URL; clip?:MotionClip; second?:MotionClip; frame?:number; selected?:string | null;
   pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean; startReach?:boolean;
 }
@@ -84,14 +85,15 @@ export function JointEntry(props:Entry) {
   if ((!hand && !supportsElbow(props.study)) || !props.url) return null;
   const joint=hand?'손목':'팔꿈치';
   return <>
-    <button className="elbow-entry" aria-haspopup="dialog" onClick={() => {props.pause?.(); setMount(document.fullscreenElement ?? document.body);}}>
-      <Hand size={17} aria-hidden />{joint} 직접 움직이기
+    <button className={props.preview ? "discovery-cover joint-cover" : "elbow-entry"} aria-haspopup="dialog" onClick={() => {props.pause?.(); setMount(document.fullscreenElement ?? document.body);}}>
+      {props.preview}
+      <span className="joint-action"><Hand size={17} aria-hidden />{joint} 직접 움직이기</span>
     </button>
     {mount && createPortal(<JointDialog {...props} cache={cache} close={()=>{setMount(null); props.onReturn?.();}} />, mount)}
   </>;
 }
 
-function JointDialog({autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
+function JointDialog({preview,autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,setError] = useState('');
   const [attempt,retry] = useState(0);
@@ -181,14 +183,13 @@ function JointDialog({autoOpen,startReach,study,clip,url,frame=0,selected,close,
       <div className="joint-tools">
         {loadAvailable && <button className="load-toggle" aria-pressed={compare} onClick={toggleLoad}>
           <ArrowLeftRight size={16} aria-hidden/>부하 비교</button>}
-        <button onClick={leave}><ArrowLeft size={17}/>원래 장면으로</button>
+        <button onClick={leave}><ArrowLeft size={17}/>{preview ? '첫 화면으로' : '원래 장면으로'}</button>
       </div>
     </header>
     {model && <div className="joint-paths" role="group" aria-label="움직임 선택">
       <button aria-pressed={!active} onClick={()=>choose(active ? previousIndex.current : model.index)}>굽힘·폄</button>
       <button aria-pressed={active && !linked} onClick={()=>choose(0,'extra')}>{hand?'좌우 기울이기':'아래팔 돌리기'}</button>
       {!hand && <button aria-pressed={linked} onClick={()=>choose(0,'reach')}>손끝 목표</button>}
-      <span>{linked ? '손바닥을 위로 두고 팔꿈치와 손목을 함께 굽혀요.' : active ? hand ? '손목을 곧게 편 자세에서 양쪽으로 기울여요.' : '팔꿈치를 편 채 손바닥 위에서 시작해요.' : hand ? '아래팔을 고정하고 손을 앞뒤로 움직여요.' : '손 방향을 바꿔도 굽힘은 유지돼요.'}</span>
     </div>}
     {both && !active && <div className="hand-options" role="group" aria-label="같은 굽힘에서 손 방향 비교">
       {([0,1] as const).map(i=><button key={i} aria-pressed={model?.index===i} onClick={()=>choose(i)}>
@@ -259,6 +260,17 @@ function JointStudio({compare,asset,pose:base,initial,selected,index,extra,alter
   const pick = (next:string)=>{ setId(next); show(null); setHint(false); };
   const marker = useId();
   const controls = useRef<HTMLDivElement>(null);
+  function gestureHint() {
+    if (reach) {
+      if (inspecting) return '목표 방향과 거리를 바꿔 보세요.';
+      return overlay && !overlay.reach ? '목표 고리 다시 보기를 눌러 보세요.' : '손끝 고리를 끌어 팔꿈치와 손목을 움직여 보세요.';
+    }
+    if (inspecting) return '아래 막대를 밀어 각도를 바꿔 보세요.';
+    if (hint || overlay?.flat) return '아래에서 ‘'+side+'’ 버튼을 눌러 보세요.';
+    if (turn) return '엄지 쪽 고리를 끌어 아래팔을 돌려 보세요.';
+    if (tilt) return '손의 고리를 끌어 손목을 기울여 보세요.';
+    return hand ? '손의 고리를 끌어 손목을 굽히고 펴 보세요.' : '손목 고리를 끌어 팔꿈치를 굽히고 펴 보세요.';
+  }
   function reveal() {
     const dialog=controls.current?.closest('dialog');
     if (dialog && dialog.scrollTop>0) dialog.scrollTop=0;
@@ -295,6 +307,10 @@ function JointStudio({compare,asset,pose:base,initial,selected,index,extra,alter
     <p>원래 장면은 그대로 유지됩니다.</p>
   </div>;
   return <div className="elbow-grid" data-joint={hand?"wrist":"elbow"} data-path={reach?'reach':path?.kind} data-reached={reach?.result.reached} ref={controls}>
+    <p className="joint-gesture">
+      <Hand size={17} aria-hidden/>
+      {gestureHint()}
+    </p>
     <div className="elbow-work">
       <div className="elbow-figure" data-avoid={overlay?.reach?.avoid}>
         <div className="elbow-stage" ref={host} data-ready={!!overlay}>
@@ -372,7 +388,7 @@ function JointStudio({compare,asset,pose:base,initial,selected,index,extra,alter
       {compare && <LoadComparison pair={pair} setPair={setPair} part={current} parts={parts} pick={selectPart}
         joint={joint} poseLabel={poseLabel} linked={linked}/>}
       {reach ? <HandControls reach={reach} change={setGoal} side={!!overlay?.reach} reset={()=>{view('side'); reveal();}}/> : <>
-      <p className="elbow-instruction">{inspecting?'아래 막대로 각도를 조절하세요.':turn?'엄지 쪽 고리나 근육을 끌어 보세요.':hand?'손 고리·근육·손뼈를 끌어 보세요.':'손목 고리·근육·아래팔뼈를 끌어 보세요.'} <br/>{inspecting?'모형을 끌면 시점이 돌아가요.':'빈 곳을 끌면 시점이 돌아가요.'}</p>
+      <p className="elbow-instruction">{inspecting?'모형을 끌면 시점이 돌아가요.':<>{turn?'근육을':hand?'근육이나 손뼈를':'근육이나 아래팔뼈를'} 끌어도 움직여요. <br/>빈 곳을 끌면 시점이 돌아가요.</>}</p>
       <div className="elbow-steps">
         <button onClick={()=>adjust(-1)} disabled={degrees<=min+1e-8}>{path?label('extend')+' 1°':'−1° 펴기'}</button>
         <button onClick={()=>{change(0); show(null);}}>{hand?'중립 0°':'시작 자세'}</button>

@@ -44,7 +44,7 @@ test('부상 자료 오류와 연결 중단을 구별하고 재시도 때 고른
   await page.route('**/body.glb', route => route.abort());
   await page.goto('/anatomy/atlas?condition=slap');
   const notice = page.getByRole('alert');
-  await expect(notice).toContainText('지도 자료');
+  await expect(notice).toContainText('전신 모형 자료');
   await expect(notice).not.toContainText('WebGL');
   await page.unroute('**/body.glb');
   await notice.getByRole('button', { name:'자료 다시 시도' }).click();

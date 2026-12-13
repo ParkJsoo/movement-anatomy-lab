@@ -33,7 +33,7 @@ test('구용어 검색에서 바로 들어가 손목을 끈 뒤 같은 자세에
   await expect(select).toHaveValue('FJ1478');
   await expect(dialog.locator('[data-direction=extend]')).toHaveCount(0);
   const box = (await handle.boundingBox())!;
-  const pivot = (await dialog.locator('circle').first().boundingBox())!;
+  const pivot = (await dialog.locator('.elbow-arcs > circle').boundingBox())!;
   const x = box.x+box.width/2, y = box.y+box.height/2;
   const cx = pivot.x+pivot.width/2, cy = pivot.y+pivot.height/2;
   await page.mouse.move(x,y);

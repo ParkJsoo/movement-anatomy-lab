@@ -1,3 +1,4 @@
+import type { Reach, Goal } from './HandTarget';
 import { wristFlat } from './wristPath';
 import { wristFixed } from './wristPose';
 import { jointRenderer } from './jointRenderer';
@@ -12,11 +13,13 @@ export type Direction = 'flex' | 'extend';
 export type View = 'side' | 'back' | 'oblique' | 'joint';
 type XY = {x:number; y:number};
 export type Overlay = {
+  reach?:{zone:string; tip:XY; goal:XY; avoid?:string};
   wrist:XY; pivot:XY; track:string; flex:string; extend:string;
   guide:XY[]; focus?:number; flat:boolean; covered:boolean; moving:boolean;
 };
-type ViewerState = { guide?:AttachmentGuide; degrees:number; id:string; fade:boolean; preview:Direction | null };
+type ViewerState = { reach?:Reach; guide?:AttachmentGuide; degrees:number; id:string; fade:boolean; preview:Direction | null };
 type Events = {
+  goal:(value:Goal)=>void;
   change:(degrees:number)=>void; pick:(id:string)=>void; hint:()=>void;
   overlay:(o:Overlay)=>void; lost:()=>void;
 };
@@ -60,7 +63,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
   });
   const fixed = hand ? wristFixed : new Set(['FJ3384','FJ3362','FJ3368',...(turn ? ['FJ3391'] : [])]);
   // Only the two end poses of the moving bones share this camera.
-  const ghosts = [min,max].map(deg => {
+  const ghosts = (initial.reach ? [] : [min,max]).map(deg => {
     const material = new T.MeshLambertMaterial({ color:0x568780, transparent:true, depthWrite:false });
     const group = new T.Group();
     for (const {id,layer} of clip.structures) {
@@ -70,6 +73,15 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     scene.add(group);
     return {deg,group,material};
   });
+  const boundary:T.Vector3[]=[];
+  if (initial.reach) {
+    const {tipAt}=initial.reach.pose;
+    for (let e=0;e<=75;e++) boundary.push(tipAt(e,0));
+    for (let w=1;w<=26;w++) boundary.push(tipAt(75,w));
+    for (let e=74;e>=0;e--) boundary.push(tipAt(e,26));
+    for (let w=25;w>0;w--) boundary.push(tipAt(0,w));
+  }
+  let wristAngle:number|undefined;
   let state = initial, rendered = initial.degrees, dragging = false, pending = 0;
   let yaw = 0, pitch = 0, width = 1, height = 1;
   let closeUp = false;
@@ -108,13 +120,32 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     return 'M'+(p.x+dir.x*30)+' '+(p.y+dir.y*30)+' l'+(dir.x*34)+' '+(dir.y*34);
   }
   let focus:number|undefined;
+  const canDrag=()=>focus===undefined && yaw===0 && pitch===0 && !closeUp;
+  function visibleGoal(reach:Reach) {
+    const goalPoint=project(new T.Vector3(0,reach.goal.y,reach.goal.z));
+    if (goalPoint.x<17.99 || goalPoint.y<17.99 || goalPoint.x>width-17.99 || goalPoint.y>height-17.99) return;
+    return goalPoint;
+  }
+  function goalOverlay(reach:Reach) {
+    const goalPoint=visibleGoal(reach);
+    if (!goalPoint) return;
+    const {result}=reach;
+    const zone=boundary.map((p,i)=>{
+      const {x,y}=project(p);
+      return (i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2);
+    }).join('')+'Z';
+    const avoid=goalPoint.y>132 ? undefined : goalPoint.x<160 ? 'reading' :
+      goalPoint.x>width-90 ? 'zoom' : undefined;
+    return {zone,tip:project(result.tip),goal:goalPoint,avoid};
+  }
   function draw() {
     pending = 0;
-    const {degrees,id,fade,preview} = state;
+    const {degrees,id,fade,preview,reach} = state;
     for (const mesh of meshes) {
-      if (rendered !== degrees && !fixed.has(mesh.name)) {
+      if ((rendered !== degrees || wristAngle!==reach?.result.wrist) && !fixed.has(mesh.name)) {
         const position = mesh.geometry.getAttribute('position');
-        pose.write(mesh.name,degrees,position.array as Float32Array);
+        if (reach) reach.pose.write(mesh.name,degrees,reach.result.wrist,position.array as Float32Array);
+        else pose.write(mesh.name,degrees,position.array as Float32Array);
         position.needsUpdate = true;
         mesh.geometry.computeVertexNormals();
         mesh.geometry.computeBoundingSphere();
@@ -135,6 +166,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
       align();
     }
     rendered = degrees;
+    wristAngle=reach?.result.wrist;
     for (const {group,deg,material} of ghosts) {
       group.visible = (focus===undefined || !!preview) && !dragging && Math.abs(deg-degrees) > .01 && (!preview || (preview === 'flex') === (deg === max));
       material.opacity = preview ? .42 : .20;
@@ -144,7 +176,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     const padding=(max-min)*.1;
     const radius=1.95;
     events.overlay({
-      guide,focus,
+      guide,focus,reach:reach && canDrag() ? goalOverlay(reach) : undefined,
       wrist:project(handle(degrees)), pivot:project(pose.pivot),
       track:arc(1,min,max),
       flex:turn ? turnArrow(degrees,1) : kind ? arc(radius,Math.min((min+max)/2,degrees+padding),max) : hand ? arc(1.82,Math.min(5,degrees+3),max) : arc(.65,Math.min(53,degrees+5),73),
@@ -168,8 +200,14 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
       target.add(new T.Vector3(0,closeUp?-55:45,18));
     } else if (hand) target.add(new T.Vector3(0,closeUp?-55:45,18));
     else if (closeUp) target.lerp(handle(37.5),.37);
+    else if (initial.reach) target.add(new T.Vector3(0,-18,155));
     else target.add(new T.Vector3(0,-32,110));
     camera.zoom = closeUp ? jointZoom() : 1;
+    if (preset==='side' && state.reach) {
+      const {y,z}=state.reach.goal;
+      camera.zoom=Math.min(1, (camera.right*(1-48/width))/Math.abs(z-target.z),
+        (camera.top*(1-48/height))/Math.abs(y-target.y));
+    }
     align(); schedule();
   }
   // Track the same material point even across the full elbow arc.
@@ -188,7 +226,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
   function resize() {
     width = host.clientWidth; height = host.clientHeight;
     if (!width || !height) return;
-    const scale = turn ? Math.max(910/height,490/width) : hand ? Math.max(560/height,395/width) : Math.max(865/height, 706/width);
+    const scale = initial.reach ? Math.max(985/height,720/width) : turn ? Math.max(910/height,490/width) : hand ? Math.max(560/height,395/width) : Math.max(865/height, 706/width);
     camera.left = -width*scale/2; camera.right = -camera.left;
     camera.top = height*scale/2; camera.bottom = -camera.top;
     if (closeUp) camera.zoom = jointZoom();
@@ -196,6 +234,18 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     align(); schedule();
   }
   const input = bindElbowInput(host,{
+    goalDrag:initial.reach ? (origin,place)=>{
+      if (!canDrag() || !state.reach || !visibleGoal(state.reach)) return null;
+      const scale=2*camera.top/height/camera.zoom;
+      const {y,z}=place ? {y:target.y-(place.y-height/2)*scale,z:target.z+(place.x-width/2)*scale} : state.reach.goal;
+      if (place) events.goal({y,z});
+      const anchor=project(new T.Vector3(0,y,z));
+      return p=>{
+        const dx=T.MathUtils.clamp(p.x-origin.x,18-anchor.x,width-18-anchor.x);
+        const dy=T.MathUtils.clamp(p.y-origin.y,18-anchor.y,height-18-anchor.y);
+        events.goal({y:y-dy*scale,z:z+dx*scale});
+      };
+    } : undefined,
     camera,pose,angle:()=>state.degrees, pick:events.pick,
     // A moving camera invalidates the original grab plane. In close-up
     // use the dedicated slider and reserve the entire canvas for orbit.

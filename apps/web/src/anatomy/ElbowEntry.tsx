@@ -1,3 +1,6 @@
+import { createHandPose } from './handPose';
+import { createHandIK } from './handIK';
+import { HandControls, HandHandle, HandReading, type Goal } from './HandTarget';
 import { bounds, type ExtraPath } from './jointPath';
 import { createForearmTurn } from './forearmTurn';
 import { createDeviation } from './wristDeviation';
@@ -63,12 +66,13 @@ type Model = {
   asset:Pick<MotionClip,'structures'|'identity'>;
   pose:ElbowPose|WristPath;
   extra?:ExtraPath;
+  arm?:ReturnType<typeof createHandPose>;
   index:0|1;
 };
 type Cache = { current?: {study:Study; url?:URL; models:Partial<Record<0|1,Model>>} };
 interface Entry {
   study:Study; url?:URL; clip?:MotionClip; second?:MotionClip; frame?:number; selected?:string | null;
-  pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean;
+  pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean; startReach?:boolean;
 }
 export function JointEntry(props:Entry) {
   const cache = useRef<Cache['current']>(undefined);
@@ -85,7 +89,7 @@ export function JointEntry(props:Entry) {
   </>;
 }
 
-function JointDialog({study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
+function JointDialog({startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,setError] = useState('');
   const [attempt,retry] = useState(0);
@@ -95,12 +99,13 @@ function JointDialog({study,clip,url,frame=0,selected,close,other,cache,second}:
   const [target,request] = useState<0|1>(other && both ? 1 : 0);
   const [model,setModel] = useState<Model>();
   const pending = model?.index !== target;
-  const [alternate,setAlternate]=useState(false);
+  const [mode,setMode]=useState<'base'|'extra'|'reach'>(startReach?'reach':'base');
   const previousIndex=useRef<0|1>(target);
-  const active=alternate && model?.index===0;
-  function choose(index:0|1,extra=false) {
-    setAlternate(extra);
-    if (extra && !active && model) previousIndex.current=model.index;
+  const active=mode!=='base' && model?.index===0;
+  const linked=active && mode==='reach';
+  function choose(index:0|1,next:typeof mode='base') {
+    setMode(next);
+    if (next!=='base' && !active && model) previousIndex.current=model.index;
     if (target===index && error) retry(n=>n+1);
     setError('');
     request(index);
@@ -139,7 +144,9 @@ function JointDialog({study,clip,url,frame=0,selected,close,other,cache,second}:
       }
       const asset = (target ? second : clip) ?? await loadMotion(study.clips[target],url!,signal);
       if (signal.aborted) return;
-      const ready:Model = {asset:{structures:asset.structures,identity:asset.identity},pose:createElbowPose(asset),index:target,
+      const pose=createElbowPose(asset);
+      const ready:Model = {asset:{structures:asset.structures,identity:asset.identity},pose,index:target,
+        arm:target===0 ? createHandPose(asset,pose) : undefined,
         extra:target===0 ? turnControl(createForearmTurn(asset)) : undefined};
       models[target] = ready;
       setModel(ready);
@@ -163,8 +170,9 @@ function JointDialog({study,clip,url,frame=0,selected,close,other,cache,second}:
     </header>
     {model && <div className="joint-paths" role="group" aria-label="움직임 선택">
       <button aria-pressed={!active} onClick={()=>choose(active ? previousIndex.current : model.index)}>굽힘·폄</button>
-      <button aria-pressed={active} onClick={()=>choose(0,true)}>{hand?'좌우 기울이기':'아래팔 돌리기'}</button>
-      <span>{active ? hand ? '손목을 곧게 편 자세에서 양쪽으로 기울여요.' : '팔꿈치를 편 채 손바닥 위에서 시작해요.' : hand ? '아래팔을 고정하고 손을 앞뒤로 움직여요.' : '손 방향을 바꿔도 굽힘은 유지돼요.'}</span>
+      <button aria-pressed={active && !linked} onClick={()=>choose(0,'extra')}>{hand?'좌우 기울이기':'아래팔 돌리기'}</button>
+      {!hand && <button aria-pressed={linked} onClick={()=>choose(0,'reach')}>손끝 목표</button>}
+      <span>{linked ? '손바닥을 위로 두고 팔꿈치와 손목을 함께 굽혀요.' : active ? hand ? '손목을 곧게 편 자세에서 양쪽으로 기울여요.' : '팔꿈치를 편 채 손바닥 위에서 시작해요.' : hand ? '아래팔을 고정하고 손을 앞뒤로 움직여요.' : '손 방향을 바꿔도 굽힘은 유지돼요.'}</span>
     </div>}
     {both && !active && <div className="hand-options" role="group" aria-label="같은 굽힘에서 손 방향 비교">
       {([0,1] as const).map(i=><button key={i} aria-pressed={model?.index===i} onClick={()=>choose(i)}>
@@ -176,14 +184,14 @@ function JointDialog({study,clip,url,frame=0,selected,close,other,cache,second}:
       {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div> :
       pending && <div className="joint-progress" role="status">오른쪽 {joint}의 뼈와 근육을 불러오는 중…
         {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div>}
-    {model && <JointStudio {...model} alternate={active} initial={model.pose.angleAt(frame,other ? 1 : 0)} selected={selected} />}
+    {model && <JointStudio {...model} alternate={active && !linked} linked={linked} initial={model.pose.angleAt(frame,other ? 1 : 0)} selected={selected} />}
     <footer>{study.attributions.map(a=><span key={a.source}><a href={a.source} target="_blank" rel="noreferrer">{a.credit}</a>
       {' · '}<a href={a.licenseUrl} target="_blank" rel="noreferrer">{a.license}</a> </span>)}· 모형의 뼈 회전과 근육 표면을 각도에 맞춰 재구성했습니다.</footer>
   </dialog>;
 }
 
-type StudioProps = Model & {alternate:boolean; initial:number; selected?:string|null};
-function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:StudioProps) {
+type StudioProps = Model & {linked:boolean; alternate:boolean; initial:number; selected?:string|null};
+function JointStudio({asset,pose:base,initial,selected,index,extra,alternate,arm,linked}:StudioProps) {
   const hand='handleAt' in base;
   const path=alternate ? extra : undefined;
   const turn=path?.kind==='turn';
@@ -194,7 +202,14 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
   const joint=hand?'손목':'팔꿈치';
   const [bend,setBend]=useState(initial);
   const [angle,setAngle]=useState(0);
-  const degrees=path ? angle : bend;
+  const [goal,setGoal]=useState<Goal>();
+  const solver=useMemo(()=>arm && createHandIK(arm),[arm]);
+  const reach=useMemo(()=>{
+    if (!linked || !arm || !solver) return;
+    const point=goal ?? arm.tipAt(bend,0);
+    return {pose:arm,goal:point,result:solver.solve(point.y,point.z)};
+  },[arm,solver,linked,goal,bend]);
+  const degrees=reach ? reach.result.elbow : path ? angle : bend;
   const change=path ? setAngle : setBend;
   const label=(d:Direction)=>turn ? d==='flex'?'엎치기':'뒤치기' :
     tilt ? d==='flex'?'엄지 쪽':'새끼 쪽' : name(d);
@@ -210,14 +225,14 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
   const inspecting=overlay?.focus!==undefined;
   const [cpu,setCpu] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const camera = useRef<{base?:JointView; extra?:JointView}>({});
-  const slot=path?'extra':'base';
+  const camera = useRef<{reach?:JointView; base?:JointView; extra?:JointView}>({});
+  const slot=linked?'reach':path?'extra':'base';
   const side=turn?'회전 시점':tilt?'정면에서 조작':'옆에서 조작';
   const runtime = useRef<ReturnType<typeof elbowViewport> | null>(null);
   const [part,,action,info,reference] = parts.find(([key])=>key===id) ?? parts[0];
   const direction=turn ? (part==='FJ1478' || part==='FJ1512' ? 'extend' : null) :
     tilt && action ? (['FJ1496','FJ1489','FJ1490'].includes(part)?'flex':'extend') : action;
-  const note=turn ? turnNotes[part] : tilt && direction ?
+  const note=linked && info===biceps ? '팔꿈치를 굽히는 데 관여해요. 손목만 움직일 때는 이 근육의 모양이 유지돼요.' : turn ? turnNotes[part] : tilt && direction ?
     '손을 '+(direction==='flex'?'엄지손가락 쪽(노쪽)':'새끼손가락 쪽(자쪽)')+'으로 기울이는 데 관여해요.' : info;
   const guide=useMemo(()=>attachmentGuide(asset,part),[asset,part]);
   const [trace,setTrace]=useState(false);
@@ -232,7 +247,7 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
     pick(next);
     reveal();
   }
-  const state = {degrees,id:part,fade,preview:hover ?? preview,guide:trace && guide ? guide : undefined};
+  const state = {reach,degrees,id:part,fade,preview:hover ?? preview,guide:trace && guide ? guide : undefined};
   useLayoutEffect(()=>{
     setHint(false); show(null);setHover(null);setOverlay(undefined);
   },[slot]);
@@ -240,14 +255,14 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
     if (error) return;
     try {
       const instance = elbowViewport(host.current!,asset,pose,state,{
-        change:value=>{show(null);change(value);},pick,hint:()=>setHint(true), overlay:setOverlay,lost:()=>{ setOverlay(undefined); setError('lost'); },
+        goal:setGoal, change:value=>{show(null);change(value);},pick,hint:()=>setHint(true), overlay:setOverlay,lost:()=>{ setOverlay(undefined); setError('lost'); },
       },camera.current[slot],index);
       setCpu(instance.cpu);
       runtime.current = instance;
       return ()=>{ camera.current[slot]=instance.snapshot(); instance.dispose(); runtime.current=null; };
     } catch (e) { setError(renderFailure(e)); }
-  },[asset,pose,error,index]);
-  useLayoutEffect(()=>{ runtime.current?.update(state); },[degrees,part,preview,fade,hover,trace,guide]);
+  },[asset,pose,error,index,slot]);
+  useLayoutEffect(()=>{ runtime.current?.update(state); },[reach,degrees,part,preview,fade,hover,trace,guide]);
   function view(preset:View) {
     setHint(false); show(null); runtime.current?.view(preset);
   }
@@ -259,13 +274,19 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
     <RenderRecovery reason={error} retry={()=>setError(null)} />
     <p>원래 장면은 그대로 유지됩니다.</p>
   </div>;
-  return <div className="elbow-grid" data-joint={hand?"wrist":"elbow"} data-path={path?.kind} ref={controls}>
+  return <div className="elbow-grid" data-joint={hand?"wrist":"elbow"} data-path={reach?'reach':path?.kind} data-reached={reach?.result.reached} ref={controls}>
     <div className="elbow-work">
-      <div className="elbow-figure">
+      <div className="elbow-figure" data-avoid={overlay?.reach?.avoid}>
         <div className="elbow-stage" ref={host} data-ready={!!overlay}>
           {overlay && <>
             <svg aria-hidden className="elbow-arcs">
-              {!overlay.flat && overlay.focus===undefined && <>
+              {overlay.reach && reach && <>
+                <path data-zone="" pointerEvents="fill" cursor="crosshair" d={overlay.reach.zone} fill="#159b7935" stroke="#27856c" strokeWidth="1" />
+                {!reach.result.reached && <line x1={overlay.reach.tip.x} y1={overlay.reach.tip.y}
+                  x2={overlay.reach.goal.x} y2={overlay.reach.goal.y} stroke="#98490a" strokeDasharray="4 3" strokeWidth="2" />}
+                <circle cx={overlay.reach.tip.x} cy={overlay.reach.tip.y} r="5" fill="#006b56" stroke="white" strokeWidth="2"/>
+              </>}
+              {!reach && !overlay.flat && overlay.focus===undefined && <>
                 <path d={overlay.track} fill="none" stroke="#416a6788" strokeDasharray="3 5" strokeWidth="1.6"/>
                 {directions.map(d=>{
                   if ((d==='flex' && degrees>=max-1e-8) || (d==='extend' && degrees<=min+1e-8)) return null;
@@ -292,7 +313,8 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
               </g>}
               <circle cx={overlay.pivot.x} cy={overlay.pivot.y} r="4" fill="#284c43" stroke="white" strokeWidth="2"/>
             </svg>
-            {overlay.focus===undefined && <div data-wrist="" data-bone={hand && !direction} role="slider" aria-label={turn?'엄지 쪽 고리로 아래팔 회전 조절':tilt?'손을 끌어 손목 기울기 조절':hand?'손을 끌어 손목 굽힘과 폄 조절':'손목을 끌어 팔꿈치 굽힘 조절'} tabIndex={0}
+            {overlay.reach && reach && <HandHandle reach={reach} change={setGoal} point={overlay.reach.goal}/>}
+            {!reach && overlay.focus===undefined && <div data-wrist="" data-bone={hand && !direction} role="slider" aria-label={turn?'엄지 쪽 고리로 아래팔 회전 조절':tilt?'손을 끌어 손목 기울기 조절':hand?'손을 끌어 손목 굽힘과 폄 조절':'손목을 끌어 팔꿈치 굽힘 조절'} tabIndex={0}
               aria-valuenow={+degrees.toFixed(2)} aria-valuemin={min} aria-valuemax={max} aria-valuetext={movement+' '+amount}
               style={{left:overlay.wrist.x,top:overlay.wrist.y}} onKeyDown={event=>{
                 const step=event.shiftKey?5:1;
@@ -303,17 +325,21 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
         </div>
         {overlay?.focus!==undefined && <div className="attachment-control">
           <button onClick={()=>view('side')}>전체 보기</button>
-          <input aria-label="부착부 확대 각도 조절" type="range" min={min} max={max} step={0.1}
-            aria-valuetext={movement+' '+amount} value={degrees} onChange={e=>change(e.currentTarget.valueAsNumber)}/>
+          {!reach && <input aria-label="부착부 확대 각도 조절" type="range" min={min} max={max} step={0.1}
+            aria-valuetext={movement+' '+amount} value={degrees} onChange={e=>change(e.currentTarget.valueAsNumber)}/>}
         </div>}
+        {reach ? <HandReading result={reach.result}/> : <>
         <div className="elbow-degree"><span>시작 자세에서</span><strong>{amount}</strong> {movement}</div>
         <div className="elbow-role">{direction ? label(direction)+(tilt?'으로 기울여요':'를 도와요') : turn ? part==='FJ3391'?'자뼈 고정':part==='FJ3349'?'노뼈 회전':'회전 중 위치 관찰' : hand ? '손뼈의 이동 경로' : '아래팔뼈의 이동 경로'}</div>
+        </>}
         <div className="elbow-zoom">
           <button aria-label="모형 확대" onClick={()=>runtime.current?.zoom(1.22)}><Plus size={18}/></button>
           <button aria-label="모형 축소" onClick={()=>runtime.current?.zoom(1/1.22)}><Minus size={18}/></button>
         </div>
+        {reach && overlay && !inspecting && !overlay.reach &&
+          <button className="recover-goal" onClick={()=>view('side')}>목표 고리 다시 보기</button>}
       </div>
-        {!inspecting && (hint || overlay?.flat) && <button className="elbow-hint" onClick={()=>view('side')}>이 각도에선 끌기 어려워요 · {side}</button>}
+        {!reach && !inspecting && (hint || overlay?.flat) && <button className="elbow-hint" onClick={()=>view('side')}>이 각도에선 끌기 어려워요 · {side}</button>}
       <div className="elbow-views">
         <button onClick={()=>view('side')}><RotateCcw size={15}/>{side}</button>
         <button onClick={()=>view('oblique')}>비스듬히</button>
@@ -322,12 +348,14 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
       </div>
     </div>
     <section className="elbow-panel" aria-label={joint+' 조절'}>
+      {reach ? <HandControls reach={reach} change={setGoal} side={!!overlay?.reach} reset={()=>{view('side'); reveal();}}/> : <>
       <p className="elbow-instruction">{inspecting?'아래 막대로 각도를 조절하세요.':turn?'엄지 쪽 고리나 근육을 끌어 보세요.':hand?'손 고리·근육·손뼈를 끌어 보세요.':'손목 고리·근육·아래팔뼈를 끌어 보세요.'} <br/>{inspecting?'모형을 끌면 시점이 돌아가요.':'빈 곳을 끌면 시점이 돌아가요.'}</p>
       <div className="elbow-steps">
         <button onClick={()=>adjust(-1)} disabled={degrees<=min+1e-8}>{path?label('extend')+' 1°':'−1° 펴기'}</button>
         <button onClick={()=>{change(0); show(null);}}>{hand?'중립 0°':'시작 자세'}</button>
         <button onClick={()=>adjust(1)} disabled={degrees>=max-1e-8}>{path?label('flex')+' 1°':'+1° 굽히기'}</button>
       </div>
+      </>}
       <label>같은 자세에서 구조 바꾸기
         <select aria-label={joint+' 구조 선택'} value={part} onChange={e=>selectPart(e.target.value)}>
           {parts.map(([id,title])=><option key={id} value={id}>{title}</option>)}
@@ -344,12 +372,12 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
           <small>{guide.detail} 점선은 가려진 곳까지 보여 주는 표면 안내선이에요. 실제 힘줄 섬유의 주행과 다를 수 있어요.</small>
         </div>}
       </div>}
-      <div className="elbow-actions">
+      {!reach && <div className="elbow-actions">
         {directions.map(d=><button key={d} aria-pressed={preview===d}
           onPointerEnter={e=>{if(e.pointerType==='mouse') setHover(d);}} onPointerLeave={()=>setHover(null)}
           onClick={()=>{setHover(null);show(preview===d ? null : d);}} className={direction===d?'assists':''}>
           {label(d)} 끝 {path?Math.abs(d==='flex'?max:min)+'°':hand?'26°':d==='flex'?'+75°':'0°'}</button>)}
-      </div>
+      </div>}
       <div className="elbow-description" aria-live="polite">
         <p>{note} {reference && <a href={'https://rad.uw.edu/muscle-atlas/'+reference} target="_blank" rel="noreferrer">근거 ↗</a>}</p>
       </div>
@@ -361,7 +389,8 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate}:St
         WebGL 2를 사용할 수 없어 같은 모형을 CPU로 그려요. 조명이 단순해지고 동작이 느릴 수 있어요.
         Chrome 설정의 시스템에서 그래픽 가속 사용 여부를 확인해 보세요.
       </details>}
-      <p className="elbow-limits">끝 자세 버튼으로 옅은 뼈를 따로 볼 수 있어요. 굵은 화살표는 근육이 돕는 방향을 나타내요. 힘이나 근활성도는 측정하지 않아요. {path?'두 움직임은 따로 조절해요. '+(turn?'자뼈를 고정하고 노뼈와 손이 돌아가는 구간만 보여 줘요. 엎침근은 생략했어요.':'손목뼈마다 회전과 이동이 달라요. 손가락은 함께 움직여요.')+' 표시한 범위는 모형에서 확인한 구간이에요.':hand?'아래팔을 고정한 모형이에요. 셋째 손허리뼈의 방향 변화를 양쪽 26°까지 표시하며 개인의 가동 한계가 아니에요. 연골과 손가락의 개별 움직임은 생략했어요.':'어깨와 아래팔의 회전은 고정되며 +75°는 이 모형에서 준비한 범위예요.'}</p>
+      {reach ? <p className="elbow-limits">위팔과 손가락 자세를 고정하고 팔꿈치 0~75°, 손목 0~26° 굽힘만 연결했어요. 손목을 움직이는 근육과 힘줄은 생략했어요. 이 범위는 개인의 가동 범위를 뜻하지 않아요.</p> :
+      <p className="elbow-limits">끝 자세 버튼으로 옅은 뼈를 따로 볼 수 있어요. 굵은 화살표는 근육이 돕는 방향을 나타내요. 힘이나 근활성도는 측정하지 않아요. {path?'두 움직임은 따로 조절해요. '+(turn?'자뼈를 고정하고 노뼈와 손이 돌아가는 구간만 보여 줘요. 엎침근은 생략했어요.':'손목뼈마다 회전과 이동이 달라요. 손가락은 함께 움직여요.')+' 표시한 범위는 모형에서 확인한 구간이에요.':hand?'아래팔을 고정한 모형이에요. 셋째 손허리뼈의 방향 변화를 양쪽 26°까지 표시하며 개인의 가동 한계가 아니에요. 연골과 손가락의 개별 움직임은 생략했어요.':'어깨와 아래팔의 회전은 고정되며 +75°는 이 모형에서 준비한 범위예요.'}</p>}
     </section>
   </div>;
 }

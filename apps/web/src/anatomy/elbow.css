@@ -158,3 +158,32 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
   }
   .elbow-figure { min-height:0; }
 }
+
+.elbow-stage [data-goal] { background:transparent; box-shadow:none; border:0; cursor:move; color:#00745e; }
+.elbow-stage [data-goal]::after {
+  content:""; width:30px; height:30px; border-radius:50%; border:3px solid;
+  box-shadow:0 0 0 2px white,inset 0 0 0 2px white,0 2px 8px #173d3440;
+}
+.hand-reading {
+  position:absolute; pointer-events:none; top:14px; left:14px; background:#ffffffe6; padding:10px 14px;
+  border-radius:14px; font-variant-numeric:tabular-nums; font-size:13px;
+}
+.hand-reading span { color:var(--green); font-weight:750; }
+.hand-reading div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+.hand-reading b { font-size:18px; }
+[data-reached=false] .hand-reading span, [data-reached=false] .elbow-stage [data-goal] { color:#a14900; }
+.hand-controls { order:-2; }
+.hand-controls p { margin:0 0 6px; }
+.hand-controls label span { float:right; font-variant-numeric:tabular-nums; color:var(--green); }
+.hand-controls input { display:block; width:100%; accent-color:var(--green); height:44px; margin:0; }
+.hand-controls small { color:#49665d; }
+.goal-examples { display:flex; gap:5px; margin:12px 0; }
+.goal-examples button { flex:auto; font-size:13px; padding:5px; }
+@media(max-width:540px) {
+  .joint-paths button { padding-inline:2px; flex:auto; }
+  .hand-reading { left:7px; top:7px; padding:6px 8px; font-size:11px; }
+  .hand-reading b { font-size:14px; }
+}
+.elbow-figure[data-avoid=reading] .hand-reading,
+.elbow-figure[data-avoid=zoom] .elbow-zoom { top:auto; bottom:10px; }
+.elbow-figure .recover-goal { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); }

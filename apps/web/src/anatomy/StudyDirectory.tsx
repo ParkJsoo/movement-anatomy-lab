@@ -115,7 +115,7 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
         : '운동 ' + exercises.length + '개' + (term ? ' · 부상과 증상 ' + injuries.length + '개' : '')}</p>
       <div className="joint-entries">
         {elbow && (!term || part || matches(elbow.label,aliases.get(elbow.id) ?? '')) &&
-          <JointEntry study={elbow} url={catalogUrl} selected={part} autoOpen={direct==='elbow'} onReturn={finish} />}
+          <JointEntry study={elbow} url={catalogUrl} selected={part} autoOpen={direct==='elbow' || direct==='reach'} startReach={direct==='reach'} onReturn={finish} />}
         {wrist && (!term || handPart || matches(wrist.label,'손목 폄','wrist')) &&
           <JointEntry study={wrist} url={catalogUrl} selected={handPart} autoOpen={direct==='wrist'} onReturn={finish} />}
       </div>

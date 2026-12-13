@@ -7,6 +7,7 @@ interface ElbowInput {
   camera: OrthographicCamera;
   pose: JointPath;
   meshes: Mesh[];
+  goalDrag?: (origin:Vector2,place?:Vector2)=>((point:Vector2)=>void) | null;
   angle: () => number;
   setAngle: (degrees: number) => void;
   pick: (id: string) => void;
@@ -26,6 +27,7 @@ const ndc = (p: Vector2, rect: DOMRect) => new Vector2(
 // A point on a rotating bone stays in one YZ plane. Project the pointer
 // displacement onto that plane, also when grabbing a muscle away from the wrist.
 function arc(api: ElbowInput, rect: DOMRect, origin: Vector2, point: Vector3) {
+  if (api.goalDrag) return api.goalDrag(origin.clone());
   const { camera, pose } = api;
   if ('kind' in pose) {
     const path = projectedPath(pose, camera, rect.width, rect.height);
@@ -72,6 +74,10 @@ export function bindElbowInput(host: HTMLElement, api: ElbowInput): () => void {
     const moving = false;
     api.camera.updateMatrixWorld();
     const wrist = () => 'handleAt' in api.pose ? api.pose.handleAt(api.angle()) : api.pose.rotate(api.pose.wrist, api.angle());
+    if (target.closest('[data-zone]') && api.goalDrag) {
+      const local=start.clone().sub(new Vector2(rect.left,rect.top));
+      return {start,moving,change:api.goalDrag(start.clone(),local)};
+    }
     if (target.closest('[data-wrist]')) return { start, moving, change: arc(api, rect, start, wrist()) };
     const caster = new Raycaster();
     caster.setFromCamera(ndc(start, rect), api.camera);

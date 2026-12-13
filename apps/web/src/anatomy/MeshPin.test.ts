@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BoxGeometry, Mesh, OrthographicCamera, PlaneGeometry, Vector3 } from 'three';
+import { BoxGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Vector3 } from 'three';
 import { meshPin, visiblePoint } from './MeshPin';
 
 describe('운동 중 선택한 표면의 표시점', () => {
   const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 10);
   function plane(width: number, z: number) {
-    const mesh = new Mesh(new PlaneGeometry(width, 1.8, 8, 8));
+    const mesh = new Mesh(new PlaneGeometry(width, 1.8, 8, 8), new MeshBasicMaterial());
     mesh.position.z = z;
     mesh.updateMatrixWorld();
     return mesh;

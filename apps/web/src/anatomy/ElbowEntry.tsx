@@ -1,3 +1,5 @@
+import { LoadComparison, LoadSummary } from './LoadComparison';
+import { examplePair, type Pair } from './jointLoad';
 import { createHandPose } from './handPose';
 import { createHandIK } from './handIK';
 import { HandControls, HandHandle, HandReading, type Goal } from './HandTarget';
@@ -12,7 +14,7 @@ import { renderFailure, type RenderFailure } from './webgl';
 import { RenderRecovery } from './RenderRecovery';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Hand, Minus, Plus, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Hand, Minus, Plus, RotateCcw } from 'lucide-react';
 import { createElbowPose, supportsElbow, supportsNeutral, type ElbowPose } from './elbowPose';
 import { elbowViewport, type Direction, type JointView, type Overlay, type View } from './elbowViewport';
 import { loadMotion, type MotionClip, type Study } from './motion';
@@ -89,7 +91,7 @@ export function JointEntry(props:Entry) {
   </>;
 }
 
-function JointDialog({startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
+function JointDialog({autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,setError] = useState('');
   const [attempt,retry] = useState(0);
@@ -103,6 +105,16 @@ function JointDialog({startReach,study,clip,url,frame=0,selected,close,other,cac
   const previousIndex=useRef<0|1>(target);
   const active=mode!=='base' && model?.index===0;
   const linked=active && mode==='reach';
+  const loadLink=!!autoOpen && new URLSearchParams(location.search).get('load')==='compare';
+  const [compare,setCompare]=useState(loadLink);
+  const loadAvailable=model && (!active || linked);
+  function toggleLoad() {
+    setCompare(!compare);
+    const node=dialog.current!;
+    if (!compare && window.matchMedia('(max-width:920px)').matches) {
+      node.querySelector('.elbow-panel')?.scrollIntoView({block:'start'});
+    } else node.scrollTop=0;
+  }
   function choose(index:0|1,next:typeof mode='base') {
     setMode(next);
     if (next!=='base' && !active && model) previousIndex.current=model.index;
@@ -166,7 +178,11 @@ function JointDialog({startReach,study,clip,url,frame=0,selected,close,other,cac
     onCancel={e=>{e.preventDefault();leave();}}>
     <header>
       <div><h2>오른쪽 {joint}</h2></div>
-      <button onClick={leave}><ArrowLeft size={17}/>원래 장면으로</button>
+      <div className="joint-tools">
+        {loadAvailable && <button className="load-toggle" aria-pressed={compare} onClick={toggleLoad}>
+          <ArrowLeftRight size={16} aria-hidden/>부하 비교</button>}
+        <button onClick={leave}><ArrowLeft size={17}/>원래 장면으로</button>
+      </div>
     </header>
     {model && <div className="joint-paths" role="group" aria-label="움직임 선택">
       <button aria-pressed={!active} onClick={()=>choose(active ? previousIndex.current : model.index)}>굽힘·폄</button>
@@ -184,14 +200,14 @@ function JointDialog({startReach,study,clip,url,frame=0,selected,close,other,cac
       {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div> :
       pending && <div className="joint-progress" role="status">오른쪽 {joint}의 뼈와 근육을 불러오는 중…
         {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div>}
-    {model && <JointStudio {...model} alternate={active && !linked} linked={linked} initial={model.pose.angleAt(frame,other ? 1 : 0)} selected={selected} />}
+    {model && <JointStudio {...model} compare={compare && !!loadAvailable} alternate={active && !linked} linked={linked} initial={loadLink && !hand ? 40 : model.pose.angleAt(frame,other ? 1 : 0)} selected={selected} />}
     <footer>{study.attributions.map(a=><span key={a.source}><a href={a.source} target="_blank" rel="noreferrer">{a.credit}</a>
       {' · '}<a href={a.licenseUrl} target="_blank" rel="noreferrer">{a.license}</a> </span>)}· 모형의 뼈 회전과 근육 표면을 각도에 맞춰 재구성했습니다.</footer>
   </dialog>;
 }
 
-type StudioProps = Model & {linked:boolean; alternate:boolean; initial:number; selected?:string|null};
-function JointStudio({asset,pose:base,initial,selected,index,extra,alternate,arm,linked}:StudioProps) {
+type StudioProps = Model & {compare:boolean; linked:boolean; alternate:boolean; initial:number; selected?:string|null};
+function JointStudio({compare,asset,pose:base,initial,selected,index,extra,alternate,arm,linked}:StudioProps) {
   const hand='handleAt' in base;
   const path=alternate ? extra : undefined;
   const turn=path?.kind==='turn';
@@ -229,7 +245,11 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate,arm
   const slot=linked?'reach':path?'extra':'base';
   const side=turn?'회전 시점':tilt?'정면에서 조작':'옆에서 조작';
   const runtime = useRef<ReturnType<typeof elbowViewport> | null>(null);
-  const [part,,action,info,reference] = parts.find(([key])=>key===id) ?? parts[0];
+  const current = parts.find(([key])=>key===id) ?? parts[0];
+  const [part,,action,info,reference] = current;
+  const [pair,setPair]=useState<Pair>(()=>examplePair('motion',action));
+  const poseLabel=joint+' '+movement+' '+amount+(reach ? ' · 손목 '+wristAmount(reach.result.wrist) :
+    hand ? '' : index ? ' · 엄지 위에 가까움' : ' · 손바닥 위');
   const direction=turn ? (part==='FJ1478' || part==='FJ1512' ? 'extend' : null) :
     tilt && action ? (['FJ1496','FJ1489','FJ1490'].includes(part)?'flex':'extend') : action;
   const note=linked && info===biceps ? '팔꿈치를 굽히는 데 관여해요. 손목만 움직일 때는 이 근육의 모양이 유지돼요.' : turn ? turnNotes[part] : tilt && direction ?
@@ -340,6 +360,7 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate,arm
           <button className="recover-goal" onClick={()=>view('side')}>목표 고리 다시 보기</button>}
       </div>
         {!reach && !inspecting && (hint || overlay?.flat) && <button className="elbow-hint" onClick={()=>view('side')}>이 각도에선 끌기 어려워요 · {side}</button>}
+      {compare && <LoadSummary pair={pair} open={()=>controls.current?.querySelector('.elbow-panel')?.scrollIntoView({block:'start'})}/>}
       <div className="elbow-views">
         <button onClick={()=>view('side')}><RotateCcw size={15}/>{side}</button>
         <button onClick={()=>view('oblique')}>비스듬히</button>
@@ -347,7 +368,9 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate,arm
         <button onClick={()=>view('joint')}>관절 확대</button>
       </div>
     </div>
-    <section className="elbow-panel" aria-label={joint+' 조절'}>
+    <section className={compare?'elbow-panel with-load':'elbow-panel'} aria-label={joint+' 조절'}>
+      {compare && <LoadComparison pair={pair} setPair={setPair} part={current} parts={parts} pick={selectPart}
+        joint={joint} poseLabel={poseLabel} linked={linked}/>}
       {reach ? <HandControls reach={reach} change={setGoal} side={!!overlay?.reach} reset={()=>{view('side'); reveal();}}/> : <>
       <p className="elbow-instruction">{inspecting?'아래 막대로 각도를 조절하세요.':turn?'엄지 쪽 고리나 근육을 끌어 보세요.':hand?'손 고리·근육·손뼈를 끌어 보세요.':'손목 고리·근육·아래팔뼈를 끌어 보세요.'} <br/>{inspecting?'모형을 끌면 시점이 돌아가요.':'빈 곳을 끌면 시점이 돌아가요.'}</p>
       <div className="elbow-steps">
@@ -356,7 +379,7 @@ function JointStudio({asset,pose:base,initial,selected,index,extra,alternate,arm
         <button onClick={()=>adjust(1)} disabled={degrees>=max-1e-8}>{path?label('flex')+' 1°':'+1° 굽히기'}</button>
       </div>
       </>}
-      <label>같은 자세에서 구조 바꾸기
+      <label>{compare ? "비교할 구조" : "같은 자세에서 구조 바꾸기"}
         <select aria-label={joint+' 구조 선택'} value={part} onChange={e=>selectPart(e.target.value)}>
           {parts.map(([id,title])=><option key={id} value={id}>{title}</option>)}
         </select>

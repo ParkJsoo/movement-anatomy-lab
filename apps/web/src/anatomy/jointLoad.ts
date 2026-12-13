@@ -39,7 +39,7 @@ export function loadRole({load,phase}:Condition, selected:Action|null) {
     selected===required ? 'supports' : 'opposes';
   const task=!required ? 'unknown' : phase==='hold' ? 'isometric' :
     phase===required ? 'concentric' : 'eccentric';
-  return {required,relation,task};
+  return {required,relation,task} as const;
 }
 
 export function difference([a,b]:Pair) {

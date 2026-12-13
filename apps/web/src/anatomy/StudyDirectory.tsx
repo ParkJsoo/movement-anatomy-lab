@@ -93,6 +93,7 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     setDirect(null);
     const address = new URL(location.href);
     address.searchParams.delete('joint');
+    if (address.searchParams.get('load')==='compare') address.searchParams.delete('load');
     history.replaceState(history.state,'',address);
   }
   const injuries = term ? conditions.filter(c => matches(c.title, c.location, c.overlay, topicAliases.get(c.id) ?? '') ||

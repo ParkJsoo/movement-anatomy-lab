@@ -1,64 +1,67 @@
 # Movement Anatomy Lab
 
-[한국어](README.md) · [Quick start](#quick-start) · [Anatomy guide](public-docs/en/anatomy-guide.md) · [VO₂ lab](public-docs/en/vo2.md)
+[한국어](README.md) · [Demo](#demo) · [Engineering challenges](#engineering-challenges) · [Quick start](#quick-start)
 
-A 3D anatomy tool for coaches and movement professionals. Find a muscle on the full-body model, pause an exercise and trace how muscles, tendons and bones connect.
+**A 3D anatomy tool for coaches who want to pause an exercise and explain how muscles, tendons and bones work together.**
 
-**What changes when you select a different muscle without moving the elbow?**
+Coaches can **change the selected muscle while holding a pose** to compare how the biceps and triceps act on the elbow. The player **aligns two variations by movement phase** so a shallow squat and a deep squat reach the bottom together.
+
+## Demo
+
+> The full-body atlas and detailed right leg are included. Both GIFs show the app running with a separate exercise catalog and clips that are not distributed with this repository. The interface is in Korean.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/elbow.png">
   <img src="public-docs/media/elbow.gif" alt="The right elbow flexes 64 degrees from its starting pose. Selection switches from the long head of biceps to the lateral head of triceps before the elbow extends.">
 </picture>
 
-The right elbow flexes 64° from its starting pose and pauses. As the selection switches from the long head of the biceps to the lateral head of the triceps, the bones stay in place. Teal marks the selected structure. The bold arrow shows the action the muscle assists, switching from flexion to extension. [Still image](public-docs/media/elbow.png)
+**Two muscles, one pose** · The right elbow flexes 64° from its starting pose and pauses. As the selection switches from the long head of the biceps to the lateral head of the triceps, the bones stay in place. The bold arrow shows the action the selected muscle assists, switching from flexion to extension. [Still image](public-docs/media/elbow.png)
 
-> **The default installation** includes the full-body atlas and a detailed right leg. Both GIFs show the app running with separate exercise data. The demo catalog and motion files are not included in the repository. The interface is in Korean.
+## Key features
 
-## Find a muscle on the body
+- **Joint controls** · Hold the right elbow or wrist at a chosen angle to inspect muscle attachments and paths. For a fingertip target, the model calculates the flexion angles of both joints.
+- **Scene restoration** · Exercise favorites reopen the frame, selection, camera view and comparison in the same browser. Manually adjusted joint angles are temporary.
+
+### Follow a structure from the atlas into an exercise
 
 | Full-body explorer | Long head of the right biceps |
 | --- | --- |
 | [![Default front view with controls for the structure list and layers](public-docs/media/atlas.png)](public-docs/media/atlas.png) | [![Close-up of the upper arm with the selected long head highlighted in teal](public-docs/media/biceps.png)](public-docs/media/biceps.png) |
 
-Open **구조 목록** (Structures), search for `오른쪽 위팔두갈래근 긴갈래` and select the result. Once the view zooms in, rotate the model to follow the muscle toward the shoulder. Open **구조 자세히 보기** (Structure details) and choose **선택만 보기** (Isolate) to see just the long head. To see through a muscle that blocks your view, select that muscle and choose **반투명** (Translucent).
+Search by name or select a surface on the full-body atlas. Teal marks the selected structure. If an exercise maps that structure’s ID to its model, the player keeps it selected. Where available, phase notes highlight what to observe and link to the source.
 
-## Compare two squat depths
+### Compare two variations at the same phase
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/squat.png">
   <img src="public-docs/media/squat.gif" alt="Side views of a shallow squat and a deep squat moving through the same phases with the right kneecap marked in both views.">
 </picture>
 
-The shallow squat is on the left and the deep squat is on the right. In the [still image at the bottom of the squat](public-docs/media/squat.png), use the kneecap as a reference to compare the angle of the thigh and the height of the pelvis.
+The shallow squat (left) and deep squat (right) descend and rise together. At the [bottom of the squat](public-docs/media/squat.png), the right kneecap marked in both views provides a reference for comparing thigh angle and pelvic height.
 
-With compatible data, open **스쿼트** (Squat) and choose **오른쪽 무릎뼈** (Right kneecap) under **구조 찾기** (Find structure). Turn on **두 조건 비교** (Compare), choose **옆** (Side) and select **최저점** (Bottom) under **단계 이동** (Jump to phase).
+## Engineering challenges
 
-**장면 저장** (Save scene) lets you reopen the frame, selection, camera view and comparison in the same browser. Exercise favorites exclude manually adjusted joint angles.
+### 1. Returning to the same elbow pose from either direction
 
-## Quick start
+Flexion and extension can run at different speeds, so frame numbers alone are a poor guide to joint angle. The [elbow model](apps/web/src/anatomy/elbowPose.ts) centers the ulna vertices and fits their rotation by least squares. The forearm and hand bones rotate around the joint axis. [Cubic Hermite interpolation](apps/web/src/anatomy/angularSamples.ts) reconstructs muscle surfaces between poses sampled at uneven angle intervals.
 
-Use Node.js 22.12 or newer and npm. Run these commands from the repository root.
+[Tests with a synthetic clip](apps/web/src/anatomy/elbowPose.test.ts) check the angles of all 121 frames and sample coordinates on five muscle surfaces after reversing direction and returning to the same angle.
 
-```sh
-npm --prefix apps/web ci
-npm --prefix apps/web run dev
-```
+### 2. Handling a fingertip target beyond reach
 
-[Open the full-body explorer](http://127.0.0.1:5173/anatomy) · [Open the detailed atlas](http://127.0.0.1:5173/anatomy/atlas)
+In a side view of the palm-up right arm model, wrist flexion shortens the projected distance from the elbow to the center of the middle finger's distal phalanx. The [inverse kinematics solver](apps/web/src/anatomy/handIK.ts) uses bisection to recover wrist flexion from that distance. It then subtracts the wrist's contribution to the target direction to find elbow flexion.
 
-Anatomy exploration runs without the Python API. The root route `/` opens the [oxygen uptake lab](public-docs/en/vo2.md), which needs the API for calculations in the browser.
+If the target is out of reach, the solver prioritizes direction and the viewer marks the target and modeled fingertip separately. A [browser test](apps/web/anatomy-e2e/handTarget.spec.ts) drags the target out of reach and back, checking that the elbow returns to 35° and the wrist to 13°.
 
-| Feature | Required data |
-| --- | --- |
-| Rotate, search, toggle layers, compare muscle depth and explore injury examples | Bundled full-body atlas with 376 surfaces |
-| Isolate calf and ankle structures, read heel raise phase notes and view physiology diagrams | Bundled right leg with 34 surfaces |
-| Play exercises, compare phases and save favorites | [Separate exercise catalog and clips](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) |
-| Manipulate the right elbow or wrist, set a fingertip target and compare loads | Compatible [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clip versions for the chosen feature |
+### 3. Matching phases across clips of different lengths
 
-If you have compatible exercise data, set `VITE_ANATOMY_STUDIES_URL` to the catalog URL when starting the web server. The catalog used for these demos covers 14 exercises across 28 conditions.
+The same frame number can fall on the way down in one clip and on the way up in another. The [player](apps/web/src/anatomy/motion.ts) maps progress within the current phase to the corresponding phase in the other clip. In a [synthetic example with 30 and 37 frames](apps/web/src/anatomy/motion.test.ts), the player pairs the start of phase three at indices 14 and 7, and the end at 19 and 9. Frame indices start at zero.
 
-## How the 3D scenes work
+### 4. Keeping a saved pose paired with its original explanation
+
+Changing phase boundaries or notes can change the meaning of a saved frame. [Scene restoration](apps/web/src/anatomy/motionScene.ts) checks the asset, motion and explanation versions of both clips, consulting registered archives if necessary. If no edition matches or the [archive catalog fails its hash check](apps/web/src/anatomy/motionArchive.test.ts), the app stops loading and keeps the saved scene intact.
+
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -69,24 +72,39 @@ flowchart LR
     B <--> F["Browser favorites"]
 ```
 
-- **Surfaces and attachments** · The [atlas converter](scripts/build-body-atlas.py) maps structure IDs and names to surfaces. The [Blender tools](public-docs/en/anatomy-authoring.md) let authors edit attachment regions, joint frames and contact surfaces on the right leg and export poses. Each exercise requires separate deformation work.
-- **Joints and muscles** · The [elbow model](apps/web/src/anatomy/elbowPose.ts) rotates the forearm and hand bones around the joint axis and interpolates muscle surfaces between authored poses. The [player](apps/web/src/anatomy/motion.ts) matches relative progress within each phase of the two clips.
-- **Saving and restoring** · [Scene validation](apps/web/src/anatomy/motionScene.ts) checks the asset, clip and explanation versions along with the selection. Restoration stops if the matching data is unavailable.
+- **Authoring** · The [Python converter](scripts/build-body-atlas.py) maps structure IDs and names to atlas surfaces. The [Blender tools](public-docs/en/anatomy-authoring.md) let authors edit attachment regions, joint frames and contact surfaces on the right leg and export poses. Each exercise requires its own deformation work.
+- **Runtime** · The web app uses Vite for builds and renders 3D scenes in the browser. A Python and FastAPI service handles VO₂ calculations and optional [scene questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model).
 
-Vite builds the web app. A separate Python and FastAPI service handles VO₂ calculations and optional [scene questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model).
+## Quick start
 
-## Checks and limitations
+Use Node.js 22.12 or newer and npm. Run these commands from the repository root.
 
 ```sh
-npm --prefix apps/web test
-npm --prefix apps/web run build
+npm --prefix apps/web ci
+npm --prefix apps/web run dev
 ```
 
-[Browser tests](public-docs/en/anatomy-guide.md#browser-tests) cover selection, restoration and error handling. Some tests require compatible exercise data. Simulated screen sizes cannot establish performance on physical phones or tablets.
+The [full-body explorer](http://127.0.0.1:5173/anatomy) and [detailed atlas](http://127.0.0.1:5173/anatomy/atlas) run without the Python API. The root route `/` opens the [VO₂ lab](public-docs/en/vo2.md).
+
+If you have compatible exercise data, set `VITE_ANATOMY_STUDIES_URL` to the [catalog URL](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) when starting the server.
+
+## Scope and limitations
+
+| Availability | Content and requirements |
+| --- | --- |
+| Bundled | Full-body atlas with 376 surfaces, detailed right leg with 34 surfaces, muscle depth comparisons, injury examples and heel raise phase notes |
+| Separate exercise data | The demo catalog covers 14 exercises across 28 conditions. Playback and comparison require clips. Direct manipulation requires compatible versions of the right [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clips. |
+| Platform | Korean-language web interface checked at desktop, tablet and phone screen sizes. Performance on physical tablets and phones remains unverified. |
 
 Attachments and deformation are illustrative approximations. Some surfaces may overlap or have gaps. Angles describe the model's range. The app does not measure individual range of motion, muscle activation or force. External anatomical review and validation of learning or clinical outcomes remain outstanding.
 
-## Visual credits and licenses
+## Documentation and credits
+
+[Anatomy guide](public-docs/en/anatomy-guide.md) · [Asset conversion](public-docs/en/anatomy-assets.md) · [Blender authoring](public-docs/en/anatomy-authoring.md) · [VO₂ lab and API](public-docs/en/vo2.md)
+
+Run `npm --prefix apps/web test` for web unit tests and `npm --prefix apps/web run build` for a production build. Some [browser tests](public-docs/en/anatomy-guide.md#browser-tests) require separate exercise data.
+
+### Visual credits and licenses
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Selected and converted Release 4.0 surfaces with adjustments to some contours, attachments, tendon paths and motion. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
 - The squat uses quadriceps, common tendon and patellar ligament surfaces from [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7) by Jeevaraaj N Vivekanandan and Juliana Binti Usman. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The surfaces were simplified and their contours and motion adapted to bones from another specimen.

@@ -1,64 +1,67 @@
 # Movement Anatomy Lab
 
-[English](README.en.md) · [빠른 시작](#빠른-시작) · [해부학 사용 가이드](public-docs/ko/anatomy-guide.md) · [VO₂ 실험실](public-docs/ko/vo2.md)
+[English](README.en.md) · [시연](#시연) · [기술적 난제와 해결 과정](#기술적-난제와-해결-과정) · [빠른 시작](#빠른-시작)
 
-운동을 설명할 때 전신 모형에서 근육을 찾고, 동작을 멈춰 뼈와 힘줄이 어떻게 이어지는지 살펴보는 3D 해부학 도구입니다.
+**트레이너가 운동의 특정 순간을 멈춰 근육·힘줄·뼈의 관계를 설명할 수 있는 3D 해부학 도구입니다.**
 
-**팔꿈치를 같은 각도로 유지한 채 선택한 근육을 바꾸면 무엇이 달라질까요?**
+팔꿈치 각도를 고정하고 **선택한 근육만 바꿔** 위팔두갈래근과 위팔세갈래근의 작용을 비교할 수 있습니다. 같은 운동의 두 조건을 **단계별로 동기화**하면 얕은 스쿼트와 깊은 스쿼트가 함께 최저점에 도달합니다.
+
+## 시연
+
+> 기본 설치에는 전신 지도와 오른쪽 하지 상세 모형이 포함됩니다. 두 GIF는 실제 앱에 별도 운동 자료를 연결해 촬영했습니다. 시연용 카탈로그와 클립은 저장소에 포함되지 않습니다.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/elbow.png">
   <img src="public-docs/media/elbow.gif" alt="오른쪽 팔꿈치를 시작 자세에서 64도 더 굽힌 뒤 위팔두갈래근 긴갈래에서 위팔세갈래근 가쪽갈래로 선택을 바꾸고 다시 펴는 모습">
 </picture>
 
-시작 자세에서 오른쪽 팔꿈치를 64° 더 굽힌 뒤 멈춥니다. 위팔두갈래근 긴갈래에서 위팔세갈래근 가쪽갈래로 선택을 바꾸면 뼈는 그대로 있고 굵은 화살표가 굽힘에서 폄으로 바뀝니다. 청록색은 선택한 구조를, 화살표는 그 근육이 돕는 방향을 나타냅니다. [정지 화면](public-docs/media/elbow.png)
+**한 자세에서 두 근육 비교하기** · 오른쪽 팔꿈치를 시작 자세에서 64° 더 굽힌 뒤 멈춥니다. 위팔두갈래근 긴갈래에서 위팔세갈래근 가쪽갈래로 선택을 바꾸면 뼈는 그대로 있고 굵은 화살표가 굽힘에서 폄으로 바뀝니다. 화살표는 각 근육이 돕는 방향을 나타냅니다. [정지 화면](public-docs/media/elbow.png)
 
-> **기본 설치**에는 전신 지도와 오른쪽 하지 상세 모형이 들어 있습니다. 두 GIF는 실제 앱에 별도 운동 자료를 연결해 촬영했습니다. 인터페이스는 한국어입니다. 시연용 카탈로그와 동작 파일은 저장소에 포함되지 않습니다.
+## 핵심 기능
 
-## 전신에서 근육 찾기
+- **관절 직접 조작** · 오른쪽 팔꿈치나 손목을 원하는 각도에 고정해 근육의 부착부와 경로를 살펴봅니다. 손끝 목표를 움직이면 목표 위치에 맞춰 두 관절의 굽힘 각도를 계산합니다.
+- **장면 복원** · 운동을 즐겨찾기에 저장하면 같은 브라우저에서 프레임, 선택 구조, 시점과 비교 조건을 다시 열 수 있습니다. 직접 조작한 관절 각도는 일시적으로만 유지됩니다.
+
+### 전신에서 찾은 구조를 운동 장면까지 따라가기
 
 | 전신 탐색 | 오른쪽 위팔두갈래근 긴갈래 |
 | --- | --- |
 | [![기본 설치에서 보이는 정면 전신과 구조 목록, 표시층 버튼](public-docs/media/atlas.png)](public-docs/media/atlas.png) | [![위팔 앞쪽에서 선택한 긴갈래를 청록색으로 표시한 확대 화면](public-docs/media/biceps.png)](public-docs/media/biceps.png) |
 
-**구조 목록**에서 `오른쪽 위팔두갈래근 긴갈래`를 찾아 선택하세요. 위팔이 확대되면 모형을 돌려 어깨 쪽 연결을 따라가세요. **구조 자세히 보기**에서 **선택만 보기**를 누르면 긴갈래만 남습니다. 가리는 근육 너머를 보려면 그 근육을 선택한 후 **반투명**을 누르세요.
+전신 지도에서 이름을 검색하거나 표면을 누르면 선택한 구조가 청록색으로 표시됩니다. 운동 자료에 해당 구조의 ID가 연결돼 있으면 선택을 유지한 채 운동 장면으로 이동합니다. 구조별 설명이 있는 단계에서는 관찰할 점과 출처도 확인할 수 있습니다.
 
-## 두 깊이의 스쿼트 비교하기
+### 한 운동의 두 조건을 같은 단계에서 비교하기
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/squat.png">
   <img src="public-docs/media/squat.gif" alt="오른쪽 무릎뼈를 표시한 옆모습에서 얕은 스쿼트와 깊은 스쿼트가 같은 단계로 내려갔다 올라오는 모습">
 </picture>
 
-왼쪽은 얕은 스쿼트, 오른쪽은 깊은 스쿼트입니다. [최저점에서 멈춘 화면](public-docs/media/squat.png)에서 무릎뼈를 기준으로 허벅지의 기울기와 골반 높이를 비교해 보세요.
+얕은 스쿼트(왼쪽)와 깊은 스쿼트(오른쪽)가 함께 내려갔다 올라옵니다. [최저점](public-docs/media/squat.png)에서 양쪽에 표시된 오른쪽 무릎뼈를 기준으로 허벅지 기울기와 골반 높이를 비교할 수 있습니다.
 
-호환 자료를 연결했다면 **스쿼트**를 열고 **구조 찾기**에서 **오른쪽 무릎뼈**를 고르세요. **두 조건 비교**를 켜고 **옆**을 누른 다음 **단계 이동**에서 **최저점**을 선택하세요.
+## 기술적 난제와 해결 과정
 
-**장면 저장**을 누르면 같은 브라우저에서 프레임·선택 구조·시점·비교 조건을 다시 열 수 있습니다. 직접 조작한 관절 각도는 운동 즐겨찾기에 저장되지 않습니다.
+### 1. 굽히든 펴든 같은 각도에서 같은 자세 재현하기
 
-## 빠른 시작
+굽힐 때와 펼 때 속도가 다르면 프레임 번호만으로 원하는 각도를 찾기 어렵습니다. [팔꿈치 모형](apps/web/src/anatomy/elbowPose.ts)은 자뼈 표면의 정점 좌표에서 중심 이동을 제거한 뒤 최소제곱법으로 회전각을 구합니다. 아래팔과 손의 뼈는 관절축을 중심으로 회전시킵니다. 근육은 미리 제작한 자세 사이의 각도 간격을 반영해 [3차 에르미트 보간](apps/web/src/anatomy/angularSamples.ts)으로 중간 형태를 계산합니다.
 
-Node.js 22.12 이상과 npm이 필요합니다. 저장소 루트에서 실행하세요.
+[합성 클립 테스트](apps/web/src/anatomy/elbowPose.test.ts)는 121개 프레임의 각도를 대조하고, 방향을 바꿔 같은 각도로 돌아왔을 때 다섯 근육 표면의 표본 좌표를 확인합니다.
 
-```sh
-npm --prefix apps/web ci
-npm --prefix apps/web run dev
-```
+### 2. 손끝이 닿지 않는 목표 처리하기
 
-[전신 탐색 열기](http://127.0.0.1:5173/anatomy) · [상세 지도 열기](http://127.0.0.1:5173/anatomy/atlas)
+손바닥을 위로 한 오른팔 모형을 옆에서 보면 손목이 굽을수록 팔꿈치에서 중지 끝마디뼈 중심까지의 거리가 짧아집니다. [역기구학 알고리즘](apps/web/src/anatomy/handIK.ts)은 이 거리에 맞는 손목 각도를 이분 탐색으로 찾습니다. 목표 방향에서 손목이 만든 방향 변화를 빼면 팔꿈치 각도가 나옵니다.
 
-해부 구조 탐색은 Python API 없이 실행됩니다. 기본 주소 `/`는 [산소섭취 반응 실험실](public-docs/ko/vo2.md)이며 웹에서 계산하려면 API도 실행해야 합니다.
+목표가 범위 밖이면 목표 방향을 우선하고, 목표점과 모형의 손끝을 따로 표시합니다. [브라우저 테스트](apps/web/anatomy-e2e/handTarget.spec.ts)는 목표를 범위 밖으로 끌었다가 되돌렸을 때 팔꿈치 35°와 손목 13°가 복원되는지 확인합니다.
 
-| 사용하려는 기능 | 필요한 자료 |
-| --- | --- |
-| 전신 회전·검색·표시층, 근육 깊이 비교, 부상 사례 | 기본 제공 전신 지도 376개 표면 |
-| 종아리·발목 구조 분리, 뒤꿈치 들기 단계별 글과 생리 도식 | 기본 제공 오른쪽 하지 34개 표면 |
-| 운동 재생·단계 비교·즐겨찾기 | [별도 운동 카탈로그와 클립](public-docs/ko/anatomy-guide.md#운동-카탈로그-연결) |
-| 오른쪽 팔꿈치·손목 직접 조작, 손끝 목표와 부하 비교 | 각 기능이 지원하는 [팔꿈치](apps/web/src/anatomy/elbowPose.ts)·[손목](apps/web/src/anatomy/wristPose.ts) 클립 판본 |
+### 3. 길이가 다른 클립의 운동 단계 맞추기
 
-운동 자료가 있다면 웹 서버를 시작할 때 `VITE_ANATOMY_STUDIES_URL`에 카탈로그 주소를 지정하세요. 시연에 사용한 카탈로그에는 14개 운동과 28개 조건이 있습니다.
+같은 프레임 번호가 한 클립에서는 하강, 다른 클립에서는 상승을 가리킬 수 있습니다. [재생기](apps/web/src/anatomy/motion.ts)는 현재 단계의 진행률을 다른 클립의 같은 단계에 적용합니다. [30프레임과 37프레임의 합성 예시](apps/web/src/anatomy/motion.test.ts)에서 세 번째 단계의 시작은 14번과 7번, 끝은 19번과 9번으로 짝지어집니다. 프레임 번호는 0부터 셉니다.
 
-## 3D 장면이 만들어지는 과정
+### 4. 저장 당시의 자세와 설명을 함께 복원하기
+
+같은 운동이라도 단계 경계나 설명이 바뀌면 저장한 프레임의 의미가 달라질 수 있습니다. [장면을 복원할 때](apps/web/src/anatomy/motionScene.ts) 두 클립의 자산·동작·설명 판본을 대조하고 필요하면 등록된 보관본을 찾습니다. 일치하는 판본이 없거나 [보관 목록의 해시가 다르면](apps/web/src/anatomy/motionArchive.test.ts) 기존 저장 내용을 유지하고 복원을 중단합니다.
+
+## 아키텍처
 
 ```mermaid
 flowchart LR
@@ -69,24 +72,39 @@ flowchart LR
     B <--> F["브라우저 즐겨찾기"]
 ```
 
-- **구조와 부착부** · [변환 도구](scripts/build-body-atlas.py)가 구조 ID와 이름을 전신 표면에 연결합니다. [Blender 제작 도구](public-docs/ko/anatomy-authoring.md)에서는 오른쪽 하지의 부착 영역·관절 좌표계·접촉면을 편집하고 자세별 표면을 추출합니다. 운동별 변형은 별도로 제작합니다.
-- **관절과 근육** · [팔꿈치 모형](apps/web/src/anatomy/elbowPose.ts)은 관절축을 중심으로 아래팔과 손의 뼈를 회전시키고, 미리 만든 자세 사이의 근육 표면을 보간합니다. [재생기](apps/web/src/anatomy/motion.ts)는 두 클립의 단계 안에서 상대적인 진행 위치를 맞춥니다.
-- **저장과 복원** · [장면 검증](apps/web/src/anatomy/motionScene.ts)에서 자산·운동·설명 판본과 선택 상태를 확인합니다. 일치하는 자료가 없으면 복원을 중단합니다.
+- **제작** · [Python 변환 도구](scripts/build-body-atlas.py)가 전신 표면에 구조 ID와 이름을 연결합니다. [Blender 제작 도구](public-docs/ko/anatomy-authoring.md)는 오른쪽 하지의 부착 영역·관절 좌표계·접촉면 편집과 자세별 표면 추출을 지원합니다. 운동별 변형은 별도로 제작합니다.
+- **실행** · Vite로 빌드한 웹 앱이 브라우저에서 3D 장면을 그립니다. Python·FastAPI 서비스는 VO₂ 계산과 선택 기능인 [장면 질문](public-docs/ko/anatomy-guide.md#장면-질문과-로컬-모델)을 담당합니다.
 
-Vite로 웹 앱을 빌드합니다. 별도 Python·FastAPI 서비스는 VO₂ 계산과 선택 기능인 [장면 질문](public-docs/ko/anatomy-guide.md#장면-질문과-로컬-모델)을 담당합니다.
+## 빠른 시작
 
-## 검증과 한계
+Node.js 22.12 이상과 npm이 필요합니다. 저장소 루트에서 실행하세요.
 
 ```sh
-npm --prefix apps/web test
-npm --prefix apps/web run build
+npm --prefix apps/web ci
+npm --prefix apps/web run dev
 ```
 
-[브라우저 검사](public-docs/ko/anatomy-guide.md#브라우저-검증)는 선택·복원·오류 처리 등을 확인합니다. 일부 검사는 호환 운동 자료가 필요합니다. 화면 크기 모사만으로 실제 휴대폰·태블릿의 성능을 판단할 수 없습니다.
+[전신 탐색](http://127.0.0.1:5173/anatomy)과 [상세 지도](http://127.0.0.1:5173/anatomy/atlas)는 Python API 없이 열립니다. 기본 주소 `/`는 [VO₂ 실험실](public-docs/ko/vo2.md)입니다.
+
+호환 운동 자료가 있다면 서버를 시작할 때 `VITE_ANATOMY_STUDIES_URL`에 [카탈로그 주소](public-docs/ko/anatomy-guide.md#운동-카탈로그-연결)를 지정하세요.
+
+## 지원 범위와 한계
+
+| 제공 범위 | 콘텐츠와 조건 |
+| --- | --- |
+| 기본 설치 | 전신 지도 376개 표면, 오른쪽 하지 상세 모형 34개 표면, 근육 깊이 비교, 부상 사례와 뒤꿈치 들기 단계별 설명 |
+| 별도 운동 자료 | 시연 카탈로그 기준 운동 14개·28조건. 재생과 비교는 클립이 필요하며, 직접 조작은 호환되는 오른쪽 [팔꿈치](apps/web/src/anatomy/elbowPose.ts)와 [손목](apps/web/src/anatomy/wristPose.ts) 판본에서 지원 |
+| 실행 환경 | 한국어 웹 화면. PC·태블릿·휴대폰 크기에서 화면을 점검했으며 실제 태블릿·휴대폰의 성능은 미검증 |
 
 부착부와 변형은 설명용 근사이며 일부 표면은 겹치거나 떨어질 수 있습니다. 표시 각도는 모형의 범위입니다. 개인의 관절 가동 범위, 근활성도, 힘을 측정하지 않습니다. 외부 전문가의 해부학 검수와 학습·임상 효과 검증은 마치지 않았습니다.
 
-## 화면 자료 출처와 라이선스
+## 문서와 출처
+
+[해부학 사용 가이드](public-docs/ko/anatomy-guide.md) · [자산 변환](public-docs/ko/anatomy-assets.md) · [Blender 제작](public-docs/ko/anatomy-authoring.md) · [VO₂ 실험실과 API](public-docs/ko/vo2.md)
+
+웹 단위 테스트는 `npm --prefix apps/web test`, 빌드는 `npm --prefix apps/web run build`로 실행합니다. [브라우저 검사](public-docs/ko/anatomy-guide.md#브라우저-검증) 중 일부는 별도 운동 자료가 필요합니다.
+
+### 화면 자료 출처와 라이선스
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Release 4.0에서 표면을 선별·변환하고 일부 윤곽·부착부·힘줄 경로와 움직임을 조정했습니다. [자산 변환과 출처](public-docs/ko/anatomy-assets.md)
 - 스쿼트의 넙다리네갈래근·공통 힘줄·무릎인대는 Jeevaraaj N Vivekanandan과 Juliana Binti Usman의 [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7)에서 가져왔습니다. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 표면을 단순화하고 다른 표본의 뼈에 맞춰 윤곽과 움직임을 조정했습니다.

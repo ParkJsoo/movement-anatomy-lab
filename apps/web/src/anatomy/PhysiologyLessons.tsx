@@ -1,3 +1,5 @@
+import type { SceneGuide } from './sceneGuide';
+import { DemandText } from './GuideText';
 import { useEffect, useRef, useState } from 'react';
 import { LESSONS, PHYSIOLOGY_SOURCES, type LessonLink } from './physiology';
 import './physiology.css';
@@ -76,7 +78,8 @@ function ForceDemand() {
   </>;
 }
 
-export function PhysiologyLessons({ links, phase, selected, pause, request }: {
+export function PhysiologyLessons({ links, phase, selected, pause, request, demand }: {
+  demand?: SceneGuide['demand'];
   request?: LessonLink | null;
   links: LessonLink[]; phase: string; selected?: string; pause: () => void;
 }) {
@@ -111,7 +114,7 @@ export function PhysiologyLessons({ links, phase, selected, pause, request }: {
         <p>{lesson.prompt}</p>
         {lesson.id === 'action' && <MuscleAction />}
         {lesson.id === 'sarcomere' && <Sarcomere />}
-        {lesson.id === 'demand' && <ForceDemand />}
+        {lesson.id === 'demand' && <><DemandText items={demand} /><ForceDemand /></>}
         <form method="dialog"><button>운동 장면으로 돌아가기</button></form>
       </>}
     </dialog>

@@ -48,6 +48,8 @@
 .motion-structures input[type=checkbox] { width: 16px; min-height: 16px; margin: 0 5px 0 0; vertical-align: middle; accent-color: #267861; }
 .motion-structures select { display: block; width: 100%; min-height: 42px; margin-top: 6px; border: 1px solid #b8cabf; background: #fff; }
 .motion-structure-note { border-top: 1px solid #d4ded3; margin-top: 14px; padding-top: 14px; }
+.general-anatomy { font-size: 14px; }
+.general-anatomy[open] { border-left: 3px solid #a5c9bd; padding-left: 10px; margin-bottom: 10px; }
 .motion-structure-note h3 { font-size: 16px; margin: 0; }
 .motion-notice { min-height: 24px; }
 .motion-attribution { color: #36564b; font-size: 12px; padding-block: 10px; border-top: 1px solid #d4ded3; }
@@ -115,7 +117,7 @@
 .surface-display button:nth-child(3) { margin-inline-start: auto; }
 
 .muscle-attachment { margin-block: 10px; padding-block: 2px; border-block: 1px solid #c9ddd3; font-size: 14px; }
-.muscle-attachment summary { cursor:pointer; min-height:44px; line-height:1.5; padding-block:12px; color:#17574d; font-weight:650; }
+.general-anatomy summary, .muscle-attachment summary { cursor:pointer; min-height:44px; line-height:1.5; padding-block:12px; color:#17574d; font-weight:650; }
 .muscle-attachment dl { display:grid; grid-template-columns:auto 1fr; gap:8px 12px; line-height:1.6; margin:2px 0 10px; }
 .muscle-attachment dt { color:#155548; font-weight:650; }
 .muscle-attachment dd { margin:0; word-break:keep-all; overflow-wrap:anywhere; }

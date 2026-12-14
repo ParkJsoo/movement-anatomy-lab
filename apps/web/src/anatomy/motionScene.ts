@@ -42,6 +42,12 @@ export function motionStudyVersion(study: Study) {
     ])));
   }
   if (study.comparison) content.push([study.comparison.lookFor, study.comparison.limitation]);
+  if (study.clips.some(clip => clip.guide)) {
+    content.push(study.clips.map(({ guide }) => guide && [guide.observation, guide.phases.map(phase => [
+      phase.label, phase.explanation, phase.demand, Object.entries(phase.observations ?? {}).sort(([a], [b]) =>
+        a < b ? -1 : a > b ? 1 : 0),
+    ])]));
+  }
   return JSON.stringify(content);
 }
 

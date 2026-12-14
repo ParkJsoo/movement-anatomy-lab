@@ -255,9 +255,10 @@ def decision(selection, study, names, request, condition):
                          _VARIANT_WORDS if action or not _COMPARE.search(text) else {})
     if len(variants) > 1 and action and not _COMPARE.search(text):
         return refusal
+    opposite = re.search(r"다른조건으로|반대조건으로", target)
     if len(variants) == 1:
         variant = variants[0]
-    elif re.search(r"다른조건으로|반대조건으로", target):
+    elif opposite:
         if not context:
             return refusal
         variant = 1 - request.variant
@@ -334,6 +335,9 @@ def decision(selection, study, names, request, condition):
         return refusal
     move = condition == "B2" and bool(action)
     result = {"kind": kind, "phase": phase, "variant": variant, "move": move}
+    # A named side may coincide with the comparison's active playback clip.
+    if context and request.compare and not move and kind != "compare" and (len(variants) == 1 or opposite):
+        result["scope"] = "single"
     if kind == "structure":
         if len(mentioned) == 1:
             result["structure"] = next(iter(mentioned))

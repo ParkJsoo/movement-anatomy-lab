@@ -43,8 +43,47 @@ describe('scene questions', () => {
     expect(screen.queryByText(/장면 열기/)).toBeNull();
   });
 
+  it('uses the visible side, the comparison, or the requested target without mixing observations', async () => {
+    vi.stubEnv('VITE_SCENE_MODEL', '1');
+    const here = { kind: 'structure', structure: 'leg', phase: 0, variant: 0, move: false };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json(here))
+      .mockResolvedValueOnce(Response.json({ ...here, scope: 'single' }))
+      .mockResolvedValueOnce(Response.json({ ...target, phase: 0 })));
+    const note = { structureId: 'leg', observation: '비교 문구', anatomy: '공통 위치',
+      reference: { label: '자료', url: 'https://example.com' } };
+    const clip = (i: 0 | 1) => ({ ...study.clips[i], guide: { observation: '안내' + i,
+      phases: [{ label: '시작', explanation: '단계' + i, observations: { leg: '관찰' + i } }] } });
+    const current: Study = { ...study, phases: [{ ...study.phases[0], structureNotes: [note] }],
+      clips: [clip(0), clip(1)] };
+    const pair = [clips[0], clips[0]] as [MotionClip, MotionClip];
+    const all = { ...props, study: current, clips: pair };
+    const view = render(<SceneQuestions {...all}/>); open();
+    const answer = () => screen.getByRole('status').textContent;
+    fireEvent.click(screen.getByText('선택한 구조는?'));
+    expect(answer()).toContain('관찰0');
+    expect(answer()).not.toMatch(/비교 문구|단계1|관찰1|지지면 확인/);
+    view.rerender(<SceneQuestions {...all} variant={1}/>);
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(screen.getByText('지금 어떤 동작인가요?'));
+    expect(answer()).toContain('관찰1');
+    expect(answer()).not.toMatch(/비교 문구|안내0|관찰0/);
+    view.rerender(<SceneQuestions {...all} compare/>);
+    fireEvent.click(screen.getByText('선택한 구조는?'));
+    expect(answer()).toContain('비교 문구');
+    expect(answer()).not.toMatch(/관찰[01]/);
+    submit();
+    expect(await screen.findByText('비교 문구')).toBeTruthy();
+    submit();
+    expect(await screen.findByText('관찰0')).toBeTruthy();
+    expect(answer()).not.toContain('비교 문구');
+    submit();
+    expect(await screen.findByText('관찰1')).toBeTruthy();
+    expect(answer()).not.toMatch(/비교 문구|단계0/);
+  });
+
   it('rejects invalid targets and only opens lessons linked to that phase', () => {
-    for (const item of [{ phase: 2 }, { variant: '1' }, { move: 1 }, { kind: 'limit' },
+    for (const item of [{ scope: 'both' }, { scope: 'single' }, { phase: 2 }, { variant: '1' }, { move: 1 }, { kind: 'limit' },
       { kind: 'structure', structure: 'leg' }, { kind: 'physiology', lesson: 'demand' }, { kind: 'physiology', lesson: 'toString' }]) {
       expect(() => readAnswer({ ...target, ...item }, study, clips)).toThrow();
     }
@@ -70,7 +109,8 @@ describe('scene questions', () => {
     vi.stubEnv('VITE_SCENE_MODEL', '1');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ kind: 'unsupported', move: false })));
     render(<SceneQuestions {...props} />); open(); submit();
-    expect(await screen.findByText('상승 · 발끝')).toBeTruthy();
+    expect(await screen.findByText('선택할 수 있는 두 조건')).toBeTruthy();
+    expect(screen.queryByText(/발끝/)).toBeNull();
     expect(screen.queryByText(/장면 열기/)).toBeNull();
   });
 

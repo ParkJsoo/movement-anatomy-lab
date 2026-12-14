@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LoadedClips, Study } from './motion';
 import { LESSONS, PHYSIOLOGY_SOURCES } from './physiology';
+import { sceneGuide } from './sceneGuide';
+import { DemandText, StructureText } from './GuideText';
 import { readAnswer, type Answer, type SceneTarget } from './sceneAnswer';
 
 const concepts = {
@@ -12,44 +14,44 @@ const concepts = {
 type Props = {
   study: Study; clips: LoadedClips; variant: 0 | 1; phase: number;
   loadPair?: (signal: AbortSignal) => Promise<LoadedClips>;
-  selected: string | null; compare: boolean; pause: () => void; go: (target: SceneTarget) => void;
+  selected: string | null; compare: boolean; pause: () => void; go: (target: SceneTarget, keepComparison?: boolean) => void;
 };
 
-function Explanation({ answer, study, clips, selected, go }: Pick<Props, 'study' | 'clips' | 'go' | 'selected'> & { answer: Answer }) {
+function Explanation({ answer, study, clips, selected, go, compare }: Pick<Props, 'compare' | 'study' | 'clips' | 'go' | 'selected'> & { answer: Answer }) {
   if (answer.kind === 'limit') return <p>이 모형으로는 근활성도나 힘의 크기, 원반 내부 압력, 부상 위험, 개인의 지구력이나 운동 복귀 가능 여부와 효과를 판단할 수 없습니다. 색은 선택 표시입니다. 실제 근전도 파형을 추출할 수 없습니다. 개인의 진단이나 운동 처방은 제공하지 않습니다.</p>;
   if (!('phase' in answer)) return <>
     <p>요청한 대상을 확인하지 못했습니다. 삭제되거나 버전이 다른 장면은 대신 열 수 없습니다.</p>
-    <p className="answer-observation">{study.observation}</p>
-    {study.clips.map(c => <p key={c.manifest}><b>{c.label}</b> · {c.condition}</p>)}
-    {study.phases[1] && <p>{study.phases[1].label} · {study.phases[1].explanation}</p>}
+    <strong>선택할 수 있는 두 조건</strong>
+    {study.clips.map(c => <p key={c.manifest}><b>{c.label}</b> · 동작 전체 · {c.condition}</p>)}
     <p>단계 · {study.phases.map(p => p.label).join(' → ')}</p>
     <p>위 이름을 쓰거나 구조를 선택한 다음 다시 질문해 주세요.</p>
   </>;
   const phase = study.phases[answer.phase];
   const clip = study.clips[answer.variant];
   const structure = answer.kind === 'structure' ? clips[answer.variant]?.structures.find(s => s.id === answer.structure) : null;
-  const linkedId = structure?.id ?? (answer.kind === 'phase' ? selected : null);
-  const note = phase.structureNotes?.find(n => n.structureId === linkedId);
+  const both = answer.kind === 'compare' || compare;
+  const linkedId = structure?.id ?? (both || clips[answer.variant]?.structures.some(s => s.id === selected) ? selected : null);
+  const guide = sceneGuide(study, answer.variant, answer.phase, both, linkedId);
   const lesson = answer.kind === 'physiology' ? answer.lesson : null;
-  const label = [answer.kind === 'compare' ? '두 조건' : clip.label, phase.label,
+  const label = [guide.scope, phase.label,
     structure?.name, lesson && LESSONS[lesson]].filter(Boolean).join(' · ');
   return <>
     <strong>{label}</strong>
-    {answer.move && <button onClick={() => go(answer)}>장면 열기 · {label}</button>}
+    {answer.move && <button onClick={() => go(answer, compare)}>장면 열기 · {label}</button>}
     {lesson ? <>
+      {lesson === 'demand' && <DemandText items={guide.demand} />}
       <p>{concepts[lesson]}</p>
       <p>일반 생리 원리입니다. 이 장면에서 측정한 값은 없습니다.</p>
       {lesson === 'sarcomere' && <a href={PHYSIOLOGY_SOURCES.muscle} target="_blank" rel="noreferrer">OpenStax · 근육 구조</a>}
       <a href={lesson === 'sarcomere' ? PHYSIOLOGY_SOURCES.contraction : PHYSIOLOGY_SOURCES.tension}
         target="_blank" rel="noreferrer">OpenStax · {LESSONS[lesson]}</a>
     </> : <>
-      {note && <><p>{note.anatomy}</p><p>{note.observation}</p>
-        <a href={note.reference.url} target="_blank" rel="noreferrer">{note.reference.label}</a></>}
-      {structure && !note && <p>이 단계에는 이 구조의 별도 해부 설명이 없습니다. 위치는 3D에서 확인할 수 있습니다.</p>}
-      <p>{phase.explanation}</p>
-      {(answer.kind === 'compare' ? study.clips : [clip]).map(c =>
-        <p key={c.manifest}><b>{c.label}</b> · {c.condition}</p>)}
-      <p className="answer-observation">{study.observation}</p>
+      <StructureText guide={guide} />
+      {structure && !guide.note && <p>이 단계에는 이 구조의 별도 해부 설명이 없습니다. 위치는 3D에서 확인할 수 있습니다.</p>}
+      {guide.explanation && <p>{guide.explanation}</p>}
+      {(both ? study.clips : [clip]).map(c =>
+        <p key={c.manifest}><b>{c.label}</b> · 동작 전체 · {c.condition}</p>)}
+      {guide.overview && <p className="answer-observation">{guide.overview}</p>}
     </>}
     <small>장면 자료 · {study.label} / {phase.label}</small>
   </>;
@@ -108,7 +110,16 @@ export function SceneQuestions({ study, clips, loadPair, variant, phase, selecte
     }
   }
 
-  return <details className="scene-questions" ref={panel} onToggle={event => event.currentTarget.open ? pause() : reset()}>
+  // Direct questions can name one condition, even the one driving comparison playback.
+  const answer = response?.answer;
+  const keepComparison = compare && !!answer && 'variant' in answer && (!response.local ||
+    (!answer.move && answer.scope !== 'single' && answer.variant === variant));
+
+  return <details className="scene-questions" ref={panel} onToggle={event => {
+    if (event.target !== event.currentTarget) return;
+    if (event.currentTarget.open) pause();
+    else reset();
+  }}>
     <summary>이 장면에 질문하기 <span>{study.phases[phase].label}{structure && ' · ' + structure.name}</span></summary>
     <div className="motion-controls">
       <button onClick={() => quick({ kind: compare ? 'compare' : 'phase', variant, phase, move: false })}>지금 어떤 동작인가요?</button>
@@ -127,13 +138,13 @@ export function SceneQuestions({ study, clips, loadPair, variant, phase, selecte
     {error && <p role="alert">{error}</p>}
     {response?.key === key && <div className="scene-answer" role="status">
       <small>{response.local ? '로컬 모델로 찾은 자료' : '바로 보는 설명'}</small>
-      <Explanation selected={selected} answer={compare && response.answer.kind === 'phase' && !response.answer.move
-        ? { ...response.answer, kind: 'compare' } : response.answer} study={study} clips={clips} go={target => {
+      <Explanation selected={selected} compare={keepComparison} answer={response.answer} study={study} clips={clips} go={(target, keepComparison) => {
         if (panel.current) {
           panel.current.open = false;
           panel.current.querySelector('summary')?.focus({ preventScroll: true });
         }
-        go(target);
+        if (keepComparison) go(target, true);
+        else go(target);
       }} />
     </div>}
   </details>;

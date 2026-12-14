@@ -41,6 +41,18 @@ describe('저장한 운동의 판본 선택', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('클립 파일이 같아도 조건별 설명을 붙이기 전 저장은 당시 카탈로그로 연다', async () => {
+    const guide = { observation: '현재 안내', phases: [{ label: '시작', explanation: '현재 단계' }] };
+    const updated: Study = { ...older, clips: [{ ...first, guide }, older.clips[1]] };
+    expect(scene.content).toBe(JSON.stringify([older.label, older.region, older.observation,
+      [['시작', '팔꿈치가 굽혀져 있습니다.']], older.clips.map(c => [c.manifestSha256, c.label, c.condition, c.starts])]));
+    await expect(savedEdition(scene, older.id, updated, [], url, signal)).rejects.toThrow(/버전/);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(archive)));
+    const saved = await savedEdition(scene, older.id, updated, [entry], url, signal);
+    expect(saved.archived).toBe(entry.sha256);
+    expect(saved.study.clips[0].guide).toBeUndefined();
+  });
+
   it('같은 폴더의 명시한 파일명과 검증 정보만 허용한다', () => {
     for (const catalog of ['../a.json', 'a/old.json', '//evil.org/x.json', 'https://example.org/old.json',
       'file:a.json', 'base%2fa.json', 'a.json?x=1', 'a.json#one', 'catalog.json', 'a.json\n'])

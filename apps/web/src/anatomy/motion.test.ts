@@ -149,6 +149,33 @@ describe('운동 클립', () => {
     }
   });
 
+  it('조건별 단계, 출처가 연결된 구조, 부하 설명과 각 클립의 저장 판본을 검증한다', () => {
+    const first = { label: '시작', explanation: '첫 단계', observations: { B: '힘줄' }, demand: '가상의 부하' };
+    const end = { label: '종료', explanation: '끝 단계' };
+    const guide = { observation: '선 자세', phases: [first, end] };
+    const parse = (left?: unknown, right?: unknown) => parseCatalog({ version: 1, studies: [{
+      id: 'pair', label: '비교', region: '관절', observation: '관찰', attributions,
+      phases: [{ label: '시작', explanation: '준비', lessons: [{ id: 'demand', prompt: '힘' }],
+        structureNotes: [{ structureId: 'B', anatomy: '위치', observation: '비교',
+          reference: { label: '출처', url: 'https://example.com' } }] }, { label: '종료', explanation: '완료' }],
+      clips: [{ ...source, guide: left }, { ...alternate, guide: right }],
+    }] })[0];
+    for (const bad of [null, {}, { ...guide, observation: ' ' }, { ...guide, phases: [first] },
+      { ...guide, phases: [end, first] }, { ...guide, phases: [first, { ...end, demand: '부하' }] },
+      ...[{ observations: { A: '무관' } }, { observations: { B: '' } }, { explanation: '' }, { demand: 3 }]
+        .map(change => ({ ...guide, phases: [{ ...first, ...change }, end] }))])
+      expect(() => parse(undefined, bad)).toThrow();
+    const version = motionStudyVersion(parse(guide));
+    for (const other of [parse(), parse(undefined, guide), parse({ ...guide, observation: '수정' }),
+      ...[{ observations: { B: '수정' } }, { explanation: '수정' }, { demand: '수정' }]
+        .map(change => parse({ ...guide, phases: [{ ...first, ...change }, end] }))])
+      expect(motionStudyVersion(other)).not.toBe(version);
+    const a = decodeMotion(source, manifest, topology, samples());
+    const b = { ...a, structures: a.structures.slice(0, 1) };
+    expect(() => assertStudyStructureNotes(parse(guide), [a, b])).not.toThrow();
+    expect(() => assertStudyStructureNotes(parse(undefined, guide), [a, b])).toThrow(/조건별/);
+  });
+
   it('선택 구조 설명에는 고유한 구조와 근거가 있어야 하고 저장 시 버전을 고정한다', () => {
     const a = decodeMotion(source, manifest, topology, samples());
     const b = decodeMotion(alternate, { ...manifest, identity: alternate.identity }, topology, samples());

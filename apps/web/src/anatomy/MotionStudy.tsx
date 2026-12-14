@@ -17,6 +17,7 @@ import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateM
 import { Favorites, readFavorite } from './Favorites';
 import { StructurePanel } from './StructurePanel';
 import { MotionPlayback } from './MotionPlayback';
+import { sceneGuide } from './sceneGuide';
 import { SceneQuestions } from './SceneQuestions';
 import type { LessonLink } from './physiology';
 import { PhysiologyLessons } from './PhysiologyLessons';
@@ -379,7 +380,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     section?.scrollIntoView({block:'center'});
     section?.focus({preventScroll:true});
   };
-  const observation = step.structureNotes?.find(n => n.structureId === selection?.id)?.observation;
+  const guide = sceneGuide(study, variant, phase, compare, selection?.id);
   const title = (scene: MotionScene) => [study.label, compare ? '두 조건 비교' : study.clips[variant].label,
     step.label, selection?.name, (frame + 1) + '프레임',
     scene.closeup && (scene.closeup.kind === 'joint' ? '관절 확대' : scene.closeup.kind === 'support' ? '발 지지' : scene.closeup.kind === 'pelvis' ? '골반 확대' : '선택 구조 확대'),
@@ -465,7 +466,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               <p>{!isolated && !clips[index].structures.some(s => layers.includes(s.layer) && !display.hidden.includes(s.id)) &&
                 <strong>보이는 구조가 없습니다. 전체 구조 보기를 눌러 복원하세요. </strong>}
                 {isolated && !clips[index].structures.some(s => s.id === selected) &&
-                <strong>이 장면에는 선택한 구조가 없습니다. </strong>}{study.clips[index].condition}</p>
+                <strong>이 장면에는 선택한 구조가 없습니다. </strong>}동작 전체 · {study.clips[index].condition}</p>
             </section>)}
           </div>
           <div className="gesture-key">
@@ -480,8 +481,8 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               {!!relatedTopics(study,selected).length && <button onClick={() => jumpTo('.topic-list button')}>부상과 증상</button>}
             </div>
             {selection && <div className="quick-note">
-              <strong>{selection.name} · {MOTION_LAYERS[selection.layer]}</strong>
-              <p>{observation ?? '구조와 표시층에서 상세 정보와 확대 기능을 확인하세요.'}</p>
+              <strong>{selection.name} · {guide.scope} · {step.label}</strong>
+              <p>{guide.observation ?? '구조와 표시층에서 상세 정보와 확대 기능을 확인하세요.'}</p>
             </div>}
             {squat && <div className="squat-views" role="group" aria-label="스쿼트 부위별 보기">
               {squatViews.map(({ label, target }) => <button key={label} onClick={() => inspectSquat(target)}>{label}</button>)}
@@ -499,7 +500,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
             <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}
         </section>
         <div className="room-rail">
-          <StructurePanel display={display} change={next => {
+          <StructurePanel guide={guide} display={display} change={next => {
               setPlaying(false);
               setDisplay(next);
               if (selected && next.hidden.includes(selected)) clearSelection();
@@ -525,7 +526,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
           <section className="motion-phase"><h2>운동 단계</h2>
             <div className="motion-controls">{study.phases.map((step, index) => <button key={index}
               aria-current={index === phase ? 'step' : undefined} onClick={() => seek(starts[index])}>{step.label}</button>)}</div>
-            <p>{step.explanation}</p>
+            <p><strong>{guide.scope}</strong> · {guide.explanation ?? '이 조건에는 단계별 설명이 없습니다.'}</p>
             {linkedStructures.length > 0 && <div className="motion-controls" role="group" aria-label="이 단계에서 볼 구조">
               {linkedStructures.map(structure => <button key={structure.id} aria-pressed={selected === structure.id}
                 onClick={() => { setPlaying(false); pick(structure.id); }}>{structure.name}</button>)}
@@ -533,7 +534,8 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
             {study.comparison && compare && <aside className="motion-guide" aria-label="운동 관찰 안내">
               <p><strong>비교할 점</strong>{study.comparison.lookFor}</p>
             </aside>}
-            <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} phase={step.label}
+            <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} demand={guide.demand}
+              phase={guide.scope + ' · ' + step.label}
               selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
               pause={() => setPlaying(false)} />
           </section>
@@ -543,11 +545,11 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
       <div className="room-tools">
         <div className="room-library">
           <SceneQuestions study={study} clips={available} loadPair={loadPair} variant={variant} selected={selected} phase={phase}
-            compare={compare} pause={() => setPlaying(false)} go={answer => show(answer.variant === 1 || answer.kind === 'compare', ready => {
+            compare={compare} pause={() => setPlaying(false)} go={(answer, keepComparison) => show(keepComparison || answer.variant === 1 || answer.kind === 'compare', ready => {
               setPlaying(false);
               setVariant(answer.variant);
               setFrame(study.clips[answer.variant].starts[answer.phase]);
-              setCompare(answer.kind === 'compare');
+              setCompare(keepComparison || answer.kind === 'compare');
               setIsolated(false);
               setDisplay(allSolid);
               setLayers(allLayers);
@@ -559,7 +561,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               if (lesson) setRequestedLesson({ ...lesson });
               else requestAnimationFrame(() => viewers.current?.scrollIntoView({ block: 'center' }));
             })} />
-          <p className="motion-observation">{study.observation}</p>
+          {guide.overview && <p className="motion-observation">{guide.overview}</p>}
         </div>
         <div>
           {!archived && resolveExercise([study], fragment) && <details className="exercise-link" onToggle={event => {

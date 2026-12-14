@@ -38,6 +38,20 @@ def post(scene):
     return TestClient(app).post("/v1/anatomy/questions", json=scene)
 
 
+@pytest.mark.parametrize(("question", "kind", "variant", "single"), [
+    ("지금 어떤 동작인가요?", "phase", 1, False),
+    ("지금 선택한 구조는?", "structure", 1, False),
+    ("앉아서 선택한 구조는?", "structure", 1, True),
+    ("서서 상승을 설명해줘", "phase", 0, True),
+    ("두 조건을 비교해줘", "compare", 1, False),
+])
+def test_response_scope_in_comparison(scene, monkeypatch, question, kind, variant, single):
+    monkeypatch.setattr(qa, "infer", lambda *_: (proposal(), None))
+    result = post(scene | dict(compare=True, question=question)).json()
+    assert (result["kind"], result["variant"], result["move"]) == (kind, variant, False)
+    assert result.get("scope") == ("single" if single else None)
+
+
 def test_local_inference(scene, monkeypatch):
     def local(path, payload=None):
         if path == "/api/tags":

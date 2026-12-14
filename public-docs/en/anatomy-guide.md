@@ -138,6 +138,10 @@ Choose **비스듬히** (Oblique) to look down from the front and see depth, suc
 
 Use the optional `structureNotes` field on a phase to associate a structure ID with an anatomy note, an observation cue, and a reference link. Readers can select the structure from that phase. Changing the notes also changes the saved scene's content version.
 
+A single view shows what to observe in the selected condition and phase first. Open **일반 해부와 출처** (General anatomy and source) for the structure’s usual location or action. Movement direction alone cannot establish activation or force. If a condition has no cue for that structure, its anatomy and source open by default. The study’s `observation`, the phase’s `explanation`, and the structure note’s `observation` appear in **두 조건 비교** (Compare) and comparison answers.
+
+To provide single-view text, add an optional `guide` to each catalog entry in `clips[]`. Supply an overview in `guide.observation`. In `guide.phases`, match each study phase’s order and `label` and provide its condition-specific `explanation`. The optional `observations` object maps structure IDs to cues. Each ID must occur in the clip and that phase’s `structureNotes`. For a phase linked to the load lesson, an optional `demand` explains the pose before the separate elbow example. These fields contribute to the saved edition. To support existing saves, list the previous catalog file and hash in `archives` and retain its clips.
+
 ## Browser tests
 
 ```sh

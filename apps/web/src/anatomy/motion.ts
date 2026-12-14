@@ -8,7 +8,12 @@ export function mergeBounds(a: Bounds, b: Bounds): Bounds {
 }
 
 export interface MotionIdentity { clip: string; asset: string; explanation: string }
+export interface ClipGuide {
+  observation: string;
+  phases: { label: string; explanation: string; observations?: Record<string, string>; demand?: string }[];
+}
 export interface MotionSource {
+  guide?: ClipGuide;
   atlasIndex?: { manifestSha256: string; links: Record<string,string> };
   manifest: string; manifestSha256: string; identity: MotionIdentity; label: string; condition: string; starts: number[];
 }
@@ -84,6 +89,21 @@ function validStructureNotes(value: unknown) {
   return true;
 }
 
+function validGuide(value: unknown, phases: Study['phases']) {
+  if (value === undefined) return true;
+  if (!isRecord(value) || !isText(value.observation) || !Array.isArray(value.phases) ||
+      value.phases.length !== phases.length) return false;
+  return value.phases.every((entry, index) => {
+    const phase = phases[index];
+    if (!isRecord(entry) || entry.label !== phase.label || !isText(entry.explanation)) return false;
+    if (entry.demand !== undefined && (!isText(entry.demand) || !phase.lessons?.some(link => link.id === 'demand')))
+      return false;
+    return entry.observations === undefined || (isRecord(entry.observations) &&
+      Object.entries(entry.observations).every(([id, text]) =>
+        isText(text) && phase.structureNotes?.some(note => note.structureId === id)));
+  });
+}
+
 export function assertStudyStructureNotes(study: Study, clips: LoadedClips) {
   const layers = new Map(clips[0].structures.map(s => [s.id, s.layer]));
   if (clips[1]?.structures.some(s => layers.has(s.id) && layers.get(s.id) !== s.layer))
@@ -92,6 +112,11 @@ export function assertStudyStructureNotes(study: Study, clips: LoadedClips) {
   if (study.initialStructure) required.push(study.initialStructure);
   if (required.some(id => clips.some(clip => !clip.structures.some(item => item.id === id))))
     throw new Error('확대할 구조가 두 운동 장면에 모두 있어야 합니다.');
+  clips.forEach((clip, index) => {
+    const ids = new Set(clip.structures.map(s => s.id));
+    if (study.clips[index].guide?.phases.some(p => Object.keys(p.observations ?? {}).some(id => !ids.has(id))))
+      throw new Error('조건별 설명이 해당 장면에 없는 구조를 가리킵니다.');
+  });
   if (!study.phases.some(phase => phase.structureNotes?.length)) return;
   const ids = new Set(clips.flatMap(clip => clip.structures.map(structure => structure.id)));
   for (const phase of study.phases) {
@@ -148,7 +173,7 @@ export function parseCatalog(value: unknown): Study[] {
     for (const clip of study.clips) {
       const starts = isRecord(clip) ? clip.starts : null;
       if (!isRecord(clip) || !isText(clip.manifest) || !hash(clip.manifestSha256) || !identity(clip.identity) ||
-        !isText(clip.label) || !isText(clip.condition) || !Array.isArray(starts) ||
+        !validGuide(clip.guide, study.phases) || !isText(clip.label) || !isText(clip.condition) || !Array.isArray(starts) ||
         starts.length !== study.phases.length || starts[0] !== 0 ||
         !starts.slice(1).every((start, index) => positiveInt(start) && start > starts[index]))
         throw new Error('클립의 비교 조건 또는 단계 시점이 올바르지 않습니다.');

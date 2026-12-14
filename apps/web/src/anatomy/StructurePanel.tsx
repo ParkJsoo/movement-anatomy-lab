@@ -1,3 +1,5 @@
+import { StructureText } from './GuideText';
+import type { SceneGuide } from './sceneGuide';
 import { MuscleAttachment } from './MuscleAttachment';
 import type { Display } from './surfaceDisplay';
 import { DisplayControls } from './DisplayControls';
@@ -6,7 +8,7 @@ import { MOTION_LAYERS, type MotionLayer, type MotionStructure, type Study } fro
 interface Props {
   display: Display; change: (next: Display) => void;
   atlasId?: string | null; leave?: () => void;
-  study: Study; phase: number; structures: MotionStructure[]; selection?: MotionStructure;
+  guide: SceneGuide; study: Study; phase: number; structures: MotionStructure[]; selection?: MotionStructure;
   layers: MotionLayer[]; isolated: boolean;
   pick: (id: string) => void; clear: () => void; seek: (index: number) => void;
   zoom?: (ids: string[]) => void; isolate: () => void; toggleLayer: (layer: MotionLayer) => void;
@@ -14,13 +16,13 @@ interface Props {
   bonesOnly?: () => void;
 }
 
-export function StructurePanel({ display, change, atlasId, leave, study, phase, structures, selection, layers, isolated,
+export function StructurePanel({ display, change, atlasId, leave, guide, study, phase, structures, selection, layers, isolated,
   pick, clear, seek, zoom, isolate, toggleLayer, reset, bonesOnly }: Props) {
   const groups = (['superficial','deep','tendons','bones','ligaments','discs','cartilage'] as const)
     .map(layer => ({ layer, items: structures.filter(s => s.layer === layer) })).filter(g => g.items.length);
   const muscles = structures.filter(s => s.layer === 'superficial' || s.layer === 'deep');
   const step = study.phases[phase];
-  const note = step.structureNotes?.find(n => n.structureId === selection?.id);
+  const { note } = guide;
   const alternatives = study.phases.flatMap((p,i) => p.structureNotes?.some(n => n.structureId === selection?.id) ? [i] : []);
   return <section className="motion-structures" aria-label="이 장면의 구조">
     <div className="room-selection">
@@ -33,14 +35,11 @@ export function StructurePanel({ display, change, atlasId, leave, study, phase, 
     </div>
     <DisplayControls selection={selection?.id} display={display} change={change} />
     {selection ? <div className="motion-structure-note" aria-label="선택 구조 설명" role="region" aria-live="polite">
-      <small>{MOTION_LAYERS[selection.layer]} · {step.label}</small>
+      <small>{guide.scope} · {step.label} · {MOTION_LAYERS[selection.layer]}</small>
       <h3>{selection.name}</h3>
       {atlasId && <a className="structure-map" onClick={leave}
         href={'/anatomy/atlas?' + new URLSearchParams({structure:atlasId})}>전신에서 위치 보기 →</a>}
-      {note ? <>
-        <p>{note.observation}</p><p>{note.anatomy}</p>
-        <a href={note.reference.url} target="_blank" rel="noreferrer">{note.reference.label} ↗</a>
-      </> : alternatives.length ? <>
+      {note ? <StructureText guide={guide} /> : alternatives.length ? <>
         <p>이 구조의 설명이 있는 구간으로 이동하세요.</p>
         <div className="motion-controls">{alternatives.map(i => <button key={i}
           onClick={() => seek(i)}>{study.phases[i].label} 설명</button>)}</div>

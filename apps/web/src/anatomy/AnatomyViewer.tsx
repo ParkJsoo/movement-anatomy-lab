@@ -15,6 +15,7 @@ import type { Bounds, MotionClip, MotionLayer, StudyView } from './motion';
 
 export type ViewPreset = StudyView | 'fit';
 export interface ViewerHandle {
+  fitted: () => boolean;
   camera: () => CameraState | null;
   view: (preset: ViewPreset | CameraState) => void;
   outsideView: (id: string) => boolean;
@@ -27,6 +28,7 @@ interface Props {
   display?: Display;
   motionBounds?: Bounds; frameBounds?: Bounds;
   onPick: (id: string) => void;
+  onReady?: (ready: boolean) => void;
   onCamera?: (camera: CameraState) => void;
 }
 const colors: Record<MotionLayer, number> = { bones: 0xe3ddca, superficial: 0xae625b, deep: 0x895d62, tendons: 0xe8cf91, ligaments: 0xbf9968, discs: 0x719ebd, cartilage: 0x93b8ad };
@@ -38,14 +40,20 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
   const latest = useRef(props); latest.current = props;
   const runtime = useRef<{ render: () => void; camera: THREE.PerspectiveCamera; controls: OrbitControls;
     view: ViewerHandle['view']; focus: ViewerHandle['focus']; structureBounds: ViewerHandle['structureBounds'] } | null>(null);
+  const fitActive = useRef(false);
   const lastCamera = useRef<CameraState | null>(null);
   const [error, setError] = useState<RenderFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
+  useEffect(() => { props.onReady?.(ready); }, [ready, props.onReady]);
   useImperativeHandle(ref, () => ({
+    fitted: () => fitActive.current,
     camera: () => runtime.current ? { position: runtime.current.camera.position.toArray() as Vec3, target: runtime.current.controls.target.toArray() as Vec3 } : lastCamera.current,
     view: preset => {
-      if (typeof preset !== 'string') lastCamera.current = structuredClone(preset);
+      fitActive.current = preset === 'fit' && 'manifest' in latest.current.asset;
+      if (typeof preset !== 'string') {
+        lastCamera.current = structuredClone(preset);
+      }
       runtime.current?.view(preset);
     },
     focus: (box, follow, detail) => runtime.current?.focus(box, follow, detail),
@@ -117,6 +125,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       rim.position.set(-500, 400, -700); scene.add(rim);
       const meshes = new Map<string, THREE.Mesh>();
       const bounds = new THREE.Box3();
+      const lowerLeg = new THREE.Box3();
       const asset = props.asset;
       const structures = 'manifest' in asset ? asset.manifest.structures.map(structure => ({
         ...structure, count: structure.vertexCount, indices: asset.meshes.get(structure.id)!.indices,
@@ -142,6 +151,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         mesh.name = structure.id;
         meshes.set(structure.id, mesh); scene.add(mesh);
         bounds.union(geometry.boundingBox!);
+        if (!motion && structure.id !== 'FJ3365') lowerLeg.union(geometry.boundingBox!);
       }
       const center = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
@@ -188,6 +198,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       };
       let applyingView = false;
       const view: ViewerHandle['view'] = preset => {
+        fitActive.current = preset === 'fit' && 'manifest' in asset;
         if (typeof preset !== 'string') {
           camera.position.fromArray(preset.position); controls!.target.fromArray(preset.target);
         } else {
@@ -199,7 +210,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           // Tilt the overhead view slightly towards the back to retain depth
           // and keep the camera direction distinct from the vertical axis.
           const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1)
-            : preset === 'side' ? new THREE.Vector3(1, 0, 0)
+            : preset === 'side' || (preset === 'fit' && 'posture' in asset) ? new THREE.Vector3(1, 0, 0)
             : preset === 'oblique' ? new THREE.Vector3(0, 0.85, 1).normalize()
             : preset === 'above' ? new THREE.Vector3(0, 1, -0.3).normalize()
             : new THREE.Vector3(-0.25, 0.12, -1).normalize();
@@ -207,9 +218,12 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           let height = size.y;
           let width = size.x;
           let depth = 0;
-          if (motion) {
+          if (motion || 'posture' in asset) {
             const { frameBounds, motionBounds } = latest.current;
-            const [min, max] = (preset === 'fit' ? undefined : frameBounds) ?? motionBounds ?? motion.bounds;
+            const region = preset === 'fit' ? bounds : lowerLeg;
+            const [min, max] = motion
+              ? (preset === 'fit' ? undefined : frameBounds) ?? motionBounds ?? motion.bounds
+              : [region.min.toArray(), region.max.toArray()];
             const extent = new THREE.Vector3().fromArray(max).sub(new THREE.Vector3().fromArray(min));
             focus.fromArray(min).addScaledVector(extent, 0.5);
             const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
@@ -231,7 +245,10 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       };
       const remember = () => {
         lastCamera.current = { position: camera.position.toArray() as Vec3, target: controls!.target.toArray() as Vec3 };
-        if (!applyingView) latest.current.onCamera?.(lastCamera.current);
+        if (!applyingView) {
+          fitActive.current = false;
+          latest.current.onCamera?.(lastCamera.current);
+        }
         render();
       };
       const structureBounds: ViewerHandle['structureBounds'] = id => {
@@ -275,7 +292,9 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       resize = new ResizeObserver(() => {
         const width = container.clientWidth; const height = container.clientHeight;
         if (!width || !height) return;
-        renderer!.setSize(width, height); camera.aspect = width / height; camera.updateProjectionMatrix(); render();
+        renderer!.setSize(width, height); camera.aspect = width / height; camera.updateProjectionMatrix();
+        if (fitActive.current) view('fit');
+        else render();
       });
       resize.observe(container);
       // On retry React has not yet removed `hidden` from the previous failure.
@@ -284,7 +303,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       const initialHeight = container.clientHeight || Number.parseFloat(getComputedStyle(container).height) || 570;
       camera.aspect = initialWidth / initialHeight;
       camera.updateProjectionMatrix();
-      view(lastCamera.current ?? latest.current.initialView ?? 'back');
+      view(fitActive.current ? 'fit' : lastCamera.current ?? latest.current.initialView ?? 'back');
       setReady(true);
     } catch (cause) {
       fail(renderFailure(cause));
@@ -296,7 +315,11 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
     <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
     {error && <div className="anatomy-render-error" role="alert">
       <RenderRecovery reason={error} retry={() => setAttempt(n => n + 1)} />
-      {'manifest' in props.asset ? <StillImage key={attempt} src="/anatomy/static/calf.jpg"
+      {'manifest' in props.asset && props.asset.posture ? <StillImage
+        key={props.asset.posture + attempt} src={'/anatomy/static/calf-'+props.asset.posture+'.jpg'}
+        alt={'뒤꿈치 들기 시작 자세 · '+(props.asset.posture === 'standing' ? '서서' : '앉아서')}
+        caption="첫 자세의 참고 그림입니다. 청록색은 가자미근으로 고정됩니다." />
+        : 'manifest' in props.asset ? <StillImage key={attempt} src="/anatomy/static/calf.jpg"
         alt="오른쪽 종아리 뒤쪽과 발꿈치" caption="종아리 정적 그림입니다. 청록색은 가자미근으로 고정됩니다." />
         : <PhaseStill key={props.asset.identity.clip + '/' + props.phase + '/' + attempt} clip={props.asset}
           phase={props.phase ?? 0} label={props.phaseLabel ?? '시작'} />}

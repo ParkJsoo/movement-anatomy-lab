@@ -111,3 +111,32 @@
   .anatomy-app .explorer-nav button { padding:6px; font-size:12px; }
   .anatomy-app .explorer-nav a { font-size:13px; }
 }
+
+.calf-postures, .calf-detail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  background: #fafbf8;
+  border-bottom: 1px solid #e1e5dd;
+}
+.calf-postures strong { margin-inline: 4px auto; font-size: 13px; }
+.anatomy-app .calf-postures button, .anatomy-app .calf-detail button { min-height: 44px; font-size: 13px; }
+.anatomy-app .calf-postures button[aria-pressed=true] { background: #18594c; color: white; }
+.calf-detail a { margin-left: auto; }
+.calf-version { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; color: #18594c; }
+@media (max-width: 650px) {
+  .anatomy-center { order: -1; }
+  .anatomy-app .anatomy-heading { padding-block: 12px 8px; }
+  .anatomy-app .anatomy-main > .anatomy-breadcrumb { display: none; }
+  .anatomy-center .anatomy-viewer-note span { display: none; }
+  .anatomy-center .anatomy-viewer-note { background: #eff2edeb; padding: 4px; }
+  .anatomy-center .anatomy-canvas { height: clamp(320px, 45vh, 430px); }
+  .anatomy-center .anatomy-toolbar > div { width: 100%; }
+  .anatomy-center .anatomy-toolbar button { flex: 1; }
+  .calf-postures strong { width: 100%; }
+  .calf-postures button, .calf-detail button { flex: 1; padding: 6px; }
+  .calf-detail a { width: 100%; text-align: center; }
+  .anatomy-app .anatomy-toolbar button { min-height: 44px; }
+}

@@ -21,6 +21,18 @@ The source OBJ archive is already the provider's 99% polygon-reduced release. It
 
 `manifest.json` records SHA256 hashes for the source archive, mapping tables, individual OBJ files, and distributed files, together with structure IDs, Korean/English names, versions, sources, licenses, and changes. Mesh files contain `positions` and `indices`. The subset has 22,702 vertices and 36,330 triangles. License verification and anatomical review are separate activities.
 
+## Heel raise starting poses
+
+`calf-start.bin` derives from the surfaces above with adjustments to bone–muscle spacing and tendon connections. Attachment placement draws on annotations by [Z-Anatomy contributors](https://www.z-anatomy.com/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). Both reference images use this model. Locations and shapes are illustrative approximations.
+
+Each structure stores the first-frame coordinates for standing and seated positions and one shared triangle list. Each pose has 22,667 vertices and 36,350 triangles. `apps/web/src/anatomy/calfReference.json` records the two clip versions, structure order and integrity values for the manifest and coordinate file.
+
+Regular use requires no regeneration. Converting the original OBJ files alone cannot produce the poses. The following command requires Python 3.10 or later and separate directories for the two pinned clips, each containing `manifest.json`, `mesh.json` and `motion.bin`. The default distribution omits these motion files.
+
+```sh
+python3 scripts/build-calf-reference.py /path/to/standing /path/to/seated
+```
+
 ## Rebuilding
 
 Only the Python standard library is needed. Download the following official archive files into a local directory, then run the commands below. The source ZIP is about 136MB.

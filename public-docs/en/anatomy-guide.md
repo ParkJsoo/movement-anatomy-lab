@@ -25,11 +25,12 @@ Use browser Back to close a joint opened from the home screen and Forward to reo
 
 ### Calf and ankle details
 
-- Search 34 real structures by Korean or English name and select them from the list or surface. Toggle bones, superficial muscles, deep muscles, and tendons, or isolate the selected structure.
-- Drag and scroll to change the view. Restore front, back, side, or full framing with buttons. Selection color identifies a structure, not muscle activation or force.
-- Read **text** about target movement phases and physiology concepts. Phase selection does not animate the static model. Returning from the concept diagram preserves the selection, camera, and layers.
-- Save one static scene in this browser and reopen it. Asset or explanation version mismatches prevent restoration and preserve the original saved content. This is not file export or sharing.
-- With a configured exercise catalog, choose **운동 목록 열기** (Open exercise list) to find an exercise to play or compare. The default installation opens a static model with phase explanations. If WebGL2 is unavailable, the application reports the 3D failure and provides structure lists and text explanations. The body map, calf explorer and injury guides also offer reference images.
+Open the [calf detail view](http://127.0.0.1:5173/anatomy?area=calf) and switch between **서서 · 무릎 폄** (standing, knee extended) and **앉아서 · 무릎 굽힘** (seated, knee flexed). Each model shows the start of its heel raise.
+
+1. Choose **힘줄 연결 확대** (zoom to tendon) to hide superficial muscles and trace the soleus through the Achilles tendon to the calcaneus. **앞발과 뒤꿈치 보기** (forefoot and heel) selects the first metatarsal and shows the foot from the side. Bone positions alone cannot establish sole contact or pressure.
+2. Search 34 structures by Korean or English name, or select a surface. Toggle bones, superficial muscles, deep muscles and tendons, or isolate one structure. Color identifies the selection. Drag and scroll to adjust the camera, then use **전체 맞춤** (fit all).
+3. Selecting a phase changes only the explanation. Closing the physiology diagram preserves the selection, camera and layers. **정적 장면 저장** (save static scene) stores one current pose in this browser. Access an older save separately via **이전 저장용 원본 모델 열기** (open original model). Asset, exercise or explanation version mismatches prevent restoration and preserve the save.
+4. With a matching catalog and a selected structure, **이 자세로 운동 열기** (open exercise in this pose) takes you to playback with the same pose and structure. The default installation includes both static poses and explanations. Without WebGL2, you can use pose-specific images, structure lists and explanations.
 
 After local installation, exploration uses bundled assets without an external network connection. Opening source links requires internet access. The source is BodyParts3D Release 4.0. See [asset rights, conversion, and rebuilding](anatomy-assets.md). The surfaces and connection explanations have not passed human anatomical or movement review, and no learning or clinical effectiveness is claimed.
 

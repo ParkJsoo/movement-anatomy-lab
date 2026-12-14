@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 import sys
 
-from fastapi.testclient import TestClient
-from evals.runner import DEFAULT_DATASET, ROOT, app, evaluate, exit_code, load_dataset, markdown, provenance
+from evals.client import local_client
+from evals.runner import DEFAULT_DATASET, ROOT, evaluate, exit_code, load_dataset, markdown, provenance
 
 
 def main(argv=None) -> int:
@@ -20,7 +20,7 @@ def main(argv=None) -> int:
     try:
         dataset = load_dataset(args.dataset)
         metadata = provenance(args.dataset)
-        with TestClient(app) as client:
+        with local_client() as client:
             report = evaluate(dataset, client, suite=args.suite, split=args.split)
         code = exit_code(report, args.fail_on)
         report.update(provenance=metadata, fail_on=args.fail_on, exit_code=code,

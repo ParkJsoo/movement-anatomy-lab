@@ -3,10 +3,9 @@
 from copy import deepcopy
 import math
 
-from fastapi.testclient import TestClient
 import pytest
 
-from services.api.app import app
+from evals.client import local_client
 from services.api.assistant import AssistantPlanRequest, GRAMMAR_VERSION, plan
 
 
@@ -233,7 +232,7 @@ def test_multiple_bouts_cannot_be_implicitly_selected(current, prompt):
 
 
 def test_new_expression_uses_existing_http_engine_and_analytic_reference(current):
-    with TestClient(app) as client:
+    with local_client() as client:
         response = client.post("/v1/assistant/plan", json={
             "request_id": "polite-http", "revision": 1,
             "prompt": "상승 시간상수를 1분 15초로 설정해 주세요.", "current": current,

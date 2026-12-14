@@ -5,7 +5,9 @@ import http.client
 import json
 import os
 import re
+import socket
 import threading
+from time import monotonic
 from pathlib import Path
 from typing import Literal
 
@@ -27,6 +29,9 @@ variant, phase, structure는 자료에 적힌 정수 번호. 별도 지정이 �
 move는 선택·이동·열기·보기 요청이 명시적이고 도구가 허용된 경우만 true. 설명만 요청한 경우 false."""
 KINDS = ["structure", "phase", "compare", "physiology", "unsupported", "limit"]
 LESSONS = ["action", "sarcomere", "demand"]
+MAX_CATALOG_BYTES = 8_000_000
+MAX_MODEL_BYTES = 262_144
+INFERENCE_SECONDS = 25
 _busy = threading.BoundedSemaphore(1)
 
 
@@ -52,22 +57,26 @@ class Selection(BaseModel):
     move: bool
 
 
+def _read_json(path: Path, digest: str):
+    if path.stat().st_size > MAX_CATALOG_BYTES or not path.is_file():
+        raise ValueError("Invalid catalog file")
+    with path.open("rb") as stream:
+        data = stream.read(MAX_CATALOG_BYTES + 1)
+    if len(data) > MAX_CATALOG_BYTES or hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("Invalid catalog data")
+    return json.loads(data)
+
+
 def _verified(base: Path, name: str, digest: str):
     path = (base / name).resolve()
-    if not path.is_relative_to(base) or path.stat().st_size > 8_000_000:
+    if not path.is_relative_to(base):
         raise ValueError("Invalid catalog path")
-    data = path.read_bytes()
-    if hashlib.sha256(data).hexdigest() != digest:
-        raise ValueError("Invalid catalog digest")
-    return json.loads(data)
+    return _read_json(path, digest)
 
 
 def reference(catalog: Path, request: Question):
     """Use the configured content only. No model- or client-supplied path."""
-    content = catalog.read_bytes()
-    if hashlib.sha256(content).hexdigest() != request.catalogSha256:
-        raise ValueError("Changed catalog")
-    data = json.loads(content)
+    data = _read_json(catalog, request.catalogSha256)
     studies = [s for s in data["studies"] if s["id"] == request.study]
     if data["version"] != 1 or len(studies) != 1:
         raise ValueError("Unknown study")
@@ -126,25 +135,53 @@ def build_prompt(study, names, request, condition):
                          {"role": "user", "content": compact(query)}]}
 
 
-def _local(path, payload=None):
-    port = int(os.environ.get("ANATOMY_OLLAMA_PORT", "11434"))
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=25)
+def _remaining(deadline):
+    seconds = deadline - monotonic()
+    if seconds <= 0:
+        raise TimeoutError()
+    return seconds
+
+
+def _stop_reading(sock):
+    # Socket inactivity timeouts alone do not bound a sequence of partial reads.
     try:
-        conn.request("POST" if payload else "GET", path, json.dumps(payload).encode() if payload else None,
-                     {"Content-Type": "application/json"})
-        response = conn.getresponse()
-        if response.status != 200:
-            raise OSError("Local inference unavailable")
-        return json.loads(response.read(262144))
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass  # The response has already closed the connection.
+
+
+def _local(path, payload, deadline):
+    port = int(os.environ.get("ANATOMY_OLLAMA_PORT", "11434"))
+    if not 1 <= port <= 65535:
+        raise ValueError("Invalid local port")
+    body = json.dumps(payload).encode() if payload else None
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=_remaining(deadline))
+    try:
+        conn.connect()
+        timer = threading.Timer(_remaining(deadline), _stop_reading, args=(conn.sock,))
+        timer.start()
+        try:
+            conn.request("POST" if body else "GET", path, body, {"Content-Type": "application/json"})
+            with conn.getresponse() as response:
+                if response.status != 200:
+                    raise OSError("Local inference unavailable")
+                data = response.read(MAX_MODEL_BYTES + 1)
+            _remaining(deadline)
+            if len(data) > MAX_MODEL_BYTES:
+                raise ValueError("Local response too large")
+            return json.loads(data)
+        finally:
+            timer.cancel()
     finally:
         conn.close()
 
 
 def infer(prompt):
-    available = _local("/api/tags")["models"]
+    deadline = monotonic() + INFERENCE_SECONDS
+    available = _local("/api/tags", None, deadline)["models"]
     if not any(row["name"] == MODEL and row["digest"] == MODEL_DIGEST for row in available):
         raise OSError("Required local model missing")
-    result = _local("/api/chat", prompt)
+    result = _local("/api/chat", prompt, deadline)
     if result["model"] != MODEL or result["done_reason"] != "stop":
         raise ValueError("Incomplete inference")
     if result["prompt_eval_count"] >= OPTIONS["num_ctx"] - OPTIONS["num_predict"]:
@@ -369,12 +406,12 @@ def ask(request: Question):
             prompt = build_prompt(study, names, request, "B2")
         except OSError:
             raise HTTPException(503, "질문용 자료를 읽을 수 없습니다.") from None
-        except (KeyError, TypeError, ValueError, IndexError):
+        except (KeyError, TypeError, ValueError, IndexError, RecursionError):
             raise HTTPException(409, "질문용 자료와 현재 운동 또는 단계가 일치하지 않습니다.") from None
         try:
             selection, _ = infer(prompt)
             return decision(selection, study, names, request, "B2")
-        except (http.client.HTTPException, OSError, KeyError, TypeError, ValueError, ValidationError):
+        except (http.client.HTTPException, OSError, KeyError, TypeError, ValueError, ValidationError, RecursionError):
             raise HTTPException(503, "로컬 모델의 응답을 확인하지 못했습니다.") from None
     finally:
         _busy.release()

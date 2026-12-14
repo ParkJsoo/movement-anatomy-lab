@@ -1,16 +1,16 @@
 from copy import deepcopy
 import json
 
-from fastapi.testclient import TestClient
 import pytest
 
 from physiology import SimulationRequest, simulate
+from evals.client import local_client
 from services.api.app import app, MAX_REQUEST_BYTES
 
 
 @pytest.fixture
 def client():
-    with TestClient(app) as instance:
+    with local_client() as instance:
         yield instance
 
 
@@ -53,7 +53,8 @@ def test_missing_units_wrong_version_unknown_fields(client, payload):
     locations = [e["loc"] for e in response.json()["detail"]]
     assert ["body", "units"] in locations
     assert ["body", "schema_version"] in locations
-    assert ["body", "arbitrary_code"] in locations
+    assert ["body", "<extra>"] in locations
+    assert "arbitrary_code" not in response.text
 
 
 def test_invalid_event_order_is_422_not_500(client, payload):
@@ -86,7 +87,8 @@ def test_chunked_body_limit_without_content_length():
             sent.append(message)
 
         await app({"type": "http", "asgi": {"version": "3.0"}, "method": "POST", "path": "/v1/simulations",
-                   "headers": [], "query_string": b"", "http_version": "1.1"}, receive, send)
+                   "headers": [(b"host", b"127.0.0.1")], "client": ("127.0.0.1", 50000),
+                   "query_string": b"", "http_version": "1.1"}, receive, send)
         assert sent[0]["status"] == 413
 
     asyncio.run(exercise())

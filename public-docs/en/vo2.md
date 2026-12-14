@@ -22,7 +22,7 @@ The web interface additionally requires Node.js 22.12 or newer. Install dependen
 ```sh
 npm --prefix apps/web ci --ignore-scripts
 # Terminal 1: repository root
-.venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001
+.venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers
 # Terminal 2: repository root
 npm --prefix apps/web run dev
 ```
@@ -38,6 +38,8 @@ Open the [local interface](http://127.0.0.1:5173). With both servers running, ne
 - Open “말로 조건 바꾸기”, enter a supported Korean request, and choose “변경안 확인” to preview it. Review the target condition and before/after values, then choose “적용하고 계산” to update the shared plot, values, and interpretation. Editing a draft or loading a preset discards the old proposal. Manual simulations remain available if the assistant is unavailable. On mobile, the proposal replaces the request form. Applying it collapses the assistant and moves focus to the results. Use “수치·해석 보기” to jump to values and interpretation, or “조수로 조건 바꾸기” to return to the preserved request. Retry failed or cancelled calculations from the result area.
 - Unexecuted edits, cancellation and API failure explicitly label prior results. Drafts and the last successful result remain available for retry.
 - “실험 기록 저장” saves a readable text record of the **last successful execution** with conditions, actual sample values shown at the selected time, interpretation, and sources. Unexecuted drafts are excluded, with a note in the record when changes have not been calculated. Reloading the page resets the session to defaults.
+
+The API accepts loopback connections only. Browser requests must match the Host origin or receive 403. POST requires JSON (415), with a five-second deadline to receive the body (408). Each application instance allows 240 requests per minute and eight at once, including up to 12 scene questions per minute and one inference at a time. Excess requests receive 429. `/api-docs` serves OpenAPI JSON. Keep personal information out of questions.
 
 `POST /v1/simulations` accepts requests in the fixture format. Status 422 reports field errors. Status 413 rejects requests larger than 65,536 bytes. No arbitrary-code or external LLM endpoints are provided. Local API documentation is at [API contract](http://127.0.0.1:8001/api-docs). Health status is at `/health`.
 

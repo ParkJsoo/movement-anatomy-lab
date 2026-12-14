@@ -88,7 +88,7 @@ export function SceneQuestions({ study, clips, loadPair, variant, phase, selecte
     try {
       const result = await fetch('/v1/anatomy/questions', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        redirect: 'error', referrerPolicy: 'no-referrer', credentials: 'omit',
+        redirect: 'error', referrerPolicy: 'origin', credentials: 'omit',
         body: JSON.stringify({ study: study.id, catalogSha256: study.catalogSha256, manifests: study.clips.map(c => c.manifestSha256),
           variant, phase, selected, compare, question: question.trim() }),
       });

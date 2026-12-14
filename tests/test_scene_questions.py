@@ -2,10 +2,9 @@ import hashlib
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 
 from services.api import scene_questions as qa
-from services.api.app import app
+from evals.client import local_client
 
 
 def write(path, obj):
@@ -35,7 +34,7 @@ def proposal(kind="phase"):
 
 
 def post(scene):
-    return TestClient(app).post("/v1/anatomy/questions", json=scene)
+    return local_client().post("/v1/anatomy/questions", json=scene)
 
 
 @pytest.mark.parametrize(("question", "kind", "variant", "single"), [
@@ -53,7 +52,7 @@ def test_response_scope_in_comparison(scene, monkeypatch, question, kind, varian
 
 
 def test_local_inference(scene, monkeypatch):
-    def local(path, payload=None):
+    def local(path, payload, deadline):
         if path == "/api/tags":
             return {"models": [dict(name=qa.MODEL, digest=qa.MODEL_DIGEST)]}
         assert path == "/api/chat" and not payload["think"]
@@ -233,3 +232,62 @@ def test_comparison_distinguishes_final_phase_from_end_pose(scene, tmp_path):
     assert ask("바벨을 띄워줘") == dict(kind="unsupported", move=False)
     assert ask("상승이 끝난 뒤의 끝 자세를 보여줘")["phase"] == 2
     assert ask("손배뼈와 반달뼈를 각각 보여줘")["kind"] == "unsupported"
+
+
+def test_limit_applies_to_root_catalog_before_inference(scene, monkeypatch):
+    monkeypatch.setattr(qa, "MAX_CATALOG_BYTES", 12)
+    monkeypatch.setattr(qa, "infer", lambda *_: pytest.fail("unexpected inference"))
+    assert post(scene).status_code == 409
+
+
+def test_local_model_budget_is_shared_and_response_is_bounded(scene, monkeypatch):
+    now = 0
+    monkeypatch.setattr(qa, "monotonic", lambda: now)
+    timeouts = []
+    data = json.dumps({"models": [{"name": qa.MODEL, "digest": qa.MODEL_DIGEST}]}).encode()
+
+    class LocalReply:
+        status = 200
+        sock = None
+
+        def __init__(self, host, port, timeout):
+            timeouts.append(timeout)
+
+        def connect(self):
+            pass
+
+        def request(self, *args):
+            pass
+
+        def getresponse(self):
+            return self
+
+        def __enter__(self):
+            return self
+
+        def read(self, limit):
+            nonlocal now
+            now += 5
+            assert limit == qa.MAX_MODEL_BYTES + 1
+            return data[:limit]
+
+        def __exit__(self, *args):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(qa.http.client, "HTTPConnection", LocalReply)
+    # The second response is not an inference. Both steps consumed one time budget.
+    assert post(scene).status_code == 503
+    assert timeouts == [25, 20]
+    timeouts.clear()
+    monkeypatch.setattr(qa, "INFERENCE_SECONDS", 5)
+    assert post(scene).status_code == 503
+    assert timeouts == [5]
+    timeouts.clear()
+    monkeypatch.setattr(qa, "INFERENCE_SECONDS", 25)
+    monkeypatch.setattr(qa, "MAX_MODEL_BYTES", len(data))
+    data += b" "
+    assert post(scene).status_code == 503
+    assert timeouts == [25]

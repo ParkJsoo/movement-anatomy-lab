@@ -4,13 +4,13 @@ import json
 from pathlib import Path
 import socket
 
-from fastapi.testclient import TestClient
 import pytest
 from pydantic import ValidationError
 
 from evals.__main__ import main
 from evals.contracts import Case, Dataset
-from evals.runner import app, evaluate, evaluate_case, exit_code, load_dataset, DEFAULT_DATASET
+from evals.client import local_client
+from evals.runner import evaluate, evaluate_case, exit_code, load_dataset, DEFAULT_DATASET
 from services.api import app as api_module
 from services.api.assistant import plan
 
@@ -34,7 +34,7 @@ def test_real_offline_plan_to_simulation_needs_no_socket(case, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError('Network must not be used')
     monkeypatch.setattr(socket.socket, 'connect', forbidden)
-    with TestClient(app) as client:
+    with local_client() as client:
         row = evaluate_case(case, client)
     assert row['passed']
     assert row['simulation_calls'] == 1
@@ -55,7 +55,7 @@ def test_wrong_proposal_or_identity_is_detected_and_never_executed(case, monkeyp
             response['changes'][0]['after'] = '6초'
         return response
     monkeypatch.setattr(api_module, 'plan', broken)
-    with TestClient(app) as client:
+    with local_client() as client:
         row = evaluate_case(case, client)
     assert not row['passed']
     assert row['simulation_calls'] == 0
@@ -83,7 +83,7 @@ def test_wrong_simulation_evidence_fails(case, monkeypatch, defect):
             point['vo2_l_min'] = float('nan')
         return result
     monkeypatch.setattr(api_module, 'simulate', broken)
-    with TestClient(app) as client:
+    with local_client() as client:
         row = evaluate_case(case, client)
     assert not row['passed']
     assert row['simulation_calls'] == 1
@@ -96,7 +96,7 @@ def test_unresolved_cases_do_not_simulate(case, monkeypatch):
     def forbidden(request):
         raise AssertionError('No simulation for unresolved cases')
     monkeypatch.setattr(api_module, 'simulate', forbidden)
-    with TestClient(app) as client:
+    with local_client() as client:
         row = evaluate_case(Case.model_validate(data), client)
     assert row['passed']
     assert row['simulation_calls'] == 0
@@ -105,7 +105,7 @@ def test_unresolved_cases_do_not_simulate(case, monkeypatch):
 def test_errors_stay_in_denominator_and_cannot_be_waived(case):
     bad = case.model_copy(update={'id': 'broken-case', 'suite': 'capability'})
     dataset = Dataset(dataset_version='assistant-eval-v1', cases=[case, bad])
-    with TestClient(app) as real:
+    with local_client() as real:
         class FailingClient:
             def post(self, url, json):
                 if json['request_id'] == 'broken-case':
@@ -129,7 +129,7 @@ def test_capability_gap_and_contract_gate_remain_separate(case, monkeypatch):
         return plan(request)
     monkeypatch.setattr(api_module, 'plan', unresolved)
     dataset = Dataset(dataset_version='assistant-eval-v1', cases=[case, gap])
-    with TestClient(app) as client:
+    with local_client() as client:
         report = evaluate(dataset, client)
     assert report['summary']['passed'] == report['summary']['failed'] == 1
     assert report['by_suite']['capability']['successful_runs'] == 0
@@ -156,7 +156,7 @@ def test_invalid_or_empty_datasets_are_rejected(case, defect):
 
 def test_empty_selection_fails(case):
     dataset = Dataset(dataset_version='assistant-eval-v1', cases=[case])
-    with TestClient(app) as client, pytest.raises(ValueError, match='no cases'):
+    with local_client() as client, pytest.raises(ValueError, match='no cases'):
         evaluate(dataset, client, split='regression')
 
 
@@ -182,7 +182,7 @@ def test_fixed_corpus_contract_and_family_counts():
     assert len(dataset.cases) == 40
     assert sum(c.suite == 'contract' for c in dataset.cases) == 32
     assert sum(c.split == 'development' for c in dataset.cases) == 24
-    with TestClient(app) as client:
+    with local_client() as client:
         report = evaluate(dataset, client)
     assert report['by_suite']['contract']['failed'] == 0, [r for r in report['cases'] if r['suite'] == 'contract' and not r['passed']]
     # Capability expectations remain genuine goals; their failures are reported,
@@ -197,7 +197,7 @@ def test_legitimate_normalization_has_an_independent_canonical_oracle(case):
     data['current']['scenarios'][0]['events'].insert(1, redundant)
     data['expected']['proposed_input']['scenarios'][0]['events'].insert(1, deepcopy(redundant))
     # Canonical oracle deliberately remains the original three events.
-    with TestClient(app) as client:
+    with local_client() as client:
         row = evaluate_case(Case.model_validate(data), client)
     assert row['passed'], row
     assert len(row['plan']['proposed_input']['scenarios'][0]['events']) == 4
@@ -218,7 +218,7 @@ def test_invalid_simulation_schema_is_an_error_even_in_capability(case, monkeypa
         return result
     monkeypatch.setattr(api_module, 'simulate', broken)
     dataset = Dataset(dataset_version='assistant-eval-v1', cases=[case.model_copy(update={'suite': 'capability'})])
-    with TestClient(app) as client:
+    with local_client() as client:
         report = evaluate(dataset, client)
     assert report['cases'][0]['error'] == 'simulation_schema'
     assert report['summary']['errors'] == 1
@@ -234,7 +234,7 @@ def test_nearby_reference_times_never_overwrite_a_failed_check(case):
         dict(scenario_id='baseline', time_s=90, vo2_l_min=1.1, target_l_min=1.5),  # deliberately wrong
         dict(scenario_id='baseline', time_s=90.00001, vo2_l_min=0.7721633296509617, target_l_min=0.9),
     ]
-    with TestClient(app) as client:
+    with local_client() as client:
         row = evaluate_case(Case.model_validate(data), client)
     assert [sample['passed'] for sample in row['result']['samples']] == [False, True]
     assert len([key for key in row['checks'] if key.startswith('sample:')]) == 2
@@ -243,7 +243,7 @@ def test_nearby_reference_times_never_overwrite_a_failed_check(case):
 
 def test_an_empty_contract_gate_is_not_a_pass(case):
     dataset = Dataset(dataset_version='assistant-eval-v1', cases=[case.model_copy(update={'suite': 'capability'})])
-    with TestClient(app) as client:
+    with local_client() as client:
         report = evaluate(dataset, client)
     with pytest.raises(ValueError, match='requires contract cases'):
         exit_code(report, 'contract')

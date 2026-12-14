@@ -1,18 +1,17 @@
 from copy import deepcopy
 import json
 
-from fastapi.testclient import TestClient
 import pytest
 from pydantic import ValidationError
 
 from physiology import SimulationRequest, simulate
-from services.api.app import app
+from evals.client import local_client
 from services.api.assistant import AssistantPlanRequest, MAX_REVISION, SimulationInput, plan
 
 
 @pytest.fixture
 def client():
-    with TestClient(app) as instance:
+    with local_client() as instance:
         yield instance
 
 

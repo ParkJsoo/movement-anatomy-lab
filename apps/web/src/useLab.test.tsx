@@ -105,6 +105,16 @@ describe('shared simulation lifecycle', () => {
     await act(async () => resolve(response(resultFixture(request, 'late'))));
     expect(result.current.result?.result_id).toBe('saved');
   });
+  it('keeps a malformed response out of the UI and omits credentials and redirect handling', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('untrusted reply'));
+    vi.stubGlobal('fetch', fetcher);
+    const { result } = renderHook(() => useLab());
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.error).toMatch(/^API 응답 형식/);
+    expect(result.current.error).not.toContain('untrusted');
+    expect(fetcher.mock.calls[0][1]).toMatchObject({ redirect: 'error', credentials: 'omit', referrerPolicy: 'origin' });
+  });
+
   it('reports a server field error and rejects mismatched response identity', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ detail: [{ loc: ['body', 'scenarios', 0, 'tau_on_s'], msg: 'must be at least 5', type: 'range' }] }, 422));
     vi.stubGlobal('fetch', fetcher);

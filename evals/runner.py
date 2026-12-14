@@ -18,7 +18,6 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from physiology.schema import MODEL_ID, MODEL_VERSION, SCHEMA_VERSION
-from services.api.app import app
 from services.api.assistant import AssistantPlanResponse, GRAMMAR_VERSION, PROVIDER
 from evals.contracts import Case, Dataset, SimulationEvidence
 

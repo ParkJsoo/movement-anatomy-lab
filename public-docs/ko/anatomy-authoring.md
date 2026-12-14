@@ -6,7 +6,7 @@
 
 ## 시작
 
-저장소 루트에서 Python 3.11 이상과 별도로 설치한 Blender 4.5 LTS를 사용합니다. 아래 `blender`는 해당 실행 파일입니다. 의존성 설치는 [README](../../README.md)를 참고하세요. 원본의 권리·구조·변환은 [해부 자산 안내](anatomy-assets.md)에 있습니다.
+저장소 루트에서 Python 3.11 이상과 별도로 설치한 Blender 4.5 LTS를 사용합니다. 아래 `blender`는 해당 실행 파일입니다. 의존성 설치는 [Python 설치 안내](vo2.md#python)를 참고하세요. 원본의 권리·구조·변환은 [해부 자산 안내](anatomy-assets.md)에 있습니다.
 
 ```sh
 .venv/bin/python -m authoring init .local/authoring/draft.json

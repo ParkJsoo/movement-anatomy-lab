@@ -6,7 +6,7 @@ This tool checks whether **Korean requests produce the intended experiment condi
 
 ## Run
 
-Complete the README's Python setup, then run from the repository root:
+Complete the [Python setup](vo2.md#python), then run these commands from the repository root.
 
 ```sh
 # Regression checks for the supported contract

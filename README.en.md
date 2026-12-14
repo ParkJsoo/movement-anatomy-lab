@@ -110,6 +110,15 @@ Run `python3 -I -B scripts/check_security.py` with Python 3.11+ to check the Git
 
 CI runs `python3 -I -B scripts/check_security.py --python-advisories` before installation. After the index checks pass, this option uses the authenticated GitHub CLI (`gh`) to send package names and versions from the Python lock file and build requirements to GitHub. CI stops if a GitHub-reviewed advisory applies or if the lookup fails. Withdrawn advisories are excluded.
 
+Before installing web dependencies, CI checks the lockfile against [npm advisories](https://docs.npmjs.com/cli/v11/commands/npm-audit/). The command below overrides offline mode and sends package names and versions, including development, optional and peer dependencies, to the official npm registry. A `high` or `critical` finding or a failed lookup stops verification.
+
+```sh
+cd apps/web
+npm audit --package-lock-only --include=dev --include=optional --include=peer --ignore-scripts --offline=false --audit-level=high --registry=https://registry.npmjs.org
+```
+
+In addition to pushes and pull requests, [full verification](.github/workflows/verify.yml) is scheduled on the default branch every Monday at 00:27 UTC (09:27 Korea time). [GitHub scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can be delayed, and GitHub can disable schedules in public repositories after 60 days of inactivity.
+
 ### Visual credits and licenses
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Selected and converted Release 4.0 surfaces with adjustments to some contours, attachments, tendon paths and motion. [Asset conversion and sources](public-docs/en/anatomy-assets.md)

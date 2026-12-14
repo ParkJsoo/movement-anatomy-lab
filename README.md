@@ -110,6 +110,15 @@ Python 3.11 이상에서 `python3 -I -B scripts/check_security.py`를 실행하�
 
 CI는 설치 전에 `python3 -I -B scripts/check_security.py --python-advisories`를 실행합니다. 이 옵션은 인덱스 검사를 통과한 후 인증된 GitHub CLI(`gh`)를 통해 Python 잠금 파일과 빌드 의존성의 패키지명과 버전을 GitHub에 보냅니다. 해당 버전에 적용되는 GitHub 검토 완료 보안 권고가 있거나 조회에 실패하면 CI가 중단됩니다. 철회된 권고는 제외합니다.
 
+웹 의존성도 설치 전에 잠금 파일 기준으로 [npm 보안 권고](https://docs.npmjs.com/cli/v11/commands/npm-audit/)를 조회합니다. 아래 명령은 오프라인 설정을 해제하고 개발·선택·피어 의존성을 포함한 패키지명과 버전을 npm 공식 레지스트리에 전송합니다. 높음(`high`)·심각(`critical`) 등급이나 조회 실패 시 검증이 중단됩니다.
+
+```sh
+cd apps/web
+npm audit --package-lock-only --include=dev --include=optional --include=peer --ignore-scripts --offline=false --audit-level=high --registry=https://registry.npmjs.org
+```
+
+[전체 검증](.github/workflows/verify.yml)은 푸시와 풀 리퀘스트 외에 매주 월요일 00:27 UTC(한국 시간 09:27)에도 기본 브랜치에서 실행되도록 예약했습니다. [GitHub 예약 실행 조건](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따라 실행이 지연되거나 공개 저장소에서 60일간 활동이 없으면 예약이 비활성화될 수 있습니다.
+
 ### 화면 자료 출처와 라이선스
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Release 4.0에서 표면을 선별·변환하고 일부 윤곽·부착부·힘줄 경로와 움직임을 조정했습니다. [자산 변환과 출처](public-docs/ko/anatomy-assets.md)

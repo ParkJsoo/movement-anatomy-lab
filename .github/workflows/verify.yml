@@ -2,10 +2,12 @@ name: 검증
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '27 0 * * 1' # Monday 00:27 UTC
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -29,13 +31,16 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+      - name: 설치 전 npm 보안 권고 검사
+        working-directory: apps/web
+        run: npm audit --package-lock-only --include=dev --include=optional --include=peer --ignore-scripts --offline=false --audit-level=high --registry=https://registry.npmjs.org
       - run: python -m venv .venv
       - run: .venv/bin/python -m pip install --no-deps -r requirements.lock
       - run: .venv/bin/python -m pip check
       - run: .venv/bin/python -m pytest
       - name: 조수 계약과 자연어 표현 전체 평가
         run: .venv/bin/python -m evals --fail-on all --output results/reports/assistant-evaluation/ci
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit
         working-directory: apps/web
       - run: npm test
         working-directory: apps/web

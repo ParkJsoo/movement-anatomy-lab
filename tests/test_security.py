@@ -173,3 +173,25 @@ def test_ci_checks_before_install_and_pins_actions():
     assert len(refs) == 3
     assert all(re.fullmatch(r"actions/[\w-]+@[0-9a-f]{40}", ref) for ref in refs)
     assert workflow.index("scripts/check_security.py --python-advisories") < workflow.index("pip install")
+
+
+def test_ci_audits_web_lock_before_install_and_blocks_on_failure():
+    workflow = (ROOT / ".github/workflows/verify.yml").read_text()
+    steps = workflow.split("\n      - ")
+    audit, = [step for step in steps if "run: npm audit " in step]
+    command, = [line.strip() for line in audit.splitlines() if "run: npm audit " in line]
+    assert set(command.split()) == {
+        "run:", "npm", "audit", "--package-lock-only", "--include=dev", "--include=optional",
+        "--include=peer", "--ignore-scripts", "--offline=false", "--audit-level=high",
+        "--registry=https://registry.npmjs.org",
+    }
+    assert "working-directory: apps/web" in audit
+    assert "continue-on-error" not in workflow and "if:" not in audit
+    assert workflow.index("--python-advisories") < workflow.index(command) < workflow.index("run: npm ci ")
+
+
+def test_ci_runs_weekly_without_cancelling_push_verification():
+    workflow = (ROOT / ".github/workflows/verify.yml").read_text()
+    assert "on:\n  push:\n  pull_request:\n  schedule:\n    - cron: '27 0 * * 1'" in workflow
+    group, = [line for line in workflow.splitlines() if line.startswith("  group:")]
+    assert "${{ github.event_name }}" in group and "${{ github.ref }}" in group

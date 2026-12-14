@@ -69,7 +69,9 @@ describe('저장한 운동의 판본 선택', () => {
     const selected = await savedEdition(scene, older.id, undefined, [entry], url, signal);
     expect(selected.study.id).toBe(older.id);
     expect(selected.archived).toBe(entry.sha256);
-    expect(fetch).toHaveBeenCalledWith(new URL(entry.catalog, url), { signal, redirect: 'error' });
+    expect(fetch).toHaveBeenCalledWith(new URL(entry.catalog, url), {
+      signal: expect.any(AbortSignal), redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
+    });
     expect((await loadCatalog(selected.url, signal, entry.sha256)).archives).toBeUndefined();
   });
 

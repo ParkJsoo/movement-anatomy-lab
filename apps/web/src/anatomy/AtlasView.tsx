@@ -1,3 +1,4 @@
+import { digestOf, fetchAsset } from './assetFetch';
 import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
 import { meshPin, changePoint, obstructed } from './MeshPin';
 import { StillImage } from './StillImage';
@@ -95,24 +96,17 @@ export function AtlasView(props: Props) {
         canvas.setAttribute('role', 'img');
         container.appendChild(canvas);
       }
-      const load = async (file: string, integrity?: string) => {
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        signal.addEventListener('abort', cancel, { once:true });
-        const timer = window.setTimeout(cancel, integrity ? 20000 : 60000);
-        try {
-          const response = await fetch('/anatomy/' + file, { signal:controller.signal, integrity });
-          if (!response.ok) throw Error();
-          return await response.arrayBuffer();
-        } finally {
-          clearTimeout(timer);
-          signal.removeEventListener('abort', cancel);
-        }
+      const load = async (file: string, integrity: string, limit: number, timeout: number) => {
+        const bytes = await fetchAsset('/anatomy/' + file, signal, limit, timeout);
+        if (await digestOf(bytes, 'sri') !== integrity) throw Error();
+        return bytes;
       };
       // Injury scenes use only the original atlas and its fitted surfaces.
       loadingData = true;
-      const [buffer, extra] = await Promise.all([load('body.glb'),
-        latest.current.condition ? null : load('body-extra.glb', supplementIntegrity).catch(() => null)]);
+      const [buffer, extra] = await Promise.all([
+        load('body.glb', 'sha256-qQ5pjuoqoG5Ux0iLaQ5XWN9gKIXLh0P16AaczDKz4g8=', 18_936_524, 60_000),
+        latest.current.condition ? null : load('body-extra.glb', supplementIntegrity, 9_057_832, 20_000).catch(() => null),
+      ]);
       if (signal.aborted) return;
       const loader = new GLTFLoader();
       const data = await loader.parseAsync(buffer, '');

@@ -1,3 +1,6 @@
+import { assetGroup, assetJson, digestOf, fetchAsset } from './assetFetch';
+import reference from './calfReference.json';
+
 export type Layer = 'bones' | 'superficial' | 'deep' | 'tendons';
 export type Vec3 = [number, number, number];
 export interface Structure {
@@ -58,11 +61,11 @@ export function structureExplanation(structure: Surface) {
   if (structure.id === 'FJ3385') return '거골은 경골·비골과 발목 관절을 이루는 뼈입니다. 이 장면은 관절 연골·인대·개인별 관절축을 제공하지 않습니다.';
   return '오른쪽 다리의 구조입니다. 주변 관계를 정적 표면으로 탐색할 수 있습니다. 관절면·부착영역과 제작용 동작의 해부학 검수는 완료되지 않았습니다.';
 }
-export async function loadManifest(signal: AbortSignal, integrity?: string): Promise<Manifest> {
-  const base = '/anatomy/';
-  const response = await fetch(`${base}manifest.json`, { signal, integrity }).catch(() => null);
-  if (!response?.ok) throw new Error('자산 목록을 불러오지 못했습니다.');
-  const manifest = await response.json().catch(() => null) as Manifest;
+export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
+  const bytes = await fetchAsset('/anatomy/manifest.json', signal, 128 * 1024);
+  if (await digestOf(bytes, 'sri') !== reference.manifestIntegrity)
+    throw Error('자산 목록의 구조 참조·이름·표면 정보가 등록된 판본과 다릅니다.');
+  const manifest = assetJson(bytes) as Manifest;
   if (!manifest || manifest.schemaVersion !== 1 || manifest.assetVersion !== ASSET_VERSION || manifest.coordinates?.units !== 'mm' || manifest.coordinates?.upAxis !== 'Z' || !Array.isArray(manifest.structures) || !manifest.structures.length) throw new Error('지원하지 않는 자산 버전 또는 좌표계입니다.');
   const ids = new Set<string>();
   const positiveInteger = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
@@ -76,12 +79,21 @@ export async function loadManifest(signal: AbortSignal, integrity?: string): Pro
 
 export async function loadAsset(signal: AbortSignal): Promise<AnatomyAsset> {
   const manifest = await loadManifest(signal);
-  const meshes = await Promise.all(manifest.structures.map(async structure => {
-    const response = await fetch('/anatomy/' + structure.mesh, { signal });
-    if (!response.ok) throw new Error(`${structure.name.ko} 자산을 불러오지 못했습니다.`);
-    const data = await response.json() as MeshData;
-    if (!data || !Array.isArray(data.positions) || !Array.isArray(data.indices) || data.positions.length !== structure.vertexCount * 3 || data.indices.length !== structure.triangleCount * 3 || !data.positions.every(Number.isFinite) || !data.indices.every(i => Number.isInteger(i) && i >= 0 && i < structure.vertexCount)) throw new Error(`${structure.name.ko} 자산이 손상되었습니다.`);
-    return [structure.id, data] as const;
-  }));
-  return { manifest, meshes: new Map(meshes) };
+  return assetGroup(signal, async group => {
+    const meshes = new Map<string, MeshData>();
+    const queue = manifest.structures.values();
+    async function readSurfaces() {
+      for (const structure of queue) {
+        const bytes = await fetchAsset('/anatomy/' + structure.mesh, group, 256 * 1024);
+        if (await digestOf(bytes) !== structure.sha256)
+          throw Error('자산을 불러오지 못했습니다. 연결과 파일을 확인한 뒤 다시 시도하세요.');
+        group.throwIfAborted();
+        const data = assetJson(bytes) as MeshData;
+        if (!data || !Array.isArray(data.positions) || !Array.isArray(data.indices) || data.positions.length !== structure.vertexCount * 3 || data.indices.length !== structure.triangleCount * 3 || !data.positions.every(Number.isFinite) || !data.indices.every(i => Number.isInteger(i) && i >= 0 && i < structure.vertexCount)) throw new Error(`${structure.name.ko} 자산이 손상되었습니다.`);
+        meshes.set(structure.id, data);
+      }
+    }
+    await Promise.all(Array.from({ length: 6 }, readSurfaces));
+    return { manifest, meshes };
+  });
 }

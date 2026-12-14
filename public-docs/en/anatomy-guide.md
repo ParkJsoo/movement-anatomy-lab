@@ -108,7 +108,7 @@ If the first condition fails to load, retry or open the other condition from the
 
 The catalog is a [Study-format](../../apps/web/src/anatomy/motion.ts) `{ "version": 1, "studies": [...] }` document. Use the optional `bodyAreas` field to list the [area IDs](../../apps/web/src/anatomy/bodyAreas.ts) where an exercise appears. The optional `initialView` field accepts `front`, `back`, `side`, `above` or `oblique` per exercise. Try a front view for wrist deviation, a side view for seated knee extension and an overhead view for trunk rotation. Set `initialStructure` to the ID to highlight on opening. List structure IDs common to both clips in `frameStructures` to frame their full trajectories. Use **전체 맞춤** (Fit all) to see all structures.
 
-SHA-256 checks cover each clip manifest and the surface and frame files listed in it. Host the catalog and clips on the same server, and allow the web app via CORS if it is on another origin. Access the app over HTTPS or localhost.
+SHA-256 checks cover each clip manifest and the surface and frame files listed in it. Host the catalog and clips on the same server, and allow the web app via CORS if it is on another origin. Access the app over HTTPS or localhost. Use relative clip paths under the catalog directory. Redirects and paths outside it are rejected. The catalog limit is 2 MiB and the clip manifest limit is 1 MiB. Each transfer has a 60-second deadline by default, 180 seconds for individual clip files and 20 seconds for the supplemental atlas. On failure, check connectivity and file versions before retrying.
 
 ## Scene questions and the local model
 

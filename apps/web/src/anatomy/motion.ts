@@ -1,3 +1,4 @@
+import { assetGroup, assetJson, digestOf, fetchAsset } from './assetFetch';
 import { LAYERS, type Vec3 } from './content';
 import { LESSONS, type LessonLink } from './physiology';
 import { validBodyAreas, type BodyAreaId } from './bodyAreas';
@@ -156,17 +157,18 @@ const floatLayout = layoutPrefix + 'Float32 little-endian';
 // Keep floating-point samples within the original unscaled Int16 coordinate envelope.
 const maxCoordinateMm = 32768;
 
-function packUrl(base: URL, file: string): URL {
-  const url = new URL(file, base);
-  if (!['http:', 'https:'].includes(url.protocol) || url.origin !== base.origin || url.username || url.password)
-    throw new Error('클립은 카탈로그와 같은 서버에서 불러와야 합니다.');
-  return url;
+function checkCatalogUrl(url: URL) {
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || /[?#]/.test(url.href))
+    throw new Error('운동 목록의 주소를 확인해 주세요.');
 }
 
-async function fetchFile(url: URL, signal: AbortSignal) {
-  const response = await fetch(url, { signal, redirect: 'error' });
-  if (!response.ok) throw new Error('운동 장면 파일을 불러오지 못했습니다.');
-  return response;
+function packUrl(base: URL, file: string): URL {
+  checkCatalogUrl(base);
+  // Match the authoring tool's relative paths. Validate before URL
+  // normalization so dot segments, escapes and alternate separators fail.
+  if (file.split('/').some(part => !/^[\p{L}\p{N}_.-]+$/u.test(part) || part === '.' || part === '..'))
+    throw new Error('클립은 카탈로그 폴더 안의 상대 경로로 지정해야 합니다.');
+  return new URL(file, base);
 }
 
 export function parseCatalog(value: unknown): Study[] {
@@ -224,11 +226,12 @@ export function archiveCatalogs(value: unknown, base: URL) {
 }
 
 export async function loadCatalog(url: URL, signal: AbortSignal, expected?: string) {
-  const response = await fetchFile(packUrl(url, url.href), signal);
-  const data = expected || import.meta.env.VITE_SCENE_MODEL === '1' ? await response.arrayBuffer() : undefined;
-  const catalogSha256 = data && await digestOf(data);
+  checkCatalogUrl(url);
+  const data = await fetchAsset(url, signal, 2 * 1024 * 1024);
+  const catalogSha256 = expected || import.meta.env.VITE_SCENE_MODEL === '1' ? await digestOf(data) : undefined;
   if (expected && catalogSha256 !== expected) throw Error('보관 목록의 판본을 확인할 수 없습니다.');
-  const value: unknown = data ? JSON.parse(new TextDecoder().decode(data)) : await response.json();
+  signal.throwIfAborted();
+  const value = assetJson(data);
   const studies = parseCatalog(value);
   return {
     studies: catalogSha256 ? studies.map(study => ({ ...study, catalogSha256 })) : studies,
@@ -333,18 +336,13 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
   };
 }
 
-async function digestOf(data: ArrayBuffer) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
-    byte => byte.toString(16).padStart(2, '0')).join('');
-}
-
 async function openPack(source: MotionSource, catalogUrl: URL, signal: AbortSignal) {
   const url = packUrl(catalogUrl, source.manifest);
-  const decoder = new TextDecoder();
-  const manifestData = await (await fetchFile(url, signal)).arrayBuffer();
+  const manifestData = await fetchAsset(url, signal, 1024 * 1024);
   if (await digestOf(manifestData) !== source.manifestSha256)
     throw new Error('클립 목록에 고정된 파일 목록과 다릅니다.');
-  const manifest: unknown = JSON.parse(decoder.decode(manifestData));
+  signal.throwIfAborted();
+  const manifest = assetJson(manifestData);
   if (!isRecord(manifest) || !identity(manifest.identity) || !sameIdentity(source.identity, manifest.identity))
     throw new Error('목록에 고정된 클립 버전을 찾을 수 없습니다.');
   if (!isRecord(manifest.files)) throw new Error('클립의 파일 검증 정보가 없습니다.');
@@ -353,9 +351,10 @@ async function openPack(source: MotionSource, catalogUrl: URL, signal: AbortSign
     const entry = files[file];
     if (!isRecord(entry) || !hash(entry.sha256) || !positiveInt(entry.bytes) || entry.bytes > limit)
       throw new Error('클립의 파일 검증 정보가 올바르지 않습니다.');
-    const data = await (await fetchFile(packUrl(url, file), requestSignal)).arrayBuffer();
+    const data = await fetchAsset(packUrl(url, file), requestSignal, entry.bytes, 180_000);
     if (data.byteLength !== entry.bytes || await digestOf(data) !== entry.sha256)
       throw new Error('클립 파일이 등록된 버전과 다릅니다.');
+    requestSignal.throwIfAborted();
     return data;
   }
   return { manifest, files, verifiedFile };
@@ -371,8 +370,8 @@ export async function loadPreview(source: MotionSource, catalogUrl: URL, signal:
 }
 
 export async function loadStudyClips(study: Study, url: URL, signal: AbortSignal, target: 0 | 1 | 'both') {
-  const load = (index: 0 | 1) => loadMotion(study.clips[index], url, signal);
-  const clips: LoadedClips = target === 'both' ? await Promise.all([load(0), load(1)])
+  const load = (index: 0 | 1, request = signal) => loadMotion(study.clips[index], url, request);
+  const clips: LoadedClips = target === 'both' ? await assetGroup(signal, group => Promise.all([load(0, group), load(1, group)]))
     : target === 0 ? [await load(0)] : [undefined, await load(1)];
   signal.throwIfAborted();
   assertStudyStructureNotes(study, clips);
@@ -381,13 +380,12 @@ export async function loadStudyClips(study: Study, url: URL, signal: AbortSignal
 
 export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: AbortSignal): Promise<MotionClip> {
   const { manifest, files, verifiedFile } = await openPack(source, catalogUrl, signal);
-  const decoder = new TextDecoder();
-  const [mesh, samples] = await Promise.all([
-    verifiedFile('mesh.json', maxMeshBytes, signal),
-    verifiedFile('motion.bin', maxPackBytes, signal),
-  ]);
+  const [mesh, samples] = await assetGroup(signal, group => Promise.all([
+    verifiedFile('mesh.json', maxMeshBytes, group),
+    verifiedFile('motion.bin', maxPackBytes, group),
+  ]));
   signal.throwIfAborted();
-  const clip = decodeMotion(source, manifest, JSON.parse(decoder.decode(mesh)), samples);
+  const clip = decodeMotion(source, manifest, assetJson(mesh), samples);
   if (Object.hasOwn(files, 'phase-0.jpg')) {
     clip.loadStill = async (phase, requestSignal) => {
       if (!Number.isInteger(phase) || phase < 0 || phase >= source.starts.length) throw new Error('없는 단계입니다.');

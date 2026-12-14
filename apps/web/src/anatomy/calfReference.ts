@@ -1,3 +1,4 @@
+import { digestOf, fetchAsset } from './assetFetch';
 import { reviewedPack } from './reviewedPacks';
 import reference from './calfReference.json';
 import { loadManifest, type AnatomyAsset, type Manifest, type MeshData } from './content';
@@ -45,12 +46,14 @@ export function decodeCalf(manifest: Manifest, buffer: ArrayBuffer): CalfPair {
 }
 
 export async function loadCalf(signal: AbortSignal): Promise<CalfPair> {
-  const manifest = await loadManifest(signal, reference.manifestIntegrity);
+  const manifest = await loadManifest(signal);
   try {
-    const response = await fetch('/anatomy/calf-start.bin', { signal, integrity: reference.integrity });
-    if (!response.ok) throw Error();
-    return decodeCalf(manifest, await response.arrayBuffer());
+    const bytes = await fetchAsset('/anatomy/calf-start.bin', signal, reference.bytes);
+    if (await digestOf(bytes, 'sri') !== reference.integrity) throw Error();
+    signal.throwIfAborted();
+    return decodeCalf(manifest, bytes);
   } catch {
+    signal.throwIfAborted();
     throw Error('뒤꿈치 들기의 시작 자세를 불러오지 못했습니다. 파일과 연결을 확인해 주세요.');
   }
 }

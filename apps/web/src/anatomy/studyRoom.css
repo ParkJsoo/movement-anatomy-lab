@@ -236,3 +236,11 @@ body:has(.study-room.expanded), body:has(.favorite-list[open]) { overflow:hidden
     align-items:center; gap:8px;
   }
 }
+
+.squat-views { display:flex; gap:5px; flex-wrap:wrap; }
+.squat-views button { flex:1 0 auto; min-height:44px; font-weight:600; font-size:14px; color:var(--ink); background:#eef4ef; }
+.room-stage:not(:has(.anatomy-canvas[data-ready=true]:not([hidden]))) .squat-views { display:none; }
+@media(max-width:1020px) {
+  .room-transport .squat-views { order:1; margin-bottom:5px; }
+  .squat-views button { padding:6px; font-size:13px; }
+}

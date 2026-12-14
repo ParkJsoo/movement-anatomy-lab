@@ -58,6 +58,16 @@ Rotate the model and select a structure on it or with **구조 찾기** (Find a 
 
 Search the exercise list by name, alias (such as leg curl), body area or injury. For exercises indexed to the body map, search by structure in Korean, English or older terminology such as 상완이두근 or 대둔근. Exercises and injury topics appear separately. Exercise previews use phase images when provided by the catalog.
 
+### Comparing squat depths
+
+With compatible shallow and deep squat clips connected, open the [squat](http://127.0.0.1:5173/anatomy/studies?study=squat) and turn on **두 조건 비교** (compare both). Watch the descent from the side in **전체 자세** (full pose). At the bottom, switch between three views.
+
+- **큰볼기근** (gluteus maximus) follows the muscle from behind. At a fixed window size, both panels use the same scale throughout the cycle.
+- **무릎 앞** (front of the knee) centers the patella and shows the tendon above it and the ligament below.
+- **발 지지** (foot support) frames the heel and forefoot. The brown line marks the starting ground reference. It cannot tell you how pressure or load is distributed.
+
+All four buttons pause playback and keep the current frame and exercise conditions. They clear hiding, transparency and isolation and turn all layers back on. **전체 자세** also clears the selection.
+
 ## Direct joint controls
 
 **팔꿈치 직접 움직이기** (Move the right elbow) requires a compatible palm-up motion pack. Search for “biceps brachii” in the exercise list, select a supported right-side structure on the body map, or open elbow flexion in the player. Press **팔꿈치 직접 움직이기** or open `/anatomy/studies?joint=elbow`. The first clip must match the [manifest hash and identifiers](../../apps/web/src/anatomy/elbowPose.ts). You must provide the motion files separately.

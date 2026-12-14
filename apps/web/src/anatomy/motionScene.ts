@@ -1,3 +1,4 @@
+import { footAnchors, supportsSquatViews } from './squatViews';
 import { motionMuscleFact, type MuscleSurface } from './muscleFacts';
 import { selectionOnMap } from './structureLinks';
 import { validDisplay, type Display } from './surfaceDisplay';
@@ -15,7 +16,7 @@ export interface MotionScene {
   display?: Display;
   muscleReference?: string;
   camera: CameraState | null;
-  closeup?: { kind: 'joint' | 'selection'; ids: string[] };
+  closeup?: { kind: 'joint' | 'selection' | 'pelvis' | 'support'; ids: string[] };
 }
 
 export function muscleReference(atlasId: string | null | undefined, motion?: MuscleSurface) {
@@ -116,9 +117,25 @@ export function validateMotionScene(value: unknown, study: Study, clips: LoadedC
       scene.layers.includes(s.layer) && !scene.display?.hidden.includes(s.id)).map(s => s.id)));
     if (!camera || !Array.isArray(ids) || !ids.length || ids.length > shown.size ||
         new Set(ids).size !== ids.length || ids.some(id => !shown.has(id)) ||
-        (kind === 'selection' ? ids.length !== 1 || ids[0] !== scene.selected :
-         kind !== 'joint' || scene.isolated || ids.some(id => !study.focusStructures?.includes(id))))
+        !validFocus(kind, ids, scene, study, clips))
       throw new Error('저장한 확대 위치를 확인할 수 없습니다. 기존 장면은 보존됩니다.');
   }
   return scene;
+}
+
+function validFocus(kind: NonNullable<MotionScene['closeup']>['kind'], ids: string[], scene: MotionScene,
+  study: Study, clips: LoadedClips) {
+  switch (kind) {
+    case 'selection':
+      return ids.length === 1 && ids[0] === scene.selected;
+    case 'joint':
+      return !scene.isolated && ids.every(id => study.focusStructures?.includes(id));
+    case 'pelvis':
+      return supportsSquatViews(study, clips) && ids.length === 1 && ids[0] === 'FJ1418' && scene.selected === ids[0];
+    case 'support':
+      return supportsSquatViews(study, clips) && !scene.isolated && ids.length === footAnchors.length &&
+        footAnchors.every((id, i) => ids[i] === id) && !!scene.selected && ids.includes(scene.selected);
+    default:
+      return false;
+  }
 }

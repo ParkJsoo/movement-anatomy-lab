@@ -1,4 +1,5 @@
-import type { Study } from './motion';
+import { hipFraming, supportsSquatViews } from './squatViews';
+import type { MotionClip, Study } from './motion';
 import { describe, expect, it } from 'vitest';
 import { assertStudyStructureNotes, decodeMotion, matchingFrame, mergeBounds, parseCatalog, phaseForFrame } from './motion';
 import { muscleReference, motionStudyVersion, validateMotionScene } from './motionScene';
@@ -259,5 +260,59 @@ describe('운동 클립', () => {
     ] }, [a, b])).toThrow();
     expect(() => validateMotionScene({ ...scene, layers: ['bones'] }, study, [a, b])).toThrow();
     expect(() => validateMotionScene(scene, study, [a, { ...b, identity: { ...b.identity, explanation: 'updated' } }])).toThrow();
+  });
+});
+
+describe('스쿼트 관찰 시점', () => {
+  const study: Study = { id: 'squat', label: '스쿼트', region: '다리', observation: '두 깊이 비교', attributions,
+    focusStructures: ['FJ3381'], clips: [source, alternate],
+    phases: [{ label: '시작', explanation: '설명' }, { label: '하강', explanation: '설명' }] };
+  const mesh = [
+    ['FJ1418', 'superficial'], ['FJ3381', 'bones'], ['FJ3152', 'bones'], ['UM_quadricepsTendon', 'tendons'],
+    ['UM_ligament', 'ligaments'], ['FJ3360', 'bones'], ['FJ3192', 'bones'],
+  ].map(([id, sourceLayer]) => ({ ...topology[0], id, name: id, sourceLayer }));
+  const clip = (input: typeof source, offset: number): MotionClip => ({
+    ...decodeMotion(input, { ...manifest, identity: input.identity, supportReferenceMm: [[0,0,0], [1,0,0]] },
+      mesh, new ArrayBuffer(mesh.length * 2 * 3 * 3 * 2)),
+    writeWorldPositions(id, frame, out) {
+      expect(id).toBe('FJ1418');
+      const x = offset * frame;
+      out.set([x, 0, 0, x + 3, 0, 0, x, 4, 0]);
+    },
+  });
+  const a = clip(source, 0), b = clip(alternate, 9);
+  const scene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [a.identity, b.identity],
+    frame: 1, variant: 0, compare: true, selected: 'FJ3360', layers: ['bones', 'superficial'],
+    camera: { position: [0,0,40], target: [0,0,0] }, closeup: { kind: 'support', ids: ['FJ3360', 'FJ3192'] } };
+
+  it('두 조건에 지지선과 해당 층의 구조가 모두 있어야 부위별 보기를 제공한다', () => {
+    expect(supportsSquatViews(study, [a,b])).toBe(true);
+    expect(supportsSquatViews(study, [a])).toBe(false);
+    expect(supportsSquatViews(study, [a,{ ...b, supportReference: undefined }])).toBe(false);
+    expect(supportsSquatViews(study, [a,{ ...b, structures: b.structures.slice(1) }])).toBe(false);
+    expect(supportsSquatViews({ ...study, id: 'other' }, [a,b])).toBe(false);
+  });
+
+  it('큰볼기근의 비교 중심은 따라가고 배율은 가장 넓은 자세에 맞춘다', () => {
+    for (const variant of [0,1]) {
+      const boxes = hipFraming(study, [a,b], variant, true);
+      boxes.forEach(([lo, hi], frame) => {
+        expect((lo[0] + hi[0]) / 2).toBeCloseTo(frame ? 6 : 1.5);
+        expect(Math.hypot(...hi.map((v, i) => v - lo[i]))).toBeCloseTo(Math.hypot(12, 4));
+      });
+    }
+    const [lo, hi] = hipFraming(study, [a,b], 1, false)[1];
+    expect(Math.hypot(...hi.map((v, i) => v - lo[i]))).toBeCloseTo(5);
+  });
+
+  it('현재 보이는 구조와 일치하는 발 지지와 큰볼기근 확대만 복원한다', () => {
+    expect(validateMotionScene(scene, study, [a,b])).toEqual(scene);
+    const hip = { ...scene, selected: 'FJ1418', closeup: { kind: 'pelvis', ids: ['FJ1418'] } };
+    expect(validateMotionScene(hip, study, [a,b])).toEqual(hip);
+    for (const patch of [{ isolated: true }, { display: { hidden: ['FJ3192'], faded: [] } },
+      { closeup: { kind: 'support', ids: ['FJ3360', 'FJ3381'] } },
+      { closeup: { kind: 'pelvis', ids: ['FJ3360'] } }, { closeup: hip.closeup }])
+      expect(() => validateMotionScene({ ...scene, ...patch }, study, [a,b])).toThrow(/확대/);
+    expect(() => validateMotionScene(hip, study, [a,{ ...b, supportReference: undefined }])).toThrow(/확대/);
   });
 });

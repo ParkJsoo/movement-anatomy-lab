@@ -1,3 +1,4 @@
+import { footAnchors, hipFraming, squatViews, supportsSquatViews, type SquatTarget } from './squatViews';
 import { supportsWrist } from './wristPose';
 import { JointEntry } from './ElbowEntry';
 import { supportsElbow, supportsNeutral } from './elbowPose';
@@ -7,7 +8,7 @@ import { takeStudyReturn, selectionOnMap, linkedSelection, rememberVisit, previo
 import { atlasPath } from './atlas';
 import { ArrowLeft, Maximize, Minimize, Rotate3D, MousePointer2, MoveHorizontal, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { jointAnchors, sameOrbit, cameraLabel } from './closeup';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, assertStudyStructureNotes, loadMotion, matchingFrame, mergeBounds, phaseForFrame, type LoadedClips, type MotionClip, type Study } from './motion';
@@ -144,6 +145,9 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   const startView = study.initialView ?? (study.id === 'heel-raise' || study.id === 'squat' ? 'side' : 'back');
   const autoView = useRef<ViewPreset | null>(initial?.camera ? null : startView);
   const refs = [first, second] as const;
+  const [firstReady, setFirstReady] = useState(false);
+  const [secondReady, setSecondReady] = useState(false);
+  const paneReady = [firstReady, secondReady];
   const motionBounds = useMemo(() => clips.map(clip => clip.bounds).reduce(mergeBounds), [clips]);
   const frameBounds = useMemo(() => {
     if (!study.frameStructures) return;
@@ -152,6 +156,9 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     const framing = clips.flatMap(clip => clip.structures.filter(s => ids.has(s.id)));
     if (framing.some(s => layers.includes(s.layer) && !display.hidden.includes(s.id))) return framing.map(s => s.bounds).reduce(mergeBounds);
   }, [clips, study.frameStructures, selected, layers, display.hidden]);
+  const squat = supportsSquatViews(study, clips);
+  const hips = useMemo(() => squat ? hipFraming(study, clips, variant, compare) : undefined,
+    [squat, study, clips, variant, compare]);
   const master = clips[variant];
   const starts = study.clips[variant].starts;
   const lastFrame = master.frameCount - 1;
@@ -208,7 +215,22 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   type Closeup = NonNullable<MotionScene['closeup']>;
   const closeup = useRef<Closeup | null>(null);
   const restoringCloseup = useRef(!!initial?.closeup);
-  const rememberAngle = () => { camera.current = refs[variant].current?.camera() ?? camera.current; };
+  const livePane = paneReady[variant] ? variant : shown.find(index => paneReady[index]);
+  const currentCamera = () => livePane === undefined
+    ? camera.current
+    : refs[livePane].current?.camera() ?? camera.current;
+  const rememberAngle = () => { camera.current = currentCamera(); };
+  // Resize callbacks need the current pose without registering a new observer on every frame.
+  const onResize = useEffectEvent(() => {
+    if (closeup.current) {
+      frameCloseup(closeup.current, restoringCloseup.current);
+      restoringCloseup.current = false;
+    } else if (autoView.current) {
+      first.current?.view(autoView.current);
+      second.current?.view(autoView.current);
+      rememberAngle();
+    }
+  });
   useEffect(() => {
     // Refit automatic views to the changed pane. Restored and hand-positioned
     // cameras keep their saved positions.
@@ -219,16 +241,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     }
     // On the first notification preserve the restored distance, increasing
     // it only when this pane is narrower than the one saved.
-    const observer = new ResizeObserver(() => {
-      if (closeup.current) {
-        frameCloseup(closeup.current, restoringCloseup.current);
-        restoringCloseup.current = false;
-      }
-      else if (autoView.current) {
-        first.current?.view(autoView.current);
-        second.current?.view(autoView.current);
-      }
-    });
+    const observer = new ResizeObserver(onResize);
     if (viewers.current) observer.observe(viewers.current);
     return () => observer.disconnect();
   }, [compare, variant, expanded, frameBounds]);
@@ -258,10 +271,17 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   const setCamera = (preset: ViewPreset) => {
     if (preset === 'fit') closeup.current = null;
     autoView.current = closeup.current ? null : preset;
-    refs[variant].current?.view(preset);
+    // A lost WebGL context retains an old camera. Compute the preset in a live pane.
+    const primary = livePane;
+    if (primary === undefined) {
+      // Only a newly requested reset invalidates the last applied angle.
+      camera.current = null;
+      return;
+    }
+    refs[primary].current?.view(preset);
     if (closeup.current) frameCloseup(closeup.current);
-    rememberAngle();
-    if (camera.current) refs[1 - variant].current?.view(camera.current);
+    camera.current = refs[primary].current?.camera() ?? camera.current;
+    if (camera.current) refs[1 - primary].current?.view(camera.current);
   };
   useEffect(() => {
     if (jumpId) setCamera('fit');
@@ -278,12 +298,38 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
       });
     });
     const primary = visible.find(item => item.index === variant) ?? visible[0];
-    if (!primary) { closeup.current = null; return; }
+    // Surface bounds can be temporarily unavailable during context loss.
+    // Layer and selection changes below explicitly remove invalid targets.
     autoView.current = null;
     closeup.current = focus;
-    primary.viewer.focus(visible.map(item => item.box).reduce(mergeBounds), follow, kind === 'selection');
+    if (!primary) return;
+    let box = visible.map(item => item.box).reduce(mergeBounds);
+    if (kind === 'pelvis' && hips) box = hips[frame];
+    if (kind === 'support') {
+      for (const index of shown) {
+        for (const point of clips[index].supportReference ?? []) box = mergeBounds(box, [point, point]);
+      }
+    }
+    primary.viewer.focus(box, follow, kind === 'selection' || kind === 'pelvis');
     camera.current = primary.viewer.camera();
     if (camera.current) refs[1 - primary.index].current?.view(camera.current);
+  };
+  useEffect(() => {
+    if (!shown.some(index => paneReady[index])) return;
+    if (closeup.current) frameCloseup(closeup.current, true);
+    else if (autoView.current) setCamera(autoView.current);
+  }, [firstReady, secondReady]);
+  const inspectSquat = (target: SquatTarget) => {
+    setPlaying(false);
+    setIsolated(false);
+    setLayers(allLayers);
+    setDisplay(allSolid);
+    setSelected(target);
+    closeup.current = null;
+    setCamera(target === 'FJ1418' ? 'back' : 'side');
+    if (target === footAnchors[0]) frameCloseup({ kind: 'support', ids: [...footAnchors] });
+    else if (target) frameCloseup({ kind: target === 'FJ3381' ? 'joint' : 'pelvis', ids: [target] });
+    viewers.current?.scrollIntoView({ block: 'nearest' });
   };
   const zoom = (ids: string[], kind: Closeup['kind'] = 'selection') => {
     setPlaying(false);
@@ -299,7 +345,8 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     // tracking target, including when a layer or a variant removes it.
     const ids = isolated && selected ? [selected] : closeup.current.ids.filter(id =>
       !display.hidden.includes(id) && structures.some(s => s.id === id && layers.includes(s.layer)));
-    if (ids.length) frameCloseup({ids, kind: isolated ? 'selection' : closeup.current.kind});
+    const single = isolated || (closeup.current.kind === 'support' && ids.length === 1);
+    if (ids.length) frameCloseup({ids, kind: single ? 'selection' : closeup.current.kind});
     else {
       closeup.current = null;
       setCamera(startView);
@@ -307,14 +354,15 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   }, [isolated, display.hidden, layers, compare, variant]);
   useEffect(() => { closeup.current = initial?.closeup ?? null; }, [initial]);
   const reveal = (id: string) => {
-    if (shown.some(index => refs[index].current?.outsideView(id))) zoom([id]);
+    // Without a live frustum we cannot tell if a new selection is still visible.
+    if (livePane === undefined || shown.some(index => refs[index].current?.outsideView(id))) zoom([id]);
   };
   const snapshot = () => {
     const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [study.clips[0].identity, study.clips[1].identity],
         frame, variant, compare, selected, isolated, layers, muscleReference:muscleReference(atlasId,selection),
         ...(display.hidden.length || display.faded.length ? {
           display:{hidden:[...display.hidden].sort(), faded:[...display.faded].sort()},
-        } : {}), camera: refs[variant].current?.camera() ?? camera.current };
+        } : {}), camera: currentCamera() };
     if (scene.camera && closeup.current) scene.closeup = closeup.current;
     return validateMotionScene(scene, study, available);
   };
@@ -332,7 +380,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   const observation = step.structureNotes?.find(n => n.structureId === selection?.id)?.observation;
   const title = (scene: MotionScene) => [study.label, compare ? '두 조건 비교' : study.clips[variant].label,
     step.label, selection?.name, (frame + 1) + '프레임',
-    scene.closeup && (scene.closeup.kind === 'joint' ? '관절 확대' : '선택 구조 확대'),
+    scene.closeup && (scene.closeup.kind === 'joint' ? '관절 확대' : scene.closeup.kind === 'support' ? '발 지지' : scene.closeup.kind === 'pelvis' ? '골반 확대' : '선택 구조 확대'),
     scene.camera && cameraLabel(scene.camera)].filter(Boolean).join(' · ');
 
   useEffect(() => {
@@ -404,6 +452,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
             {shown.map(index => <section className="motion-view" key={index} aria-label={study.clips[index].label}>
               {compare && <h2>{study.clips[index].label}</h2>}
               <AnatomyViewer asset={clips[index]} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} frameBounds={frameBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
+                onReady={index === 0 ? setFirstReady : setSecondReady}
                 initialView={startView} display={display} showLabel={labels} layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
                 onCamera={angle => {
                   if (!camera.current || !sameOrbit(camera.current, angle)) closeup.current = null;
@@ -432,9 +481,12 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               <strong>{selection.name} · {MOTION_LAYERS[selection.layer]}</strong>
               <p>{observation ?? '구조와 표시층에서 상세 정보와 확대 기능을 확인하세요.'}</p>
             </div>}
+            {squat && <div className="squat-views" role="group" aria-label="스쿼트 부위별 보기">
+              {squatViews.map(({ label, target }) => <button key={label} onClick={() => inspectSquat(target)}>{label}</button>)}
+            </div>}
             <div className="motion-controls" aria-label="관찰 각도">
-              {study.focusStructures && <button disabled={isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds), 'joint')}>관절 확대</button>}
-              {viewPresets.map(([preset, label]) => <button key={preset} onClick={() => setCamera(preset)}>{label}</button>)}
+              {study.focusStructures && <button disabled={livePane === undefined || isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds), 'joint')}>관절 확대</button>}
+              {viewPresets.map(([preset, label]) => <button key={preset} disabled={livePane === undefined && preset !== 'fit'} onClick={() => setCamera(preset)}>{label}</button>)}
               <button aria-pressed={labels} onClick={() => setLabels(!labels)}><Tag size={16}/>이름표</button>
             </div>
             <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
@@ -450,7 +502,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
               setDisplay(next);
               if (selected && next.hidden.includes(selected)) clearSelection();
             }} atlasId={atlasId} leave={leaveScene} study={study} phase={phase} structures={structures} selection={selection} layers={layers}
-            isolated={isolated} pick={pick} clear={clearSelection} seek={i => seek(starts[i])} zoom={zoom}
+            isolated={isolated} pick={pick} clear={clearSelection} seek={i => seek(starts[i])} zoom={livePane === undefined ? undefined : zoom}
             bonesOnly={() => {
               setPlaying(false);
               setIsolated(false);

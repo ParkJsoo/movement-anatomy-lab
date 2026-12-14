@@ -9,7 +9,7 @@ interface Props {
   study: Study; phase: number; structures: MotionStructure[]; selection?: MotionStructure;
   layers: MotionLayer[]; isolated: boolean;
   pick: (id: string) => void; clear: () => void; seek: (index: number) => void;
-  zoom: (ids: string[]) => void; isolate: () => void; toggleLayer: (layer: MotionLayer) => void;
+  zoom?: (ids: string[]) => void; isolate: () => void; toggleLayer: (layer: MotionLayer) => void;
   reset: () => void;
   bonesOnly?: () => void;
 }
@@ -48,7 +48,7 @@ export function StructurePanel({ display, change, atlasId, leave, study, phase, 
       {(selection.layer === 'deep' || selection.layer === 'superficial') &&
         <MuscleAttachment id={atlasId} motion={selection} />}
       <div className="motion-controls">
-        <button onClick={() => zoom([selection.id])}>선택 구조 확대</button>
+        <button disabled={!zoom} onClick={() => zoom?.([selection.id])}>선택 구조 확대</button>
         <button aria-pressed={isolated} onClick={isolate}>선택만 보기</button>
         <button onClick={clear}>선택 해제</button>
       </div>

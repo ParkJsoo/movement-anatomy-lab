@@ -88,6 +88,8 @@ The [full-body explorer](http://127.0.0.1:5173/anatomy) and [detailed atlas](htt
 
 If you have compatible exercise data, set `VITE_ANATOMY_STUDIES_URL` to the [catalog URL](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) when starting the server.
 
+`npm --prefix apps/web run build` creates a static anatomy viewer. In `npm --prefix apps/web run preview`, the root route `/` opens the full-body explorer. The static build verifies the [bundled files](apps/web/static-files.json). Separate exercise catalogs, the VO₂ lab, typed questions and API forwarding are available only on the development server above. With Playwright Chromium installed, run `npm --prefix apps/web run test:static` to check the static viewer.
+
 ## Scope and limitations
 
 | Availability | Content and requirements |

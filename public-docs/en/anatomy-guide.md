@@ -96,6 +96,8 @@ Select a muscle and press **부착과 경로 보기** (Show attachments and path
 
 The demo catalog and clips are not distributed with this repository. Replace the example URL with the compatible catalog you host and start the web server from the repository root.
 
+Pass settings directly to the process starting the development server. The web app does not automatically load `.env` files. Use a trusted HTTPS URL, loopback HTTP URL or same-origin JSON path starting with `/`. Omit credentials, queries and fragments. All settings and files sent to the browser are readable.
+
 ```sh
 VITE_ANATOMY_STUDIES_URL=https://example.org/catalog.json npm --prefix apps/web run dev
 ```
@@ -127,6 +129,8 @@ Copy a link from **운동 단계 링크** (Exercise phase link) to open a confir
 If 3D is unavailable, the body map and calf view show fixed reference images, and the injury guides show an image for each step. Motion clips can optionally provide a representative pose for each phase. Place JPEG files starting at `phase-0.jpg` in phase order next to the clip manifest and list each file’s `bytes` and `sha256` under `files` in that manifest. Each image is limited to 2 MiB. Stills do not reflect camera or layer changes.
 
 **장면 저장** (Save scene) adds the current exercise, phase and frame to **즐겨찾기** (Favorites) in this browser with an automatic title. New entries also show the 3D viewing direction and any active joint or selection close-up. Use **선택 구조 확대** for a closer view of a small structure. Save during automatic framing to keep the same focus when changing direction after reopening. Manual zoom or pan ends tracking. Open or remove scenes from the list. Existing group links still work and the previous single save remains available separately. If the exercise, assets or explanations have changed, the viewer can open the matching saved edition from a [catalog archive](anatomy-authoring.md). If it cannot verify that edition, it preserves the save and explains why.
+
+On shared devices, remove favorites after use. Clear site data to remove all locally saved scenes. URLs and browser history can retain body regions, exercises, structures, injury topics or saved item identifiers.
 
 ## Clip format and phase notes
 

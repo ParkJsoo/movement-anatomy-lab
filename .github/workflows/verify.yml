@@ -45,6 +45,11 @@ jobs:
         working-directory: apps/web
         env:
           PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright
+      - name: 정적 뷰어의 파일과 네트워크 경계 검증
+        run: npm run test:static
+        working-directory: apps/web
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright
       - name: 실제 API와 브라우저 종단 검증
         shell: bash
         run: |

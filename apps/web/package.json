@@ -11,6 +11,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5173 --strictPort",
     "test": "vitest run",
+    "test:static": "node test-static.mjs",
     "test:e2e": "playwright test",
     "test:anatomy": "playwright test --config playwright.anatomy.config.ts"
   },

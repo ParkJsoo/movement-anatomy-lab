@@ -2,7 +2,7 @@
 
 [한국어](../ko/vo2.md) · [Movement Anatomy Lab](../../README.en.md)
 
-At `/`, compare how oxygen uptake (VO₂) responds to changes in a simulated workload. The web interface uses the Python API.
+At `/` on the development server, compare how oxygen uptake (VO₂) responds to changes in a simulated workload. The web interface uses the Python API.
 
 ## Python
 
@@ -27,7 +27,7 @@ npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 
-Open the [local interface](http://127.0.0.1:5173). With both servers running, new calculations work without internet access. Browser-only execution is not supported. If a port is occupied, leave that process running and choose another port: use `--port` for the API and, for example, `API_TARGET=http://127.0.0.1:8002 npm --prefix apps/web run dev -- --port 5174` for the web server.
+Open the [local interface](http://127.0.0.1:5173). With both servers running, new calculations work without internet access. Browser-only execution is not supported. If a port is occupied, leave that process running and choose another port: use `--port` for the API and, for example, `API_TARGET=http://127.0.0.1:8002 npm --prefix apps/web run dev -- --port 5174` for the web server. Set `API_TARGET` to a loopback HTTP origin without a path, query or credentials. The static build and preview have no API proxy.
 
 - Load the onset/recovery, response-speed comparison, or short-exercise example to replace the settings and calculate immediately. The short example exercises from 60–90 s and observes until 360 s. Its two conditions differ only in the on time constant.
 - Explore explanation steps and select a time. Switching to experiment mode preserves settings, selection and calculated results.

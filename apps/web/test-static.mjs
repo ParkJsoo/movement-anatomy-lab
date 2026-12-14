@@ -1,0 +1,83 @@
+// Exercise the actual build without a server, network access or a user profile.
+import { strict as assert } from 'node:assert';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+
+const root = new URL('./dist/', import.meta.url);
+const reference = JSON.parse(readFileSync(new URL('./static-files.json', import.meta.url)));
+const allowed = new Set();
+for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+  assert(!entry.isSymbolicLink(), 'Symbolic link in build');
+  if (entry.isDirectory()) continue;
+  const name = relative(fileURLToPath(root), entry.parentPath).split('\\').filter(Boolean).concat(entry.name).join('/');
+  if (Object.hasOwn(reference, name)) {
+    assert.equal(createHash('sha256').update(readFileSync(new URL(name, root))).digest('hex'), reference[name]);
+  } else {
+    assert(['index.html', 'third-party-licenses.txt'].includes(name) || /^assets\/[\w-]+-[\w-]{8}\.(js|css)$/.test(name),
+      'Unexpected output in static build');
+    if (name.endsWith('.js')) {
+      assert(!/\/v1\/|VITE_|127\.0\.0\.1|localhost|sourceMappingURL=/.test(readFileSync(new URL(name, root), 'utf8')),
+        'Static bundle includes a local API or configuration');
+    }
+  }
+  allowed.add('/' + name);
+}
+for (const file of [...Object.keys(reference), 'index.html', 'third-party-licenses.txt']) {
+  assert(allowed.has('/' + file), 'Incomplete static build');
+}
+
+const origin = 'https://viewer.invalid';
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+try {
+  for (const [width, height] of [[1280, 900], [820, 1100], [390, 844]]) {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1000, serviceWorkers: 'block' });
+    let blocked = 0;
+    let failed = false;
+    await context.exposeBinding('reportPolicyViolation', () => { blocked++; });
+    await context.addInitScript(() => {
+      window.addEventListener('securitypolicyviolation', () => window.reportPolicyViolation());
+    });
+    await context.routeWebSocket('**/*', socket => { blocked++; socket.close(); });
+    await context.route('**/*', async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const file = request.isNavigationRequest() ? '/index.html' : url.pathname;
+      if (url.origin !== origin || request.method() !== 'GET' || url.pathname.startsWith('/v1') || !allowed.has(file)) {
+        blocked++;
+        return route.abort();
+      }
+      if (file === '/anatomy/calf-start.bin' && !failed) {
+        failed = true;
+        return route.abort();
+      }
+      return route.fulfill({ path: fileURLToPath(new URL(file.slice(1), root)) });
+    });
+    const page = await context.newPage();
+    page.on('pageerror', () => blocked++);
+    const button = name => page.getByRole('button', { name });
+    await page.goto(origin + '/');
+    await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
+    await button('더 보기').click();
+    assert.equal(await page.getByText(/VO₂ 실험실/).count(), 0);
+    await button(/골반·하지 종아리/).click();
+    await button('자산 다시 시도').click();
+    await page.locator('[data-testid="anatomy-viewer"][data-ready="true"]').waitFor();
+    await button('정적 장면 저장').click();
+    await button('저장 장면 다시 열기').click();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const path of ['/anatomy/atlas', '/anatomy/studies', '/unknown']) {
+      await page.goto(origin + path);
+      if (path === '/anatomy/studies') await page.getByText('이 환경에 연결된 운동 장면이 없습니다.').waitFor();
+      else await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    assert(failed && blocked === 0, 'Unexpected request or application error');
+    await context.close();
+    console.log('Static viewer OK', width);
+  }
+} finally {
+  await browser.close();
+}

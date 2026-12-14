@@ -88,6 +88,8 @@ npm --prefix apps/web run dev
 
 호환 운동 자료가 있다면 서버를 시작할 때 `VITE_ANATOMY_STUDIES_URL`에 [카탈로그 주소](public-docs/ko/anatomy-guide.md#운동-카탈로그-연결)를 지정하세요.
 
+`npm --prefix apps/web run build`는 정적 해부 뷰어를 만듭니다. `npm --prefix apps/web run preview`로 확인할 때 `/`는 전신 탐색을 엽니다. 정적 빌드는 [기본 파일 목록](apps/web/static-files.json)의 판본을 확인하며 별도 운동 카탈로그, VO₂ 실험실, 직접 질문과 API 프록시를 포함하지 않습니다. 이 기능은 위 개발 서버에서 사용하세요. 설치한 Chromium으로 정적 화면을 검사하려면 `npm --prefix apps/web run test:static`을 실행하세요.
+
 ## 지원 범위와 한계
 
 | 제공 범위 | 콘텐츠와 조건 |

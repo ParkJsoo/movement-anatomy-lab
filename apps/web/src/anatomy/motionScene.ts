@@ -3,7 +3,7 @@ import { motionMuscleFact, type MuscleSurface } from './muscleFacts';
 import { selectionOnMap } from './structureLinks';
 import { validDisplay, type Display } from './surfaceDisplay';
 import type { Vec3 } from './content';
-import { archiveCatalogs, loadCatalog, MOTION_LAYERS, type MotionLayer, sameIdentity, type LoadedClips, type MotionIdentity, type Study } from './motion';
+import { archiveCatalogs, hasPair, loadCatalog, MOTION_LAYERS, type MotionLayer, sameIdentity, type LoadedClips, type MotionClip, type MotionIdentity, type Study } from './motion';
 import { PHYSIOLOGY_VERSION } from './physiology';
 import type { CameraState } from './scene';
 
@@ -89,22 +89,22 @@ export async function savedEdition(value: unknown, id: string, current: Study | 
 export function validateMotionScene(value: unknown, study: Study, clips: LoadedClips): MotionScene {
   if (!value || typeof value !== 'object') throw new Error('저장 장면의 형식이 올바르지 않습니다.');
   const scene = value as MotionScene;
-  if (!matchesEdition(scene, study) || !clips.every((clip, index) => sameIdentity(clip.identity, scene.clips[index])))
+  if (!matchesEdition(scene, study) || !clips.every((clip, index) => !clip || sameIdentity(clip.identity, scene.clips[index])))
     throw new Error(mismatch);
   const active = clips[scene.variant];
-  if ((scene.variant !== 0 && scene.variant !== 1) || !active || (scene.compare && clips.length !== 2) ||
+  if ((scene.variant !== 0 && scene.variant !== 1) || !active || (scene.compare && !hasPair(clips)) ||
     !Number.isInteger(scene.frame) || scene.frame < 0 || scene.frame >= active.frameCount || typeof scene.compare !== 'boolean' ||
     !Array.isArray(scene.layers) || new Set(scene.layers).size !== scene.layers.length ||
     !scene.layers.every(layer => Object.hasOwn(MOTION_LAYERS, layer)))
     throw new Error('저장한 시점 또는 표시 설정을 열 수 없습니다.');
   if ((scene.isolated !== undefined && typeof scene.isolated !== 'boolean') || (scene.isolated && scene.selected === null))
     throw new Error('저장한 구조 단독 보기 상태를 열 수 없습니다.');
-  const visible = scene.compare ? clips : [active];
+  const visible = scene.compare && hasPair(clips) ? clips : [active];
   if (scene.selected !== null && !visible.some(clip => clip.structures.some(
     structure => structure.id === scene.selected && scene.layers.includes(structure.layer))))
     throw new Error('저장한 구조가 현재 표시층에 없습니다.');
   if (scene.display !== undefined &&
-      !validDisplay(scene.display, new Set(clips.flatMap(clip => clip.structures.map(s => s.id))), scene.selected))
+      !validDisplay(scene.display, new Set(clips.flatMap(clip => clip?.structures.map(s => s.id) ?? [])), scene.selected))
     throw new Error('저장한 구조별 표시 설정이 현재 장면과 다릅니다.');
   if (scene.muscleReference !== undefined) {
     const id = scene.selected && selectionOnMap(study, clips, scene.compare ? [0,1] : [scene.variant], scene.selected);
@@ -123,14 +123,14 @@ export function validateMotionScene(value: unknown, study: Study, clips: LoadedC
       scene.layers.includes(s.layer) && !scene.display?.hidden.includes(s.id)).map(s => s.id)));
     if (!camera || !Array.isArray(ids) || !ids.length || ids.length > shown.size ||
         new Set(ids).size !== ids.length || ids.some(id => !shown.has(id)) ||
-        !validFocus(kind, ids, scene, study, clips))
+        !validFocus(kind, ids, scene, study, visible))
       throw new Error('저장한 확대 위치를 확인할 수 없습니다. 기존 장면은 보존됩니다.');
   }
   return scene;
 }
 
 function validFocus(kind: NonNullable<MotionScene['closeup']>['kind'], ids: string[], scene: MotionScene,
-  study: Study, clips: LoadedClips) {
+  study: Study, clips: MotionClip[]) {
   switch (kind) {
     case 'selection':
       return ids.length === 1 && ids[0] === scene.selected;

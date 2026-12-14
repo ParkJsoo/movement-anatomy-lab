@@ -102,6 +102,10 @@ VITE_ANATOMY_STUDIES_URL=https://example.org/catalog.json npm --prefix apps/web 
 
 Once the server starts, open `/anatomy/studies` to browse the connected catalog. The body-area index provides separate links for static exploration and motion scenes. The player compares two 3D clips by phase, supports structure selection, zoom and isolation as well as layer selection, and reopens scenes with the same content versions.
 
+When you open an exercise directly or follow a detailed map or phase link, the viewer loads 3D data for the selected condition first. Switching conditions, comparing the two, moving the wrist in both directions or checking a structure in the other condition for a question requires the remaining data. The viewer reuses verified data while the scene stays open.
+
+If the first condition fails to load, retry or open the other condition from the start. If a switch or comparison fails, retry or choose **취소** (Cancel) to return to your original pose and view. Saving a single condition requires no additional download. Reopening a saved scene verifies both conditions from the saved edition.
+
 The catalog is a [Study-format](../../apps/web/src/anatomy/motion.ts) `{ "version": 1, "studies": [...] }` document. Use the optional `bodyAreas` field to list the [area IDs](../../apps/web/src/anatomy/bodyAreas.ts) where an exercise appears. The optional `initialView` field accepts `front`, `back`, `side`, `above` or `oblique` per exercise. Try a front view for wrist deviation, a side view for seated knee extension and an overhead view for trunk rotation. Set `initialStructure` to the ID to highlight on opening. List structure IDs common to both clips in `frameStructures` to frame their full trajectories. Use **전체 맞춤** (Fit all) to see all structures.
 
 SHA-256 checks cover each clip manifest and the surface and frame files listed in it. Host the catalog and clips on the same server, and allow the web app via CORS if it is on another origin. Access the app over HTTPS or localhost.

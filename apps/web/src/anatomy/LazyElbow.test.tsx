@@ -76,3 +76,60 @@ it('모든 요청이 취소되면 전송을 중지하고 늦은 실패가 재시
   await expect(result.current.loadPair(new AbortController().signal)).resolves.toEqual([first,second]);
   expect(loadMotion).toHaveBeenCalledTimes(2);
 });
+
+it('두 번째 조건에서 시작한 질문은 첫 번째 파일을 검증하고 원래 순서로 재사용한다', async () => {
+  vi.stubEnv('VITE_SCENE_MODEL', '1');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ ...answer, variant: 0, structure: 'A' })));
+  vi.mocked(loadMotion).mockResolvedValueOnce(first);
+  function Player() {
+    const { clips, loadPair } = useStudyClips(study, catalog, [undefined, second], vi.fn());
+    return <SceneQuestions study={study} clips={clips} loadPair={loadPair} variant={1} phase={0}
+      selected={null} compare={false} pause={vi.fn()} go={vi.fn()} />;
+  }
+  render(<Player />);
+  fireEvent.click(screen.getByText('이 장면에 질문하기'));
+  fireEvent.change(screen.getByLabelText('직접 질문'), { target: { value: '손바닥 위에서 자뼈는?' } });
+  fireEvent.click(screen.getByRole('button', { name: '질문하기' }));
+  expect(await screen.findByRole('button', { name: /장면 열기 · 손바닥 위 · 시작 · 자뼈/ })).toBeVisible();
+  expect(loadMotion).toHaveBeenCalledTimes(1);
+  expect(loadMotion).toHaveBeenCalledWith(study.clips[0], catalog, expect.any(AbortSignal));
+});
+
+it('두 번째 조건에서 첫 자료의 구조 검증이 실패해도 원래 클립을 유지한다', async () => {
+  const wrong = { ...first, structures: [{ ...first.structures[0], id: 'B', layer: 'deep' as const }] };
+  vi.mocked(loadMotion).mockResolvedValueOnce(wrong).mockResolvedValueOnce(first);
+  const { result } = renderHook(() => useStudyClips(study, catalog, [undefined, second], vi.fn()));
+  await expect(result.current.loadPair(new AbortController().signal)).rejects.toThrow(/표시층/);
+  expect(result.current.clips).toEqual([undefined, second]);
+  await act(async () => {
+    await expect(result.current.loadPair(new AbortController().signal)).resolves.toEqual([first, second]);
+  });
+  expect(result.current.clips).toEqual([first, second]);
+});
+
+it('다른 조건의 단계 답변에서도 현재 선택한 구조의 관찰과 출처를 처음부터 확인한다', async () => {
+  vi.stubEnv('VITE_SCENE_MODEL', '1');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ kind: 'phase', phase: 0, variant: 1, move: true })));
+  const noted: Study = {
+    ...study,
+    phases: [{ ...study.phases[0], structureNotes: [{ structureId: 'A', anatomy: '공통 위치',
+      observation: '비교 관찰', reference: { label: '공통 출처', url: 'https://example.com' } }] }],
+    clips: [study.clips[0], { ...study.clips[1], guide: { observation: '엄지 위',
+      phases: [{ label: '시작', explanation: '시작 자세', observations: { A: '엄지 위 자뼈 관찰' } }] } }],
+  };
+  vi.mocked(loadMotion).mockResolvedValueOnce(first);
+  const go = vi.fn();
+  function Player() {
+    const { clips, loadPair } = useStudyClips(noted, catalog, [first], vi.fn());
+    return <SceneQuestions study={noted} clips={clips} loadPair={loadPair} variant={0} phase={0}
+      selected="A" compare={false} pause={vi.fn()} go={go} />;
+  }
+  render(<Player />);
+  fireEvent.click(screen.getByText('이 장면에 질문하기'));
+  fireEvent.change(screen.getByLabelText('직접 질문'), { target: { value: '엄지 위 시작으로 이동' } });
+  fireEvent.click(screen.getByRole('button', { name: '질문하기' }));
+  expect(await screen.findByText('엄지 위 자뼈 관찰')).toBeVisible();
+  fireEvent.click(screen.getByText('일반 해부와 출처'));
+  expect(screen.getByRole('link', { name: /공통 출처/ })).toHaveAttribute('href', 'https://example.com');
+  expect(go).not.toHaveBeenCalled();
+});

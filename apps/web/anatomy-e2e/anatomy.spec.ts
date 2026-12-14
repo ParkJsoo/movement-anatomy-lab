@@ -450,6 +450,7 @@ test('지도에서 손목 두 운동을 찾고 운동과 지도를 왕복해 비
   const select = page.getByLabel('구조 찾기',{exact:true});
   await expect(select).toHaveValue('FJ1489');
   await page.getByRole('button',{name:'두 조건 비교'}).click();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
   await page.getByRole('slider').press('ArrowRight');
   await expect(page.getByRole('slider')).toHaveValue('1');
   const labels = page.getByRole('button',{name:'이름표', exact:true});

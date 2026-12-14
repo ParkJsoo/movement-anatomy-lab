@@ -1,5 +1,5 @@
 import type { Vec3 } from './content';
-import { matchingFrame, mergeBounds, type Bounds, type MotionClip, type Study } from './motion';
+import { clipAt, matchingFrame, mergeBounds, type Bounds, type LoadedClips, type MotionClip, type Study } from './motion';
 
 // The two ends of the foot are distinct from the virtual ground reference.
 export const footAnchors = ['FJ3360', 'FJ3192'] as const;
@@ -12,7 +12,7 @@ export const squatViews = [
 export type SquatTarget = typeof squatViews[number]['target'];
 
 export function supportsSquatViews(study: Study, clips: MotionClip[]) {
-  if (study.id !== 'squat' || clips.length !== 2 || !study.focusStructures?.includes('FJ3381')) return false;
+  if (study.id !== 'squat' || !clips.length || !study.focusStructures?.includes('FJ3381')) return false;
   return clips.every(clip => {
     const has = (id: string, layer: string) => clip.structures.some(s => s.id === id && s.layer === layer);
     return clip.supportReference && footAnchors.every(id => has(id, 'bones')) &&
@@ -23,10 +23,10 @@ export function supportsSquatViews(study: Study, clips: MotionClip[]) {
 
 // Frame the widest synchronized pair once. A running maximum leaves the
 // muscle smaller on the way up than it was at the same pose on the way down.
-export function hipFraming(study: Study, clips: MotionClip[], variant: number, compare: boolean) {
-  const master = clips[variant];
+export function hipFraming(study: Study, clips: LoadedClips, variant: number, compare: boolean) {
+  const master = clipAt(clips, variant);
   const inputs = (compare ? [0, 1] : [variant]).map(index => {
-    const clip = clips[index];
+    const clip = clipAt(clips, index);
     const muscle = clip.structures.find(s => s.id === 'FJ1418')!;
     return { index, clip, xyz: new Float32Array(muscle.count * 3) };
   });

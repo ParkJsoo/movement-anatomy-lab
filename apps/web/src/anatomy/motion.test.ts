@@ -312,9 +312,10 @@ describe('스쿼트 관찰 시점', () => {
     frame: 1, variant: 0, compare: true, selected: 'FJ3360', layers: ['bones', 'superficial'],
     camera: { position: [0,0,40], target: [0,0,0] }, closeup: { kind: 'support', ids: ['FJ3360', 'FJ3192'] } };
 
-  it('두 조건에 지지선과 해당 층의 구조가 모두 있어야 부위별 보기를 제공한다', () => {
+  it('보이는 모든 조건에 지지선과 해당 층의 구조가 있어야 부위별 보기를 제공한다', () => {
     expect(supportsSquatViews(study, [a,b])).toBe(true);
-    expect(supportsSquatViews(study, [a])).toBe(false);
+    expect(supportsSquatViews(study, [a])).toBe(true);
+    expect(supportsSquatViews(study, [])).toBe(false);
     expect(supportsSquatViews(study, [a,{ ...b, supportReference: undefined }])).toBe(false);
     expect(supportsSquatViews(study, [a,{ ...b, structures: b.structures.slice(1) }])).toBe(false);
     expect(supportsSquatViews({ ...study, id: 'other' }, [a,b])).toBe(false);
@@ -334,6 +335,13 @@ describe('스쿼트 관찰 시점', () => {
 
   it('현재 보이는 구조와 일치하는 발 지지와 큰볼기근 확대만 복원한다', () => {
     expect(validateMotionScene(scene, study, [a,b])).toEqual(scene);
+    const secondOnly = { ...scene, variant: 1, compare: false };
+    expect(validateMotionScene(secondOnly, study, [undefined, b])).toEqual(secondOnly);
+    expect(() => validateMotionScene(scene, study, [undefined, b])).toThrow();
+    expect(() => validateMotionScene({ ...scene, variant: 1 }, study, [undefined, b])).toThrow();
+    expect(() => validateMotionScene(secondOnly, study, [undefined, a])).toThrow(/버전/);
+    expect(() => validateMotionScene(secondOnly, study, [a])).toThrow();
+    expect(hipFraming(study, [undefined, b], 1, false)).toEqual(hipFraming(study, [a, b], 1, false));
     const hip = { ...scene, selected: 'FJ1418', closeup: { kind: 'pelvis', ids: ['FJ1418'] } };
     expect(validateMotionScene(hip, study, [a,b])).toEqual(hip);
     for (const patch of [{ isolated: true }, { display: { hidden: ['FJ3192'], faded: [] } },

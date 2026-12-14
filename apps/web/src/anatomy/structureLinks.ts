@@ -1,4 +1,4 @@
-import type { LoadedClips, MotionClip, MotionSource, Study } from './motion';
+import type { LoadedClips, MotionSource, Study } from './motion';
 import aliases from './atlasAliases.json';
 
 const counterparts = new Map(Object.entries(aliases));
@@ -17,9 +17,9 @@ export function atlasFor(source: MotionSource, motionId: string) {
   return Object.entries(links(source) ?? {}).find(([, id]) => id === motionId)?.[0];
 }
 
-export function selectionOnMap(study: Study, clips: MotionClip[], shown: readonly number[], selected: string) {
+export function selectionOnMap(study: Study, clips: LoadedClips, shown: readonly number[], selected: string) {
   for (const i of shown) {
-    if (!clips[i].structures.some(item => item.id === selected)) continue;
+    if (!clips[i]?.structures.some(item => item.id === selected)) continue;
     const atlasId = atlasFor(study.clips[i], selected);
     if (atlasId) return atlasId;
   }
@@ -38,7 +38,7 @@ export function studiesFor(studies: Study[], atlasId: string) {
   });
 }
 
-export function linkedSelection(study: Study, clips: LoadedClips, params: URLSearchParams) {
+export function linkedTarget(study: Study, params: URLSearchParams) {
   if (!params.has('structure') && !params.has('variant')) return;
   const atlasId = params.get('structure') ?? '';
   const variant = ([0,1] as const).filter(v => study.clips[v].manifestSha256 === params.get('variant'));
@@ -46,11 +46,17 @@ export function linkedSelection(study: Study, clips: LoadedClips, params: URLSea
     const index = variant[0];
     const map = links(study.clips[index]);
     if (map && Object.hasOwn(map, atlasId)) {
-      const selected = map[atlasId];
-      if (clips[index]?.structures.some(item => item.id === selected)) return { variant:index, selected };
+      return { variant:index, selected:map[atlasId] };
     }
   }
   throw Error('선택한 구조를 이 운동 판본에서 확인할 수 없습니다. 상세 지도에서 다시 선택하세요.');
+}
+
+export function linkedSelection(study: Study, clips: LoadedClips, params: URLSearchParams) {
+  const link = linkedTarget(study, params);
+  if (link && !clips[link.variant]?.structures.some(item => item.id === link.selected))
+    throw Error('선택한 구조를 이 운동 판본에서 확인할 수 없습니다. 상세 지도에서 다시 선택하세요.');
+  return link;
 }
 
 // Keep view state on the originating browser history entry only. Never

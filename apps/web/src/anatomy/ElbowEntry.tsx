@@ -18,7 +18,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowLeftRight, Hand, Minus, Plus, RotateCcw } from 'lucide-react';
 import { createElbowPose, supportsElbow, supportsNeutral, type ElbowPose } from './elbowPose';
 import { elbowViewport, type Direction, type JointView, type Overlay, type View } from './elbowViewport';
-import { loadMotion, type MotionClip, type Study } from './motion';
+import { loadMotion, matchingFrame, type ClipPair, type MotionClip, type Study } from './motion';
 import { atlasFor } from './structureLinks';
 import './elbow.css';
 
@@ -66,7 +66,7 @@ function turnControl(turn:ReturnType<typeof createForearmTurn>):ExtraPath {
 }
 
 type Model = {
-  asset:Pick<MotionClip,'structures'|'identity'>;
+  asset:Pick<MotionClip,'structures'|'identity'|'frameCount'>;
   pose:ElbowPose|WristPath;
   extra?:ExtraPath;
   arm?:ReturnType<typeof createHandPose>;
@@ -78,6 +78,7 @@ interface Entry {
   visit?: { open: boolean; enter: () => void; close: () => void };
   fromRegion?:boolean;
   preview?:ReactNode; explore?:boolean; resume?:ExplorePose; onPose?:(pose:ExplorePose)=>void;
+  loadPair?:(signal:AbortSignal)=>Promise<ClipPair>;
   study:Study; url?:URL; clip?:MotionClip; second?:MotionClip; frame?:number; selected?:string | null;
   pause?:()=>void; onReturn?:()=>void; other?:boolean; autoOpen?:boolean; startReach?:boolean;
 }
@@ -117,7 +118,7 @@ export function JointEntry(props:Entry) {
   </>;
 }
 
-function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second}:Entry & {close:()=>void; cache:Cache}) {
+function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second,loadPair}:Entry & {close:()=>void; cache:Cache}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,setError] = useState('');
   const [attempt,retry] = useState(0);
@@ -170,24 +171,24 @@ function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startRea
       const found = models[target];
       if (found) { setModel(found); return; }
       if (hand) {
-        // Motion playback uses both verified clips. A direct link verifies
-        // both before enabling drag across their shared neutral surface.
-        const [flex,extend]=await Promise.all([
+        // Only enable bidirectional drag after verifying both sides.
+        const [flex,extend]=loadPair ? await loadPair(signal) : await Promise.all([
           clip ?? loadMotion(study.clips[0],url!,signal),
           second ?? loadMotion(study.clips[1],url!,signal),
         ]);
         if (signal.aborted) return;
         const pose=wristPath(createWristPose(flex),createWristPose(extend));
-        const ready:Model={asset:{structures:flex.structures,identity:flex.identity},pose,index:0,
+        const ready:Model={asset:{structures:flex.structures,identity:flex.identity,frameCount:flex.frameCount},pose,index:0,
           extra:{kind:'deviation',...createDeviation(flex)}};
         models[0]=ready;
         setModel(ready);
         return;
       }
-      const asset = (target ? second : clip) ?? await loadMotion(study.clips[target],url!,signal);
+      const asset = (target ? second : clip) ?? (loadPair
+        ? (await loadPair(signal))[target] : await loadMotion(study.clips[target],url!,signal));
       if (signal.aborted) return;
       const pose=createElbowPose(asset);
-      const ready:Model = {asset:{structures:asset.structures,identity:asset.identity},pose,index:target,
+      const ready:Model = {asset:{structures:asset.structures,identity:asset.identity,frameCount:asset.frameCount},pose,index:target,
         arm:target===0 ? createHandPose(asset,pose) : undefined,
         extra:target===0 ? turnControl(createForearmTurn(asset)) : undefined};
       models[target] = ready;
@@ -198,12 +199,16 @@ function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startRea
       controller.abort();
     });
     return ()=>controller.abort();
-  },[clip,second,study,url,attempt,target,hand]);
+  },[clip,second,study,url,attempt,target,hand,loadPair]);
   function leave() {
     // Consume a direct link synchronously, before search can unmount the entry.
     dialog.current?.close();
     close();
   }
+  // A legacy elbow edition may allow direct input only on its first clip.
+  const inputFrame = other && !both && !hand && second && model
+    ? matchingFrame(study.clips[1].starts, second.frameCount, study.clips[0].starts, model.asset.frameCount, frame)
+    : frame;
   // A visit can restore the palm-up flexion pose only. Never treat a
   // forearm turn, wrist or linked hand target as an elbow angle.
   const saved=exploreArm && model?.index===0 && !active && resume &&
@@ -241,7 +246,7 @@ function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startRea
         {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div>}
     {model && <JointStudio {...model} explorer={exploreArm ? {modes,credits,onPose} : undefined}
       compare={compare && !!loadAvailable} alternate={active && !linked} linked={linked}
-      initial={saved ? saved.angle : loadLink && !hand ? 40 : model.pose.angleAt(frame,other ? 1 : 0)}
+      initial={saved ? saved.angle : loadLink && !hand ? 40 : model.pose.angleAt(inputFrame,other ? 1 : 0)}
       selected={saved ? saved.selected : selected} />}
     {!exploreArm && credits}
   </dialog>;

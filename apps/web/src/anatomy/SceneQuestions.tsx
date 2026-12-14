@@ -97,7 +97,10 @@ export function SceneQuestions({ study, clips, loadPair, variant, phase, selecte
       if (!result.ok) throw new Error();
       const value = await result.json();
       controller.signal.throwIfAborted();
-      const available = value?.kind === 'structure' && value.variant === 1 && !clips[1] && loadPair
+      // A phase answer also describes the selected structure if it exists on that side.
+      const needsStructure = value?.kind === 'structure' || (value?.kind === 'phase' && selected &&
+        Number.isInteger(value.phase) && study.phases[value.phase]?.structureNotes?.some(note => note.structureId === selected));
+      const available = needsStructure && (value.variant === 0 || value.variant === 1) && !clips[value.variant] && loadPair
         ? await loadPair(controller.signal) : clips;
       const answer = readAnswer(value, study, available);
       if (pending.current === controller && !controller.signal.aborted) setResponse({ key, answer, local: true });

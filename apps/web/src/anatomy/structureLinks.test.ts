@@ -67,3 +67,10 @@ it('서로 다른 자산에서 복장뼈몸통과 칼돌기를 각각 연결하�
   expect(atlasFor(paired,'Z_xiphoidProcess')).toBe('FJ3153');
   expect(atlasFor(source('a',{FJ3153:'Z_sternumBody'}),'Z_sternumBody')).toBeUndefined();
 });
+
+it('두 번째 조건만 받아도 원래 지도 색인과 실제 표면을 함께 확인한다', () => {
+  const [link] = studiesFor([study], 'FJ1489');
+  expect(linkedSelection(study, [undefined, clips[1]], link.params)).toEqual({ variant: 1, selected: 'FJ1489' });
+  expect(selectionOnMap(study, [undefined, clips[1]], [1], 'FJ1489')).toBe('FJ1489');
+  expect(() => linkedSelection(study, [undefined, clips[0]], link.params)).toThrow(/구조/);
+});

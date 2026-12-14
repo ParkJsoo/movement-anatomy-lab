@@ -16,6 +16,7 @@ for (const [study, first, second, id, current, other] of cases) {
     await page.goto('/anatomy/studies?study=' + study);
     await page.locator('.motion-view [data-ready=true]').first().waitFor();
     await button(first).click();
+    await expect(button(first)).toHaveAttribute('aria-pressed', 'true');
     await phase.selectOption('1');
     await page.getByLabel('구조 찾기', { exact: true }).selectOption(id);
     await expect(note).toContainText(current);

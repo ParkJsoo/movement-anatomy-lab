@@ -48,13 +48,13 @@ test('확대 중 선택을 바꾸면 격리와 자세 전환 뒤에도 새 구�
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
   const picker = page.getByLabel('구조 찾기');
   await page.locator('.motion-view [data-ready=true]').waitFor();
-  const wide = await distance(page);
   await picker.selectOption('FJ3381');
   await click('선택 구조 확대');
   await picker.selectOption('FJ3387');
   await click('선택만 보기');
   await click('최저점');
   await click('깊은 스쿼트');
+  await expect(page.getByRole('button', { name: '깊은 스쿼트' })).toHaveAttribute('aria-pressed', 'true');
   const marker = page.locator('.motion-view .mesh-pin:not(.pin-covered):visible i');
   await expect(marker).toBeVisible();
   await expect.poll(() => marker.evaluate(line => {
@@ -64,7 +64,11 @@ test('확대 중 선택을 바꾸면 격리와 자세 전환 뒤에도 새 구�
   await click('이 구조 숨기기');
   await expect(picker).toHaveValue('');
   await click('시작');
-  expect(await distance(page)).toBeCloseTo(wide, 4);
+  // Each condition fits its own full trajectory. Compare with the same deep squat.
+  const afterHide = await distance(page);
+  await click('전체 자세');
+  const wide = await distance(page);
+  expect(afterHide).toBeCloseTo(wide, 4);
   await click('관절 확대');
   await page.getByRole('checkbox', { name: '뼈', exact: true }).uncheck();
   expect(await distance(page)).toBeCloseTo(wide, 4);

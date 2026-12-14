@@ -47,7 +47,19 @@ export interface MotionClip {
   loadStill?: (phase: number, signal: AbortSignal) => Promise<Blob>;
   writeWorldPositions: (id: string, frame: number, output: Float32Array) => void;
 }
-export type LoadedClips = [MotionClip] | [MotionClip, MotionClip];
+export type ClipPair = [MotionClip, MotionClip];
+// Keep catalog indices even when a link opens only the second condition.
+export type LoadedClips = [MotionClip] | [undefined, MotionClip] | ClipPair;
+
+export function hasPair(clips: LoadedClips): clips is ClipPair {
+  return !!clips[0] && !!clips[1];
+}
+
+export function clipAt(clips: LoadedClips, index: number) {
+  const clip = clips[index];
+  if (!clip) throw new Error('요청한 운동 조건을 아직 불러오지 못했습니다.');
+  return clip;
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -105,18 +117,21 @@ function validGuide(value: unknown, phases: Study['phases']) {
 }
 
 export function assertStudyStructureNotes(study: Study, clips: LoadedClips) {
-  const layers = new Map(clips[0].structures.map(s => [s.id, s.layer]));
-  if (clips[1]?.structures.some(s => layers.has(s.id) && layers.get(s.id) !== s.layer))
-    throw new Error('두 장면에서 같은 구조의 표시층이 다릅니다.');
   const required = [...(study.focusStructures ?? []), ...(study.frameStructures ?? [])];
   if (study.initialStructure) required.push(study.initialStructure);
-  if (required.some(id => clips.some(clip => !clip.structures.some(item => item.id === id))))
-    throw new Error('확대할 구조가 두 운동 장면에 모두 있어야 합니다.');
   clips.forEach((clip, index) => {
+    if (!clip) return;
     const ids = new Set(clip.structures.map(s => s.id));
+    if (required.some(id => !ids.has(id)))
+      throw new Error('확대할 구조가 두 운동 장면에 모두 있어야 합니다.');
     if (study.clips[index].guide?.phases.some(p => Object.keys(p.observations ?? {}).some(id => !ids.has(id))))
       throw new Error('조건별 설명이 해당 장면에 없는 구조를 가리킵니다.');
   });
+  // A shared note may refer to a surface unique to the other clip.
+  if (!hasPair(clips)) return;
+  const layers = new Map(clips[0].structures.map(s => [s.id, s.layer]));
+  if (clips[1].structures.some(s => layers.has(s.id) && layers.get(s.id) !== s.layer))
+    throw new Error('두 장면에서 같은 구조의 표시층이 다릅니다.');
   if (!study.phases.some(phase => phase.structureNotes?.length)) return;
   const ids = new Set(clips.flatMap(clip => clip.structures.map(structure => structure.id)));
   for (const phase of study.phases) {
@@ -333,6 +348,15 @@ export async function loadPreview(source: MotionSource, catalogUrl: URL, signal:
   return new Blob([data], { type: 'image/jpeg' });
 }
 
+export async function loadStudyClips(study: Study, url: URL, signal: AbortSignal, target: 0 | 1 | 'both') {
+  const load = (index: 0 | 1) => loadMotion(study.clips[index], url, signal);
+  const clips: LoadedClips = target === 'both' ? await Promise.all([load(0), load(1)])
+    : target === 0 ? [await load(0)] : [undefined, await load(1)];
+  signal.throwIfAborted();
+  assertStudyStructureNotes(study, clips);
+  return clips;
+}
+
 export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: AbortSignal): Promise<MotionClip> {
   const { manifest, files, verifiedFile } = await openPack(source, catalogUrl, signal);
   const decoder = new TextDecoder();
@@ -340,6 +364,7 @@ export async function loadMotion(source: MotionSource, catalogUrl: URL, signal: 
     verifiedFile('mesh.json', maxMeshBytes, signal),
     verifiedFile('motion.bin', maxPackBytes, signal),
   ]);
+  signal.throwIfAborted();
   const clip = decodeMotion(source, manifest, JSON.parse(decoder.decode(mesh)), samples);
   if (Object.hasOwn(files, 'phase-0.jpg')) {
     clip.loadStill = async (phase, requestSignal) => {

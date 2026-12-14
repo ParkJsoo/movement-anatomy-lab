@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { assertStudyStructureNotes, loadMotion, type LoadedClips, type MotionClip, type Study } from './motion';
+import { assertStudyStructureNotes, hasPair, loadMotion, type ClipPair, type LoadedClips, type Study } from './motion';
 import { errorMessage } from './useStudies';
 
-type Show = (ready: MotionClip[]) => void;
-type Transfer = { controller: AbortController; pair: Promise<LoadedClips>; users: number };
+type Show = (ready: LoadedClips) => void;
+type Transfer = { controller: AbortController; pair: Promise<ClipPair>; users: number };
 
 // Keep the original scene mounted while validating the other condition. A
 // modal prevents edits to the frame, selection or camera behind a pending jump.
@@ -15,17 +15,18 @@ export function useStudyClips(study: Study, url: URL, initial: LoadedClips, paus
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController | null>(null);
   const transfer = useRef<Transfer | null>(null);
-  const first = clips[0];
+  const missing = initial[0] ? 1 : 0;
 
-  // The question panel and the condition switch may ask for the same file
+  // Questions, direct manipulation and comparison may ask for the same file
   // concurrently. Only the last cancellation should stop the shared fetch.
-  const loadPair = useCallback(async (signal: AbortSignal) => {
+  const loadPair = useCallback(async (signal: AbortSignal): Promise<ClipPair> => {
     signal.throwIfAborted();
+    if (hasPair(initial)) return initial;
     if (!transfer.current) {
       const controller = new AbortController();
-      const pair = loadMotion(study.clips[1], url, controller.signal).then(other => {
+      const pair = loadMotion(study.clips[missing], url, controller.signal).then(other => {
         controller.signal.throwIfAborted();
-        const ready: LoadedClips = [first, other];
+        const ready: ClipPair = initial[0] ? [initial[0], other] : [other, initial[1]];
         assertStudyStructureNotes(study, ready);
         setClips(ready);
         return ready;
@@ -38,7 +39,7 @@ export function useStudyClips(study: Study, url: URL, initial: LoadedClips, paus
     }
     const shared = transfer.current;
     shared.users++;
-    return new Promise<LoadedClips>((resolve, reject) => {
+    return new Promise<ClipPair>((resolve, reject) => {
       const cancel = () => {
         if (--shared.users === 0 && transfer.current === shared) {
           transfer.current = null;
@@ -52,7 +53,7 @@ export function useStudyClips(study: Study, url: URL, initial: LoadedClips, paus
         if (!signal.aborted) shared.users--;
       });
     });
-  }, [study, url, first]);
+  }, [study, url, initial, missing]);
 
   useEffect(() => {
     if (!request) return;
@@ -76,8 +77,8 @@ export function useStudyClips(study: Study, url: URL, initial: LoadedClips, paus
     };
   }, [request, attempt, loadPair]);
 
-  function show(needsPair: boolean, apply: Show) {
-    if (!needsPair || clips.length === 2) return apply(clips);
+  function show(target: 0 | 1 | 'both', apply: Show) {
+    if (hasPair(clips) || (target !== 'both' && clips[target])) return apply(clips);
     pause();
     setError('');
     setRequest(() => apply);
@@ -89,7 +90,8 @@ export function useStudyClips(study: Study, url: URL, initial: LoadedClips, paus
   const loading = request && <dialog ref={dialog} className="topic-modal"
     style={{width:'min(400px, 94vw)', height:'fit-content', borderRadius:14}}
     aria-label="다른 조건 불러오기" onCancel={cancel}>
-    {error ? <p role="alert">{error}</p> : <p role="status">{study.clips[1].label}의 3D 자료 확인 중…</p>}
+    {error ? <p role="alert">{study.clips[missing].label} 조건을 열 수 없습니다. {error}</p>
+      : <p role="status">{study.clips[missing].label}의 3D 자료 확인 중…</p>}
     <div className="motion-controls">
       {error && <button onClick={() => setAttempt(n => n+1)}>다른 조건 다시 불러오기</button>}
       <button onClick={cancel}>취소</button>

@@ -78,3 +78,18 @@ Each clip's `manifest` must be a relative file path inside the catalog directory
 Keep the previous catalog and all clip files it references intact. The optional top-level `archives` field in the current catalog is an array of up to eight objects. Set each object's `catalog` to a filename in the same directory, such as `previous.json`, and `sha256` to the SHA-256 of the entire JSON file in 64 lowercase hexadecimal characters. Use only ASCII letters, digits, underscores and hyphens before the `.json` extension. Each filename and digest must be unique.
 
 Only saved scenes that differ from the current edition trigger archive checks, in array order. The exercise ID, both clip editions and the explanations must match. The saved state and actual files must also pass validation. Nested archives are ignored. Missing or damaged archives leave the original save intact. The viewer identifies an archived scene with **저장 당시 판본** (Saved edition) and the first eight characters of its catalog digest.
+
+## Fitting the gluteus maximus in a squat
+
+Use the [surface fitter](../../scripts/fit-squat-surface.py) to reauthor the right gluteus maximus in two pinned squat editions. The input clips are separate from the default installation. We tested the tool in a separate authoring environment with Python 3.12, NumPy 2.5.5 and SciPy 1.18.1.
+
+Each directory needs `motion-manifest.json`, `mesh.json` and `motion.bin`. The tool verifies the manifest and file SHA-256 digests. Vertex and face numbers apply only to the pinned editions. An existing output file stops the command.
+
+```sh
+python3 scripts/fit-squat-surface.py shallow /path/to/shallow shallow.npy
+python3 scripts/fit-squat-surface.py deep /path/to/deep deep.npy
+```
+
+Each file contains a Float32 array of 121 frames × 2,689 vertices × XYZ in model mm and source vertex order. The fit retains 32 bone proximity markers and the first and last poses. It limits surface area changes and directional stretch, corrects enclosed volume and applies a constant offset during the bottom hold.
+
+The markers cover only part of the attachment region. Area and volume limits are model quality settings. They cannot estimate muscle fibre strain or force. Review the candidate for intersections, attachment drift and knee and foot motion against the original before creating a separate edition and phase images. Existing catalogs and saved scenes remain unchanged.

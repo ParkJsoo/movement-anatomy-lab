@@ -1,3 +1,4 @@
+import { reviewedPack } from './reviewedPacks';
 import { Matrix4, Vector3 } from 'three';
 import { center, interpolate } from './angularSamples';
 import { sameIdentity, type MotionClip, type Study } from './motion';
@@ -18,7 +19,7 @@ const versions = [
 export function supportsWrist(study: Study): boolean {
   return study.id === 'wrist-motion' && versions.every(({ manifest, identity }, index) => {
     const source = study.clips[index];
-    return source?.manifestSha256 === manifest && sameIdentity(source.identity, identity) &&
+    return source && reviewedPack(source.manifestSha256, manifest) && sameIdentity(source.identity, identity) &&
       source.starts.join(',') === '0,1,48,65,120';
   });
 }

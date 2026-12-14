@@ -1,6 +1,7 @@
 import { LAYERS, type Vec3 } from './content';
 import { LESSONS, type LessonLink } from './physiology';
 import { validBodyAreas, type BodyAreaId } from './bodyAreas';
+import { readBone, rigidLayout, type BonePose } from './rigidMotion';
 
 export type Bounds = [Vec3, Vec3];
 export function mergeBounds(a: Bounds, b: Bounds): Bounds {
@@ -39,10 +40,14 @@ export interface Study {
 }
 export const MOTION_LAYERS = { ...LAYERS, ligaments: '인대', discs: '척추사이원반', cartilage: '연골' };
 export type MotionLayer = keyof typeof MOTION_LAYERS;
-export interface MotionStructure { id: string; name: string; layer: MotionLayer; bounds: Bounds; count: number; indices: number[] }
+export interface MotionStructure {
+  id: string; name: string; layer: MotionLayer; bounds: Bounds; count: number; indices: number[];
+}
 export interface MotionClip {
   identity: MotionIdentity; frameCount: number; fps: number; structures: MotionStructure[];
   bounds: Bounds;
+  // Direct control caches keep structure metadata after releasing the motion buffer.
+  bonePoses?: ReadonlyMap<string, BonePose>;
   supportReference?: [Vec3, Vec3];
   loadStill?: (phase: number, signal: AbortSignal) => Promise<Blob>;
   writeWorldPositions: (id: string, frame: number, output: Float32Array) => void;
@@ -253,15 +258,19 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
   const { identity: version, frameCount, fps, coordinateScale } = manifest;
   const reference = supportReference(manifest.supportReferenceMm);
   const quantized = manifest.schemaVersion === 1 && manifest.layout === integerLayout;
-  const precise = manifest.schemaVersion === 2 && manifest.layout === floatLayout && coordinateScale === 1;
+  const rigid = manifest.schemaVersion === 3 && manifest.layout === rigidLayout &&
+    coordinateScale === 1 && hash(manifest.sourceManifestSha256);
+  const precise = rigid || (manifest.schemaVersion === 2 && manifest.layout === floatLayout && coordinateScale === 1);
   if (!quantized && !precise) throw new Error('지원하지 않는 클립 좌표 형식입니다.');
   const data = new DataView(buffer);
   const stride = precise ? Float32Array.BYTES_PER_ELEMENT : Int16Array.BYTES_PER_ELEMENT;
   const read = precise
     ? (offset: number) => data.getFloat32(offset, true)
     : (offset: number) => data.getInt16(offset, true) / coordinateScale;
-  const offsets = new Map<string, { offset: number; components: number }>();
+  const offsets = new Map<string, { offset: number; components: number; transform?: (frame: number, output: Float32Array) => void }>();
   let bytes = 0;
+  let expanded = 0;
+  const bonePoses = new Map<string, BonePose>();
   const structures: MotionStructure[] = topology.map(structure => {
     if (!isRecord(structure) || !isText(structure.id) || offsets.has(structure.id) ||
       !isText(structure.name) || !positiveInt(structure.count) ||
@@ -272,17 +281,28 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
     if (!structure.idx.every(index => Number.isInteger(index) && index >= 0 && index < count))
       throw new Error('클립의 표면 인덱스가 올바르지 않습니다.');
     const components = count * 3;
-    offsets.set(structure.id, { offset: bytes, components });
-    bytes += components * frameCount * stride;
-    if (bytes > buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
+    const isBone = rigid && structure.sourceLayer === 'bones';
+    const offset = bytes;
+    expanded += components * frameCount * stride;
+    bytes += isBone ? (components + frameCount * 7) * stride : components * frameCount * stride;
+    // Bound validation work even when a tiny transform stream claims a huge trajectory.
+    if (bytes > buffer.byteLength || expanded > maxPackBytes) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
+    const surface = { id: structure.id, name: structure.name, layer: structure.sourceLayer as MotionLayer, count, indices: structure.idx };
+    if (isBone) {
+      const bone = readBone(data, offset, components, frameCount, maxCoordinateMm);
+      offsets.set(structure.id, { offset, components, transform: bone.transform });
+      bonePoses.set(structure.id, bone.pose);
+      return { ...surface, bounds: bone.bounds };
+    }
+    offsets.set(structure.id, { offset, components });
     // All samples, including the ends of the range of motion, contribute
     // to the shared framing. Do this in the existing coordinate check.
     const min: Vec3 = [Infinity, Infinity, Infinity];
     const max: Vec3 = [-Infinity, -Infinity, -Infinity];
-    for (let offset = bytes - components * frameCount * stride; offset < bytes; offset += 3 * stride) {
-      const x = read(offset);
-      const y = read(offset + 2 * stride);
-      const z = -read(offset + stride);
+    for (let pos = offset; pos < bytes; pos += 3 * stride) {
+      const x = read(pos);
+      const y = read(pos + 2 * stride);
+      const z = -read(pos + stride);
       if (precise && !(Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= maxCoordinateMm))
         throw new Error('클립의 좌표가 유효 범위를 벗어났습니다.');
       min[0] = Math.min(min[0], x); max[0] = Math.max(max[0], x);
@@ -290,16 +310,18 @@ export function decodeMotion(source: MotionSource, manifest: unknown, topology: 
       min[2] = Math.min(min[2], z); max[2] = Math.max(max[2], z);
     }
     const bounds: Bounds = [min,max];
-    return { id: structure.id, name: structure.name, layer: structure.sourceLayer as MotionLayer, count, indices: structure.idx, bounds };
+    return { ...surface, bounds };
   });
   if (bytes !== buffer.byteLength) throw new Error('클립의 프레임 데이터 길이가 맞지 않습니다.');
   // Keep camera framing tied to anatomy even for a misplaced reference plane.
   return {
+    ...(rigid ? { bonePoses } : {}),
     identity: version, frameCount, fps, structures, bounds: structures.map(s => s.bounds).reduce(mergeBounds), supportReference: reference,
     writeWorldPositions(id, frame, output) {
       const record = offsets.get(id);
       if (!record || !Number.isInteger(frame) || frame < 0 || frame >= frameCount || output.length !== record.components)
         throw new Error('해당 구조나 프레임을 열 수 없습니다.');
+      if (record.transform) return record.transform(frame, output);
       const start = record.offset + frame * record.components * stride;
       for (let i = 0; i < output.length; i += 3) {
         const position = start + i * stride;

@@ -124,6 +124,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       const rim = new THREE.DirectionalLight(0xe1e9ff, 1.8);
       rim.position.set(-500, 400, -700); scene.add(rim);
       const meshes = new Map<string, THREE.Mesh>();
+      const bones = motion?.bonePoses;
       const bounds = new THREE.Box3();
       const lowerLeg = new THREE.Box3();
       const asset = props.asset;
@@ -140,13 +141,14 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         }
         const geometry = new THREE.BufferGeometry();
         const attribute = new THREE.BufferAttribute(positions, 3);
-        if (motion) attribute.setUsage(THREE.DynamicDrawUsage);
+        if (motion && !bones?.has(structure.id)) attribute.setUsage(THREE.DynamicDrawUsage);
         geometry.setAttribute('position', attribute);
         geometry.setIndex(structure.indices); geometry.computeVertexNormals(); geometry.computeBoundingBox();
         geometries.push(geometry);
         const material = new THREE.MeshStandardMaterial({ color: colors[structure.layer], roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
         materials.push(material);
         const mesh = new THREE.Mesh(geometry, material);
+        if (bones?.has(structure.id)) mesh.matrixAutoUpdate = false;
         mesh.userData.structureId = structure.id;
         mesh.name = structure.id;
         meshes.set(structure.id, mesh); scene.add(mesh);
@@ -161,6 +163,14 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       const setPose = (id: string, mesh: THREE.Mesh) => {
         const pose = latest.current.pose ?? 0;
         if (!motion || renderedPoses.get(id) === pose) return;
+        const bonePose = bones?.get(id);
+        if (bonePose) {
+          // Keep positions, normals and GPU buffers local to the first frame.
+          bonePose(pose, mesh.matrix);
+          mesh.updateMatrixWorld(true);
+          renderedPoses.set(id, pose);
+          return;
+        }
         const attribute = mesh.geometry.getAttribute('position');
         motion.writeWorldPositions(id, pose, attribute.array as Float32Array);
         attribute.needsUpdate = true;
@@ -255,7 +265,9 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         const mesh = meshes.get(id);
         if (!mesh || renderer!.getContext().isContextLost()) return null;
         setPose(id, mesh);
-        const box = mesh.geometry.boundingBox!;
+        // Rotating a local bounding box overestimates thin bones. Measure
+        // actual world vertices only when a close-up requests them.
+        const box = bones?.has(id) ? new THREE.Box3().setFromObject(mesh, true) : mesh.geometry.boundingBox!;
         return [box.min.toArray() as Vec3, box.max.toArray() as Vec3];
       };
       const focus: ViewerHandle['focus'] = ([min, max], follow, detail) => {

@@ -73,6 +73,18 @@ python3 scripts/index-anatomy-catalog.py path/to/catalog.json path/to/indexed.js
 
 Each clip's `manifest` must be a relative file path inside the catalog directory. The tool verifies the SHA-256 hashes of the clip manifest and `mesh.json`. For each condition, `atlasIndex.manifestSha256` identifies the clip version and `links` maps body map surface IDs to movement surface IDs. Conflicts in side, name or structure type stop generation. Structures without a corresponding map surface are skipped. Generate a new file when the clips or map change. The index records surface membership. Muscle roles and attachment accuracy require separate review.
 
+## Compressing bone motion
+
+The [converter](../../scripts/pack-rigid-motion.py) extracts each bone’s first shape and per-frame rotation and translation from version 2 Float32 clips. It copies all other coordinates, including muscles and tendons, along with the surface indices and phase images unchanged. The separate authoring environment was tested with Python 3.12, NumPy 2.5.5 and SciPy 1.18.1. Run this example from the repository root.
+
+```sh
+python3 scripts/pack-rigid-motion.py path/to/catalog.json path/to/packed.json
+```
+
+Keep both catalogs in the same directory. Use ASCII letters, digits, underscores or hyphens followed by `.json`. The output file and `packed-clips/` directory must be new. Retain the original catalog and files. The converter adds the original as the first archive and accepts up to seven existing archives. Older saves reopen against their original edition. Copy new phase links after conversion.
+
+The converter checks file hashes (SHA-256) and coordinate sizes. It stops publication if any reconstructed bone vertex differs by more than 0.001 model mm or if a clip does not shrink. This tolerance measures conversion precision. Review movement, attachments, intersections, zoom, selection and saved scenes separately. Direct wrist and elbow controls and calf starting-pose links require reviewed file hashes. Check any newly generated edition with different hashes separately.
+
 ## Serving saved editions
 
 Keep the previous catalog and all clip files it references intact. The optional top-level `archives` field in the current catalog is an array of up to eight objects. Set each object's `catalog` to a filename in the same directory, such as `previous.json`, and `sha256` to the SHA-256 of the entire JSON file in 64 lowercase hexadecimal characters. Use only ASCII letters, digits, underscores and hyphens before the `.json` extension. Each filename and digest must be unique.

@@ -1,3 +1,4 @@
+import { reviewedPack } from './reviewedPacks';
 import { sameIdentity, type MotionIdentity, type MotionSource } from './motion';
 
 // Vertex numbers, paths and insertion landmarks belong to one verified mesh.
@@ -90,6 +91,6 @@ export function palmEdition(identity: MotionIdentity) {
 }
 
 export function matchesElbow(source: MotionSource, edition: ElbowEdition) {
-  return source.manifestSha256 === edition.manifest &&
+  return reviewedPack(source.manifestSha256, edition.manifest) &&
     sameIdentity(source.identity, edition.identity) && source.starts.join(',') === '0,1,48,65,120';
 }

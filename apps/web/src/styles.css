@@ -553,3 +553,6 @@ table { font-size: 13px; }
   .assistant-body textarea { min-height: 76px; }
   .assistant-examples { margin: 8px 0; }
 }
+
+.atlas footer, .anatomy-footer, .elbow-dialog footer { display:block; }
+.license-link { display:inline-flex; align-items:center; min-height:44px; color:#125d51; font-size:14px; white-space:nowrap; text-underline-offset:3px; }

@@ -1,3 +1,4 @@
+import { LicenseLink } from '../LicenseLink';
 import { LoadComparison, LoadSummary } from './LoadComparison';
 import { examplePair, type Pair } from './jointLoad';
 import { createHandPose } from './handPose';
@@ -208,7 +209,7 @@ function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startRea
   const saved=exploreArm && model?.index===0 && !active && resume &&
     Number.isFinite(resume.angle) && resume.angle>=0 && resume.angle<=75 ? resume : undefined;
   const credits=<footer>{study.attributions.map(a=><span key={a.source}><a href={a.source} target="_blank" rel="noreferrer">{a.credit}</a>
-      {' · '}<a href={a.licenseUrl} target="_blank" rel="noreferrer">{a.license}</a> </span>)}· 모형의 뼈 회전과 근육 표면을 각도에 맞춰 재구성했습니다.</footer>;
+      {' · '}<a href={a.licenseUrl} target="_blank" rel="noreferrer">{a.license}</a> </span>)}· 모형의 뼈 회전과 근육 표면을 각도에 맞춰 재구성했습니다. <LicenseLink /></footer>;
   const modes=<>
     {model && <div className="joint-paths" role="group" aria-label="움직임 선택">
       <button aria-pressed={!active} onClick={()=>choose(active ? previousIndex.current : model.index)}>굽힘·폄</button>

@@ -108,7 +108,8 @@ body:has(.topic-modal[open]) { overflow:hidden; }
 .room-stage { position:sticky; top:8px; }
 .study-room.expanded { position:fixed; inset:0; z-index:30; background:#f7f8f4; padding:0 2vw 20px; overflow:auto; overscroll-behavior:contain; }
 body:has(.study-room.expanded), body:has(.favorite-list[open]) { overflow:hidden; }
-.anatomy-app:has(.study-room.expanded) > .anatomy-header { display:none; }
+.anatomy-app:has(.study-room.expanded) > .anatomy-header,
+.motion-main:has(.study-room.expanded) > .license-link { display:none; }
 .expanded .room-heading { position:sticky; top:0; background:#f7f8f4; padding:8px 0; margin:0; z-index:5; }
 .expanded .room-grid { grid-template-columns:1fr; }
 .expanded .room-stage { position:static; }

@@ -1,3 +1,4 @@
+import { LicenseLink } from '../LicenseLink';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { ConditionGuide } from './ConditionGuide';
@@ -52,6 +53,7 @@ export function ExerciseTopics({ study, selected, pause, onReturn }: {
         <footer><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html" target="_blank" rel="noreferrer">BodyParts3D</a>
           {' '}© The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
           <p>4.0 축소 모델의 일부를 변환하고 설명용 조직이나 형태 변화를 추가했습니다. 표면 간격과 부착 경계를 측정할 수 없습니다.</p>
+          <LicenseLink />
         </footer>
       </>}
     </dialog>

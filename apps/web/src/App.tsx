@@ -1,3 +1,4 @@
+import { LicenseLink } from './LicenseLink';
 import { useEffect, useRef, useState } from 'react';
 import { Activity, BookOpen, Check, Download, FlaskConical, Info, Play, Plus, SlidersHorizontal, Square } from 'lucide-react';
 import { Chart, conditionName } from './Chart';
@@ -135,7 +136,7 @@ export default function App() {
             </div></> : <div className="empty-state"><Activity size={34} strokeWidth={1.3} aria-hidden="true" /><p>기본 실험을 준비하고 있습니다.</p><span>조건을 바꾸며 산소섭취 반응을 비교해 보세요.</span></div>}
         </section>
       </div>
-      <footer><span>가상 모형의 성질을 관찰하는 교육용 실험실</span><span>개인의 체력·VO₂max·운동 효과를 추정하지 않습니다.</span></footer>
+      <footer><span>가상 모형의 성질을 관찰하는 교육용 실험실</span><span>개인의 체력·VO₂max·운동 효과를 추정하지 않습니다.</span><LicenseLink /></footer>
     </main>
   </>;
 }

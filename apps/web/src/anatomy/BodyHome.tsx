@@ -1,3 +1,4 @@
+import { LicenseLink } from '../LicenseLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, ChevronRight, Expand, Info, Layers, ListFilter, Minus, Plus, Search, X } from 'lucide-react';
 import { AtlasView } from './AtlasView';
@@ -148,7 +149,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   },[selected]);
 
   return <main className="body-home" onClickCapture={event=>{
-    if ((event.target as Element).closest('a[href]')) leave();
+    if ((event.target as Element).closest('a[href]:not([target="_blank"])')) leave();
   }}>
     <header className="body-top">
       <h1>{fromStudy
@@ -231,6 +232,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         <button onClick={enter} aria-label={configured?'골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
         {!configured && <p>운동 자료가 연결되지 않아 직접 조작과 운동 재생을 사용할 수 없습니다.</p>}
         <a href="/">VO₂ 실험실 <ArrowRight size={16}/></a>
+        <LicenseLink />
         <h3>자료 정보</h3>
         <p>청록색은 고른 구조를 표시합니다. 이 모형은 주요 구조의 위치를 보여주며 일부 표면은 겹치거나 떨어져 있습니다.</p>
         <p><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">BodyParts3D</a>, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 4.0 축소 모델의 주요 구조를 골라 형식과 좌표계를 변환하고 일부 표면을 다듬었습니다.</p>

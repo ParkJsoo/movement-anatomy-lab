@@ -108,6 +108,9 @@ npm --prefix apps/web run dev
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Release 4.0에서 표면을 선별·변환하고 일부 윤곽·부착부·힘줄 경로와 움직임을 조정했습니다. [자산 변환과 출처](public-docs/ko/anatomy-assets.md)
 - 스쿼트의 넙다리네갈래근·공통 힘줄·무릎인대는 Jeevaraaj N Vivekanandan과 Juliana Binti Usman의 [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7)에서 가져왔습니다. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 표면을 단순화하고 다른 표본의 뼈에 맞춰 윤곽과 움직임을 조정했습니다.
-- 팔꿈치와 스쿼트의 일부 부착 위치는 [Z-Anatomy 기여자](https://www.z-anatomy.com/)의 부착부 주석과 대조했습니다. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- 종아리의 두 시작 자세와 뒤꿈치 들기, 팔꿈치 굽힘, 스쿼트의 일부 부착 위치를 정하거나 대조할 때 Gauthier Kervyn의 [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) 주석을 참고했습니다. Z-Anatomy가 밝힌 원모형은 Kousaku Okubo의 BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/)입니다. DBCLS에서 직접 받은 파일은 [공식 정정 안내](https://dbarchive.biosciencedbc.jp/update_histories/181)에 따라 CC BY 4.0을 적용합니다.
+- 별도 시연 자료의 몸통 굽힘·회전에서는 Z-Anatomy의 근육·뼈·연골 표면을 단순화하고 위치와 부착부를 조정했습니다. 두 운동의 결합 모형에는 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)이 적용됩니다.
 
-프로젝트 자체 코드의 공개 라이선스는 아직 지정하지 않았습니다.
+전신 탐색에서 **더 보기 → 출처와 라이선스**를 열면 [자산 출처](http://127.0.0.1:5173/licenses.html)와 [웹 라이브러리 고지 전문](http://127.0.0.1:5173/third-party-licenses.txt)을 확인할 수 있습니다. 웹 빌드를 배포할 때는 `apps/web/dist`의 `licenses.html`과 `third-party-licenses.txt`를 함께 제공하세요.
+
+프로젝트 자체 코드에는 별도의 공개 라이선스를 지정하지 않았습니다. 외부 자료와 라이브러리의 이용조건은 각각 해당 항목에 적용됩니다.

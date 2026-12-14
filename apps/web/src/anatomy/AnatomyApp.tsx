@@ -1,3 +1,4 @@
+import { LicenseLink } from '../LicenseLink';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AnatomyViewer, type ViewerHandle } from './AnatomyViewer';
@@ -229,6 +230,7 @@ export default function AnatomyApp() {
         <p><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html">BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
         <p><a href="/anatomy/manifest.json">Release 4.0 원본 목록</a> · {original ? '원본 좌표와 삼각형을 보존하고 표시용 법선과 색상을 추가했습니다.' :
           <>뼈와 근육 사이 간격과 힘줄 연결부를 조정한 뒤꿈치 들기의 첫 자세입니다. 부착 위치를 정할 때 <a href="https://www.z-anatomy.com/">Z-Anatomy 기여자</a>의 주석을 참고했습니다 · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></>}</p>
+        <LicenseLink />
       </footer>
     </main>
     {concept && <dialog ref={conceptDialog} className="anatomy-concept-overlay" aria-labelledby="concept-title" onCancel={e => { e.preventDefault(); setConcept(false); conceptButton.current?.focus(); }}><section className="anatomy-concept">

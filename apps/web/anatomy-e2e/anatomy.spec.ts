@@ -391,8 +391,11 @@ test('운동명 검색, 무릎뼈 선택, 전체화면 복귀와 즐겨찾기 �
   const frame = await page.getByRole('slider').inputValue();
   await button('전체화면').click();
   await expect(button('전체화면 닫기')).toBeVisible();
+  const credits = page.locator('.motion-main > .license-link');
+  await expect(credits).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(button('전체화면')).toBeFocused();
+  await expect(credits).toBeVisible();
   await button('장면 저장').click();
   await button('장면 저장').click();
   await expect(button('즐겨찾기 1')).toBeVisible();

@@ -1,3 +1,4 @@
+import { LicenseLink } from '../LicenseLink';
 import { footAnchors, hipFraming, squatViews, supportsSquatViews, type SquatTarget } from './squatViews';
 import { supportsWrist } from './wristPose';
 import { JointEntry } from './ElbowEntry';
@@ -66,6 +67,7 @@ export default function MotionStudy() {
       </>}
       {catalog && requested && <LoadedStudy leave={leave} key={JSON.stringify([requested, hash])} target={target}
         id={requested} current={study} url={catalog.url} archives={catalog.archives} />}
+      <LicenseLink />
     </main>
   </div>;
 }

@@ -1,3 +1,4 @@
+import { LicenseLink } from '../LicenseLink';
 import { calfStructure } from './calfReference';
 import { ArrowLeft } from 'lucide-react';
 import { wristSelection } from './wristParts';
@@ -321,6 +322,7 @@ export default function BodyAtlas() {
       <footer><a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">BodyParts3D</a>, © The Database Center for Life Science licensed under
         <a href="https://creativecommons.org/licenses/by/4.0/"> CC Attribution 4.0 International</a>.
         <p>4.0 축소 모델에서 주요 구조를 골라 좌표계와 파일 형식을 변환했습니다. 오른쪽 목빗근에 섞인 반대편 삼각형 20개를 제외했습니다. 표면이 일부 겹치거나 떨어져 있어 관절 간격과 부착 경계를 측정할 수 없습니다.</p>
+        <LicenseLink />
       </footer>
     </main>
   </div>;

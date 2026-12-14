@@ -80,7 +80,7 @@ flowchart LR
 Node.js 22.12 이상과 npm이 필요합니다. 저장소 루트에서 실행하세요.
 
 ```sh
-npm --prefix apps/web ci
+npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 
@@ -103,6 +103,8 @@ npm --prefix apps/web run dev
 [해부학 사용 가이드](public-docs/ko/anatomy-guide.md) · [자산 변환](public-docs/ko/anatomy-assets.md) · [Blender 제작](public-docs/ko/anatomy-authoring.md) · [VO₂ 실험실과 API](public-docs/ko/vo2.md)
 
 웹 단위 테스트는 `npm --prefix apps/web test`, 빌드는 `npm --prefix apps/web run build`로 실행합니다. [브라우저 검사](public-docs/ko/anatomy-guide.md#브라우저-검증) 중 일부는 별도 운동 자료가 필요합니다.
+
+Python 3.11 이상에서 `python3 -I -B scripts/check_security.py`를 실행하면 Git 인덱스의 민감 파일과 의존성 잠금 파일 정합성을 오프라인으로 검사합니다. 커밋마다 검사하려면 기존 훅을 먼저 확인한 뒤 `git config --local core.hooksPath .githooks`를 실행하세요. 웹 빌드는 `python3 -I -B scripts/check_security.py --dist apps/web/dist`로 따로 확인합니다. 이 검사는 취약점 데이터베이스를 조회하지 않습니다.
 
 ### 화면 자료 출처와 라이선스
 

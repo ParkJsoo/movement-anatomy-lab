@@ -9,7 +9,7 @@
 Node.js 22.12 이상에서 저장소 루트의 다음 명령을 실행하세요. 해부 탐색에는 Python API가 필요하지 않습니다.
 
 ```sh
-npm --prefix apps/web ci
+npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 

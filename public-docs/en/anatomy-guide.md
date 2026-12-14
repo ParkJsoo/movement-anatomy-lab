@@ -9,7 +9,7 @@ The full-body atlas and the detailed right leg are bundled. Exercise search, pla
 With Node.js 22.12 or newer, run these commands from the repository root. Anatomy exploration does not require the Python API.
 
 ```sh
-npm --prefix apps/web ci
+npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 

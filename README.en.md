@@ -80,7 +80,7 @@ flowchart LR
 Use Node.js 22.12 or newer and npm. Run these commands from the repository root.
 
 ```sh
-npm --prefix apps/web ci
+npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 
@@ -103,6 +103,8 @@ Attachments and deformation are illustrative approximations. Some surfaces may o
 [Anatomy guide](public-docs/en/anatomy-guide.md) · [Asset conversion](public-docs/en/anatomy-assets.md) · [Blender authoring](public-docs/en/anatomy-authoring.md) · [VO₂ lab and API](public-docs/en/vo2.md)
 
 Run `npm --prefix apps/web test` for web unit tests and `npm --prefix apps/web run build` for a production build. Some [browser tests](public-docs/en/anatomy-guide.md#browser-tests) require separate exercise data.
+
+Run `python3 -I -B scripts/check_security.py` with Python 3.11+ to check the Git index for sensitive files and dependency lock consistency offline. To run it before each commit, first check for existing hooks, then use `git config --local core.hooksPath .githooks`. Check a web build separately with `python3 -I -B scripts/check_security.py --dist apps/web/dist`. These checks do not query vulnerability databases.
 
 ### Visual credits and licenses
 

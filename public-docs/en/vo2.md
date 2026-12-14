@@ -20,7 +20,7 @@ python3 -m venv .venv
 The web interface additionally requires Node.js 22.12 or newer. Install dependencies from the repository root, then run the API and web server in separate terminals.
 
 ```sh
-npm --prefix apps/web ci
+npm --prefix apps/web ci --ignore-scripts
 # Terminal 1: repository root
 .venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001
 # Terminal 2: repository root

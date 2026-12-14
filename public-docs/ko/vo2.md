@@ -20,7 +20,7 @@ python3 -m venv .venv
 웹 화면에는 Node.js 22.12 이상이 추가로 필요합니다. 저장소 루트에서 의존성을 설치하고 API와 웹을 각각 다른 터미널에서 실행합니다.
 
 ```sh
-npm --prefix apps/web ci
+npm --prefix apps/web ci --ignore-scripts
 # 터미널 1: 저장소 루트
 .venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001
 # 터미널 2: 저장소 루트

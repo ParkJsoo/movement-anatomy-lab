@@ -16,7 +16,7 @@ export type Overlay = {
   reach?:{zone:string; tip:XY; goal:XY; avoid?:string};
   pin?:(XY & {left:boolean}); outside:boolean; wrist:XY; pivot:XY; track:string; flex:string; extend:string;
   ticks:(XY & {value:number})[]; labelTicks:boolean;
-  guide:XY[]; focus?:number; flat:boolean; covered:boolean; moving:boolean;
+  guide:XY[]; insertion?:XY[]; focus?:number; flat:boolean; covered:boolean; moving:boolean;
 };
 type ViewerState = { previewOnly?:boolean; reach?:Reach; guide?:AttachmentGuide; degrees:number; id:string; fade:boolean; preview:Direction | null };
 type Events = {
@@ -36,7 +36,7 @@ function surface(clip: Pick<MotionClip,'structures'>, pose: JointPath, id:string
   return geometry;
 }
 
-export type JointView = {yaw:number; pitch:number; offset:T.Vector3; zoom:number; closeUp:boolean};
+export type JointView = {yaw:number; pitch:number; offset:T.Vector3; zoom:number; closeUp:boolean; insertion?:boolean};
 export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: JointPath, initial:ViewerState, events: Events, previous?:JointView, index:0|1=0) {
   const kind = 'kind' in pose ? pose.kind : undefined;
   const turn = kind==='turn';
@@ -120,6 +120,7 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     return 'M'+(p.x+dir.x*30)+' '+(p.y+dir.y*30)+' l'+(dir.x*34)+' '+(dir.y*34);
   }
   let focus:number|undefined;
+  const onInsertion=()=>focus===1 && !!state.guide?.insertion;
   const canDrag=()=>focus===undefined && yaw===0 && pitch===0 && !closeUp;
   function visibleGoal(reach:Reach) {
     const goalPoint=project(new T.Vector3(0,reach.goal.y,reach.goal.z));
@@ -186,7 +187,9 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     const padding=(max-min)*.1;
     const radius=1.95;
     events.overlay({
-      guide,focus,reach:reach && canDrag() ? goalOverlay(reach) : undefined,
+      guide,focus,
+      insertion:positions && focus===1 ? state.guide?.insertion?.map(i=>project(new T.Vector3().fromBufferAttribute(positions,i))) : undefined,
+      reach:reach && canDrag() ? goalOverlay(reach) : undefined,
       wrist, pin, pivot:project(pose.pivot),
       outside:Math.min(wrist.x,wrist.y,width-wrist.x,height-wrist.y)<24,
       track:arc(1,min,max),
@@ -230,12 +233,17 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
     if (!state.guide) return;
     focus=end;
     closeUp=false;
-    camera.zoom=4;
+    if (onInsertion()) {
+      // Both reference surfaces must be legible from the same direction.
+      yaw=-Math.PI+.36;
+      pitch=-.22;
+      camera.zoom=14;
+    } else camera.zoom=4;
     align(); schedule();
   }
   function zoom(factor:number) {
     closeUp = false;
-    camera.zoom = T.MathUtils.clamp(camera.zoom*factor,.65,4);
+    camera.zoom = T.MathUtils.clamp(camera.zoom*factor,.65,onInsertion() ? 25 : 4);
     align(); schedule();
   }
   function resolution() {
@@ -289,14 +297,17 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
-  if (previous) {
+  if (previous && (!previous.insertion || initial.guide?.insertion)) {
+    if (previous.insertion) focus=1;
     yaw=previous.yaw; pitch=previous.pitch; closeUp=previous.closeUp;
     target.copy(pose.pivot).add(previous.offset);
     camera.zoom=closeUp ? jointZoom() : previous.zoom;
     align(); schedule();
   } else view('side');
   return {
-    snapshot:():JointView|undefined=>focus!==undefined ? undefined : ({yaw,pitch,closeUp,offset:target.clone().sub(pose.pivot),zoom:camera.zoom}),
+    snapshot:():JointView|undefined=>focus!==undefined && !onInsertion() ? undefined : ({
+      yaw,pitch,closeUp,insertion:onInsertion(),offset:target.clone().sub(pose.pivot),zoom:camera.zoom,
+    }),
     view, zoom, inspect, cpu:renderer.domElement.dataset.render==='cpu',
     update(next:ViewerState) {
       if (focus!==undefined && (!next.guide || next.id!==state.id)) view('side');

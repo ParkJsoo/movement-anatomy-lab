@@ -1,3 +1,4 @@
+import { commonPalm, commonThumb } from './elbowEditions';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createElbowPose, supportsElbow, supportsNeutral } from './elbowPose';
@@ -52,6 +53,24 @@ function fixture(thumb = false): MotionClip {
 }
 
 describe('오른쪽 팔꿈치 각도별 자세', () => {
+  it('공통 부착 영역을 사용하는 두 조건만 한 쌍으로 열고 다른 판본과 섞지 않는다', () => {
+    const palm = { ...source, manifestSha256: commonPalm.manifest, identity: commonPalm.identity };
+    const thumb = { ...neutral, manifestSha256: commonThumb.manifest, identity: commonThumb.identity };
+    expect(supportsNeutral({ ...study, clips: [palm, thumb] })).toBe(true);
+    expect(supportsNeutral({ ...study, clips: [source, thumb] })).toBe(false);
+    expect(supportsNeutral({ ...study, clips: [palm, neutral] })).toBe(false);
+    expect(supportsElbow({ ...study, clips: [{ ...palm, manifestSha256: source.manifestSha256 }, thumb] })).toBe(false);
+    for (const edition of [commonPalm, commonThumb]) {
+      const clip = fixture(edition === commonThumb);
+      clip.identity = edition.identity;
+      expect(() => createElbowPose(clip)).toThrow();
+      clip.structures.find(s => s.id === 'FJ1478')!.count = edition.count;
+      const out = new Float32Array(edition.count * 3);
+      createElbowPose(clip).write('FJ1478', 37.5, out);
+      expect(out.every(Number.isFinite)).toBe(true);
+    }
+  });
+
   it('검수된 손바닥 위 판본만 허용하고 조건을 추측하지 않는다', () => {
     expect(supportsElbow(study)).toBe(true);
     expect(supportsElbow({ ...study, id: 'other' })).toBe(false);

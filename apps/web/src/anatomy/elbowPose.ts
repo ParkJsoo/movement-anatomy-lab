@@ -1,21 +1,8 @@
 import { Vector3 } from 'three';
 import { center, interpolate } from './angularSamples';
 import { sameIdentity, type MotionClip, type Study } from './motion';
+import { elbows, matchesElbow } from './elbowEditions';
 
-// These postures have separate meshes and attachment landmarks. Only the
-// flexion angle transfers between them, never the vertex buffers.
-const manifest = '483ac1454a26a2c0bbd16ad3ca5799d73bdc94e8e6e8bba6562b603bf59faf88';
-const identity = {
-  clip: 'elbow-wrist-original-bf2c3d8c0dcdb9ca0e1a47826db6af4cb7efa48d504b687517264ba744b63f80',
-  asset: 'bp3d4-elbow-e45bf2d031f3a378',
-  explanation: 'elbow-flexion-a82d80a4a5709c1eaf8536b503b019216c7df1a79b84a5c3b2d8086dd5266659',
-};
-const neutralManifest = 'dcdcaf4cbd2b7134cb1f7b73b93e129fdfdc68181883605ac42f268fd11af9c3';
-const neutralIdentity = {
-  clip: 'elbow-wrist-thumb-up-9aaf196ac9b282f63a655d4d59247a6e9fc3126b38f9fd1bbc3f72be671f082b',
-  asset: 'bp3d4-elbow-39fec68d3a992fc0',
-  explanation: identity.explanation,
-};
 const fixed = new Set(['FJ3384', 'FJ3362', 'FJ3368']);
 const muscles = new Set(['FJ1478', 'FJ1512', 'FJ1486', 'FJ1487', 'FJ1477']);
 const ulna = 'FJ3391';
@@ -25,15 +12,12 @@ const radians = Math.PI / 180;
 const limit = 75;
 
 export function supportsElbow(study: Study): boolean {
-  const source = study.clips[0];
-  return study.id === 'elbow-flexion' && source.manifestSha256 === manifest &&
-    sameIdentity(source.identity, identity) && source.starts.join(',') === '0,1,48,65,120';
+  return study.id === 'elbow-flexion' && elbows.some(pair => matchesElbow(study.clips[0], pair.palm));
 }
 
 export function supportsNeutral(study: Study): boolean {
-  const source = study.clips[1];
-  return supportsElbow(study) && source.manifestSha256 === neutralManifest &&
-    sameIdentity(source.identity, neutralIdentity) && source.starts.join(',') === '0,1,48,65,120';
+  return study.id === 'elbow-flexion' && elbows.some(pair =>
+    matchesElbow(study.clips[0], pair.palm) && matchesElbow(study.clips[1], pair.thumb));
 }
 
 // Least-squares rotation around world -X. Centering the entire ulna removes
@@ -56,9 +40,10 @@ export type ElbowPose = ReturnType<typeof createElbowPose>;
 export function createElbowPose(clip: MotionClip) {
   const invalid = '직접 움직일 수 있는 오른쪽 팔꿈치 자료가 아닙니다.';
   const sizes = new Map(clip.structures.map(s => [s.id, s.count * 3]));
-  const neutral = sameIdentity(clip.identity, neutralIdentity);
-  if ((!neutral && !sameIdentity(clip.identity, identity)) || clip.frameCount !== 121 ||
-      clip.structures.length !== 37 || sizes.size !== 37 || sizes.get('FJ1478') !== (neutral ? 11863 : 2552) * 3 ||
+  const edition = elbows.flatMap(pair => [pair.palm, pair.thumb])
+    .find(item => sameIdentity(clip.identity, item.identity));
+  if (!edition || clip.frameCount !== 121 ||
+      clip.structures.length !== 37 || sizes.size !== 37 || sizes.get('FJ1478') !== edition.count * 3 ||
       [...fixed, ...muscles, ulna, 'FJ3349', lunate].some(id => !sizes.has(id)) ||
       clip.structures.some(s => (s.layer === 'bones') === muscles.has(s.id))) throw Error(invalid);
 

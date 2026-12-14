@@ -1,7 +1,9 @@
-import type { MotionClip } from './motion';
+import { commonPalm, commonThumb, legacyPalm, legacyThumb } from './elbowEditions';
+import { sameIdentity, type MotionClip } from './motion';
 
 export interface AttachmentGuide {
   indices: number[];
+  insertion?: number[];
   partners: readonly [string,string];
   start: string;
   end: string;
@@ -138,20 +140,23 @@ const wrist = new Map<string, Route>([
 // Only called on clips already verified by the direct manipulation loaders.
 // Vertex numbers are local to the asset edition, never shared by name.
 const editions = new Map([
-  ['bp3d4-elbow-e45bf2d031f3a378', palm],
-  ['bp3d4-elbow-39fec68d3a992fc0', thumb],
+  [legacyPalm.identity.asset, palm],
+  [legacyThumb.identity.asset, thumb],
   ['bp3d4-wrist-five-e4dd05e38bdacfcf', wrist],
 ]);
 
 export function attachmentGuide(
   clip: Pick<MotionClip, 'structures' | 'identity'>, id: string,
 ): AttachmentGuide | null {
-  const route = editions.get(clip.identity.asset)?.get(id);
+  const rebuilt = [commonPalm, commonThumb].find(item => sameIdentity(item.identity, clip.identity));
+  const routes = rebuilt === commonPalm ? palm : rebuilt === commonThumb ? thumb : editions.get(clip.identity.asset);
+  const insertion = id === 'FJ1478' ? rebuilt?.insertion : undefined;
+  const route: Route | undefined = rebuilt && insertion ? [rebuilt.count, insertion.path] : routes?.get(id);
   const label = labels.get(id);
   const pair = partners.get(id);
   if (!route || !label || !pair) return null;
   const part = clip.structures.find(item => item.id === id);
   if (!part || part.count !== route[0] || (part.layer !== 'deep' && part.layer !== 'superficial')) return null;
   const [start, end, detail] = label;
-  return { indices: route[1].slice(), partners:pair, start, end, detail };
+  return { indices: route[1].slice(), partners:pair, start, end, detail, insertion: insertion?.corners.slice() };
 }

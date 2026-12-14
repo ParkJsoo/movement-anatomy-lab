@@ -1,12 +1,8 @@
 import { Matrix4, Vector3 } from 'three';
 import { center } from './angularSamples';
-import { sameIdentity, type MotionClip } from './motion';
+import type { MotionClip } from './motion';
+import { palmEdition } from './elbowEditions';
 
-const palm = {
-  clip: 'elbow-wrist-original-bf2c3d8c0dcdb9ca0e1a47826db6af4cb7efa48d504b687517264ba744b63f80',
-  asset: 'bp3d4-elbow-e45bf2d031f3a378',
-  explanation: 'elbow-flexion-a82d80a4a5709c1eaf8536b503b019216c7df1a79b84a5c3b2d8086dd5266659',
-};
 const fixed = new Set(['FJ3384', 'FJ3362', 'FJ3368', 'FJ3391', 'FJ1477', 'FJ1512', 'FJ1486']);
 const muscles = new Set(['FJ1477', 'FJ1512', 'FJ1486', 'FJ1487', 'FJ1478']);
 const thumb = 'FJ3327';
@@ -22,14 +18,21 @@ function falloff(value: number, start: number, end: number) {
 // coordinates and the checked limit do not represent a clinical range.
 export function createForearmTurn(clip: MotionClip) {
   const sizes = new Map(clip.structures.map(s => [s.id, s.count]));
-  if (!sameIdentity(clip.identity, palm) || clip.frameCount !== 121 ||
+  const edition = palmEdition(clip.identity);
+  if (!edition || clip.frameCount !== 121 ||
       clip.structures.length !== 37 || sizes.size !== 37 || sizes.get(thumb) !== 197 ||
-      sizes.get('FJ1478') !== 2552 || sizes.get('FJ1486') !== 848 ||
+      sizes.get('FJ1478') !== edition.count || sizes.get('FJ1486') !== 848 ||
       sizes.get('FJ1487') !== 6534 || sizes.get('FJ3349') !== 388 ||
       [...fixed].some(id => !sizes.has(id)) ||
       clip.structures.some(s => (s.layer === 'bones') === muscles.has(s.id)))
     throw Error('아래팔 회전용 손바닥 위 자료를 확인해 주세요.');
 
+  // The new cap follows the radius. The old correction indices are valid
+  // only on vertices retained from the earlier mesh.
+  const replaced = (i: number) => !!edition.insertion && (
+    i >= 2552 || i <= 52 || (i >= 54 && i <= 57) || i === 72 || i === 81 || i === 82 ||
+    (i >= 98 && i <= 113) || i === 116 || (i >= 152 && i <= 161) || i === 165 || i === 243
+  );
   const head = new Vector3(-230.383628, 1030.450657, 70.355052);
   const pivot = new Vector3(-237.752727, 812.389400, 113.225644);
   const axis = head.clone().sub(pivot).normalize();
@@ -54,11 +57,14 @@ export function createForearmTurn(clip: MotionClip) {
         point.sub(head);
         const along = point.dot(axis);
         const radius = point.addScaledVector(axis, -along).length();
-        influence[i] = falloff(radius, 10, 20) * falloff(along, -18, -6);
+        influence[i] = replaced(i) ? 1 : falloff(radius, 10, 20) * falloff(along, -18, -6);
       }
     }
     weights.set(id, influence);
   }
+  const corrections = edition.insertion
+    ? { ...relief, FJ1478: fitInsertion(weights.get('FJ1478')!, replaced) }
+    : relief;
   const wrist = center(base.get(thumb)!);
   const clamp = (angle: number) => {
     if (!Number.isFinite(angle)) throw Error('아래팔 회전 각도를 확인해 주세요.');
@@ -89,12 +95,12 @@ export function createForearmTurn(clip: MotionClip) {
           point.fromArray(points, i).applyMatrix4(transform).toArray(out, i);
         }
       }
-      const corrections = relief[id];
-      if (corrections) {
+      const offsets = corrections[id];
+      if (offsets) {
         const scale = degrees / (max * 1000);
-        for (let j = 0; j < corrections.length; j += 4) {
-          const i = 3 * corrections[j];
-          for (let k = 0; k < 3; k++) out[i + k] += corrections[j + 1 + k] * scale;
+        for (let j = 0; j < offsets.length; j += 4) {
+          const i = 3 * offsets[j];
+          for (let k = 0; k < 3; k++) out[i + k] += offsets[j + 1 + k] * scale;
         }
       }
     },
@@ -172,3 +178,44 @@ const relief: Record<string, number[]> = {
     494, 22, -3, 9,  504, 18, 0, -2,  505, 16, 5, -21,
   ],
 };
+
+// On the common palm mesh, vertices 0–32 cut the original tendon edges.
+// Interpolate rotation weight (thousandths) and endpoint relief (XYZ in
+// thousandths of a model mm) at each cut using its position on that edge.
+const cutWeights = [
+  [985, 0, 0, 0], [994, 0, 0, 0], [864, 0, 0, 0],
+  [903, 0, 0, 0], [1000, 0, 0, 0], [1000, 0, 0, 0],
+  [1000, 0, 0, 0], [796, 0, 0, 0], [701, -4, -2, 9],
+  [612, -99, -54, 197], [604, -129, -71, 255], [965, -450, -284, 974],
+  [981, -311, -199, 679], [908, -474, -286, 993], [994, -240, -169, 561],
+  [723, -405, -222, 803], [680, -314, -172, 622], [601, -135, -74, 268],
+  [606, -143, -78, 282], [730, -412, -227, 818], [881, -479, -283, 988],
+  [824, -466, -268, 946], [1000, 0, 0, 0], [1000, 0, 0, 0],
+  [646, -15, -9, 31], [611, -23, -13, 45], [609, -27, -15, 55],
+  [1000, -45, -32, 107], [1000, -128, -91, 302], [1000, -172, -119, 397],
+  [995, -5, -4, 13], [1000, -17, -13, 41], [754, -419, -234, 839],
+] as const;
+
+// Each of the 24 vertices around the last ring maps to its nearest adjacent
+// cut vertex. The eight intermediate rings run from the fixed cap to the cut.
+const cutByColumn = [5, 5, 22, 1, 0, 3, 7, 8, 24, 25, 26, 9, 10, 16, 16, 32, 20, 11, 11, 12, 29, 28, 27, 27];
+
+function fitInsertion(influence: Float32Array, replaced: (index: number) => boolean) {
+  const offsets: number[] = [];
+  const original = relief.FJ1478;
+  for (let j = 0; j < original.length; j += 4) {
+    if (!replaced(original[j])) offsets.push(original[j], original[j + 1], original[j + 2], original[j + 3]);
+  }
+  function blend(vertex: number, cut: number, fraction: number) {
+    const [weight, x, y, z] = cutWeights[cut];
+    influence[vertex] = 1 + fraction * (weight / 1000 - 1);
+    offsets.push(vertex, fraction * x, fraction * y, fraction * z);
+  }
+  for (let i = 0; i < cutWeights.length; i++) blend(i, i, 1);
+  const firstRing = 2679, rings = 8;
+  for (let row = 0; row < rings; row++) {
+    const start = firstRing + row * cutByColumn.length;
+    cutByColumn.forEach((cut, column) => blend(start + column, cut, (row + 1) / (rings + 1)));
+  }
+  return offsets;
+}

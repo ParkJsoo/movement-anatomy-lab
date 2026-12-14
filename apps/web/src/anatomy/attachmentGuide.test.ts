@@ -1,3 +1,4 @@
+import { commonPalm, commonThumb } from './elbowEditions';
 import { describe, expect, it } from 'vitest';
 import { attachmentGuide } from './attachmentGuide';
 import type { MotionClip, MotionLayer } from './motion';
@@ -19,6 +20,24 @@ const elbow: [string, number, number, number][] = [
 ];
 
 describe('직접 조작 표면 경로', () => {
+  it('두 합류건에서 각 판본의 경로와 기준 영역 네 모서리를 함께 고른다', () => {
+    for (const [edition, first, last] of [[commonPalm, 2542, 2581], [commonThumb, 2501, 10745]] as const) {
+      const data = { ...clip('', 'FJ1478', edition.count), identity: edition.identity };
+      const guide = attachmentGuide(data, 'FJ1478')!;
+      const { indices, insertion } = guide;
+      expect([indices[0], indices.at(-1)]).toEqual([first, last]);
+      expect(new Set(indices).size).toBe(indices.length);
+      expect(new Set(insertion).size).toBe(4);
+      expect([...indices, ...insertion!].every(i => Number.isInteger(i) && i >= 0 && i < edition.count)).toBe(true);
+      expect(guide.partners[1]).toBe('FJ3349');
+      const identity = { ...edition.identity, clip: 'other' };
+      expect(attachmentGuide({ ...data, identity }, 'FJ1478')).toBeNull();
+      data.structures[0].count--;
+      expect(attachmentGuide(data, 'FJ1478')).toBeNull();
+    }
+    expect(attachmentGuide(clip(palm, 'FJ1478', 2552), 'FJ1478')?.insertion).toBeUndefined();
+  });
+
   it('각 판본의 부착 표지부터 반대쪽 표지까지 한 표면의 정점만 참조한다', () => {
     const cases: [string, string, number, number, number][] = [
       [palm, 'FJ1478', 2552, 2542, 59], [thumb, 'FJ1478', 11863, 2542, 3980],

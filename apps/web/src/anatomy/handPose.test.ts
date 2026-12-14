@@ -1,3 +1,4 @@
+import { commonPalm } from './elbowEditions';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { center } from './angularSamples';
@@ -54,6 +55,17 @@ function fixture(): MotionClip {
 
 describe('오른손 중지 끝마디뼈를 따라가는 연동 자세', () => {
   const clip = fixture(), elbow = createElbowPose(clip), pose = createHandPose(clip, elbow);
+
+  it('새 합류건도 손목 각도와 관계없이 팔꿈치 굽힘을 따른다', () => {
+    const data = fixture();
+    data.identity = commonPalm.identity;
+    data.structures.find(s => s.id === 'FJ1478')!.count = commonPalm.count;
+    const bend = createElbowPose(data), linked = createHandPose(data, bend);
+    const expected = new Float32Array(commonPalm.count * 3), actual = expected.slice();
+    bend.write('FJ1478', 33.5, expected);
+    linked.write('FJ1478', 33.5, 26, actual);
+    expect(actual).toEqual(expected);
+  });
 
   it('손목이 중립이면 모든 구조를, 손목을 굽혀도 손 이외의 구조를 그대로 보존한다', () => {
     for (const { id, count } of clip.structures) {

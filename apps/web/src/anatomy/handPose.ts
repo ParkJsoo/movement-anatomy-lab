@@ -1,13 +1,9 @@
 import { Matrix4, Vector3 } from 'three';
 import { center } from './angularSamples';
 import type { ElbowPose } from './elbowPose';
-import { sameIdentity, type MotionClip } from './motion';
+import type { MotionClip } from './motion';
+import { palmEdition } from './elbowEditions';
 
-const identity = {
-  clip: 'elbow-wrist-original-bf2c3d8c0dcdb9ca0e1a47826db6af4cb7efa48d504b687517264ba744b63f80',
-  asset: 'bp3d4-elbow-e45bf2d031f3a378',
-  explanation: 'elbow-flexion-a82d80a4a5709c1eaf8536b503b019216c7df1a79b84a5c3b2d8086dd5266659',
-};
 const tip = 'FJ3196';
 const proximal = new Map([['FJ3383', 0], ['FJ3374', 1], ['FJ3390', 2], ['FJ3382', 2]]);
 const hand = [
@@ -53,7 +49,7 @@ function clamp(value: number, max: number) {
 export function createHandPose(clip: MotionClip, elbow: ElbowPose) {
   const invalid = '손바닥을 위로 한 오른팔 자료를 확인해 주세요.';
   const sizes = new Map(clip.structures.filter(s => s.layer === 'bones').map(s => [s.id, s.count * 3]));
-  if (!sameIdentity(clip.identity, identity) || clip.frameCount !== 121 || clip.structures.length !== 37 ||
+  if (!palmEdition(clip.identity) || clip.frameCount !== 121 || clip.structures.length !== 37 ||
       sizes.size !== 32 || hand.some(id => !sizes.get(id))) throw Error(invalid);
 
   const base = new Map(hand.map(id => {

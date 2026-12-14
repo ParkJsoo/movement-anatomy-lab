@@ -371,6 +371,10 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
           {label(d)} 끝 {path?Math.abs(d==='flex'?max:min)+'°':hand?'26°':d==='flex'?'+75°':'0°'}</button>)}
       </div>}
   </>;
+  // Keep the number outside the patch even when the forearm is horizontal.
+  const endLabel = overlay?.insertion
+    ? Math.max(30, ...overlay.insertion.map(p => p.x - overlay.guide[overlay.guide.length-1].x + 17))
+    : 30;
   return <div className="elbow-grid" data-joint={hand?"wrist":"elbow"} data-path={reach?'reach':path?.kind} data-reached={reach?.result.reached} ref={controls}>
     {(!explorer || alternate || linked || inspecting) && <p className="joint-gesture">
       <Hand size={17} aria-hidden/>
@@ -413,12 +417,14 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
               {trace && guide && overlay.guide.length>1 && <g className="attachment-track">
                 <polyline points={overlay.guide.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke="#202a38" strokeWidth="4" />
                 <polyline points={overlay.guide.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke="#ffdb82" strokeWidth="2.5" strokeDasharray="5 2"/>
+                {overlay.insertion && <polygon points={overlay.insertion.map(p=>p.x+','+p.y).join(' ')}
+                  fill="#ff942e" fillOpacity=".8" stroke="#602300" strokeWidth="1.5"/>}
                 {[overlay.guide[0],overlay.guide[overlay.guide.length-1]].map((point,i)=>
                   <g key={i} transform={'translate('+point.x+' '+point.y+')'}>
                     <circle r="3" fill="#ffdb82" stroke="#202a38"/>
-                    <path d="M3 0H24" stroke="#202a38" strokeWidth="1.5"/>
-                    <circle cx="30" r="10" fill="#202a38" stroke="#ffdb82" strokeWidth="2"/>
-                    <text x="30" textAnchor="middle" dy="4" fill="white" fontSize="12" fontWeight="700">{i+1}</text>
+                    <path d={'M3 0H'+(i ? endLabel-6 : 24)} stroke="#202a38" strokeWidth="1.5"/>
+                    <circle cx={i ? endLabel : 30} r="10" fill="#202a38" stroke="#ffdb82" strokeWidth="2"/>
+                    <text x={i ? endLabel : 30} textAnchor="middle" dy="4" fill="white" fontSize="12" fontWeight="700">{i+1}</text>
                   </g>)}
               </g>}
               <circle cx={overlay.pivot.x} cy={overlay.pivot.y} r="4" fill="#284c43" stroke="white" strokeWidth="2"/>
@@ -489,6 +495,8 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
               <b>{i+1}</b> {label} <span>확대</span>
             </button>)}
           {overlay?.focus!==undefined && <p>{overlay.focus+1}번 표지를 따라가요. {fade?'선택한 근육만 선명하게 보여요.':'선택한 근육과 연결되는 구조를 함께 보여요.'}</p>}
+          {overlay?.insertion && <p>주황색은 두 갈래가 합쳐진 힘줄 끝의 일부예요. {turn || linked
+            ? '노뼈를 따라 움직여요.' : '손 방향을 바꿔도 노뼈의 같은 부위를 따라가요.'} 가려져도 표시돼요.</p>}
           <small>{guide.detail} 점선은 가려진 곳까지 보여 주는 표면 안내선이에요. 실제 힘줄 섬유의 주행과 다를 수 있어요.</small>
         </div>}
       </div>}

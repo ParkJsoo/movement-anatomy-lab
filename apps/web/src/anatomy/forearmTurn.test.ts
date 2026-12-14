@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { commonPalm } from './elbowEditions';
 import { createForearmTurn } from './forearmTurn';
 import type { MotionClip } from './motion';
 
@@ -53,6 +54,40 @@ describe('오른쪽 아래팔 회전', () => {
     expect(() => createForearmTurn({ ...clip, identity: { ...clip.identity, clip: 'thumb-up' } })).toThrow();
     clip.structures.find(s => s.id === 'FJ1486')!.count--;
     expect(() => createForearmTurn(clip)).toThrow();
+  });
+
+  it('재제작한 부착 영역은 노뼈에 고정하고 절단부에서 연결부까지 회전 보정을 이어 간다', () => {
+    const clip = fixture();
+    clip.identity = commonPalm.identity;
+    expect(() => createForearmTurn(clip)).toThrow();
+    clip.structures.find(s => s.id === 'FJ1478')!.count = commonPalm.count;
+    const markers = [45, 35, 2667, 2677, 2581];
+    // Rest and 26° positions at the cut and both ends of one column of
+    // the loft, in model mm from the collision-checked palm-up reference.
+    const seam = [
+      [10, [-221.268784, 1011.467468, 84.653381], [-218.972626, 1010.477417, 81.930130]],
+      [2691, [-224.891281, 1007.527344, 83.329964], [-222.020721, 1006.364624, 80.005707]],
+      [2859, [-221.607941, 1010.956543, 84.467720], [-219.222183, 1009.926392, 81.578423]],
+    ] as const;
+    const write = clip.writeWorldPositions;
+    clip.writeWorldPositions = (id, frame, out) => {
+      write(id, frame, out);
+      if (id !== 'FJ1478') return;
+      for (const i of markers) insertion.toArray(out, 3 * i);
+      for (const [i, rest] of seam) out.set(rest, 3 * i);
+    };
+    const pose = createForearmTurn(clip);
+    const tendon = new Float32Array(commonPalm.count * 3), radius = new Float32Array(counts.FJ3349 * 3);
+    for (const a of [0, 15.25, 26, 13, 0]) {
+      pose.write('FJ3349', a, radius);
+      pose.write('FJ1478', a, tendon);
+      const near = new Vector3().fromArray(radius, 3 * 74);
+      for (const i of markers) expect(new Vector3().fromArray(tendon, 3 * i)).toEqual(near);
+      if (a === 26 || !a) for (const [i, rest, end] of seam) {
+        const expected = new Vector3().fromArray(a ? end : rest);
+        expect(new Vector3().fromArray(tendon, 3 * i).distanceTo(expected)).toBeLessThan(.0002);
+      }
+    }
   });
 
   it('노뼈를 따라 긴갈래 힘줄과 위팔노근 부착부가 회전하고 손잡이도 손을 따라간다', () => {

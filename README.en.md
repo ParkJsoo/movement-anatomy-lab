@@ -108,6 +108,8 @@ Run `npm --prefix apps/web test` for web unit tests and `npm --prefix apps/web r
 
 Run `python3 -I -B scripts/check_security.py` with Python 3.11+ to check the Git index for sensitive files and dependency lock consistency offline. To run it before each commit, first check for existing hooks, then use `git config --local core.hooksPath .githooks`. Check a web build separately with `python3 -I -B scripts/check_security.py --dist apps/web/dist`. These checks do not query vulnerability databases.
 
+CI runs `python3 -I -B scripts/check_security.py --python-advisories` before installation. After the index checks pass, this option uses the authenticated GitHub CLI (`gh`) to send package names and versions from the Python lock file and build requirements to GitHub. CI stops if a GitHub-reviewed advisory applies or if the lookup fails. Withdrawn advisories are excluded.
+
 ### Visual credits and licenses
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Selected and converted Release 4.0 surfaces with adjustments to some contours, attachments, tendon paths and motion. [Asset conversion and sources](public-docs/en/anatomy-assets.md)

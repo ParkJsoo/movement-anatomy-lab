@@ -108,6 +108,8 @@ npm --prefix apps/web run dev
 
 Python 3.11 이상에서 `python3 -I -B scripts/check_security.py`를 실행하면 Git 인덱스의 민감 파일과 의존성 잠금 파일 정합성을 오프라인으로 검사합니다. 커밋마다 검사하려면 기존 훅을 먼저 확인한 뒤 `git config --local core.hooksPath .githooks`를 실행하세요. 웹 빌드는 `python3 -I -B scripts/check_security.py --dist apps/web/dist`로 따로 확인합니다. 이 검사는 취약점 데이터베이스를 조회하지 않습니다.
 
+CI는 설치 전에 `python3 -I -B scripts/check_security.py --python-advisories`를 실행합니다. 이 옵션은 인덱스 검사를 통과한 후 인증된 GitHub CLI(`gh`)를 통해 Python 잠금 파일과 빌드 의존성의 패키지명과 버전을 GitHub에 보냅니다. 해당 버전에 적용되는 GitHub 검토 완료 보안 권고가 있거나 조회에 실패하면 CI가 중단됩니다. 철회된 권고는 제외합니다.
+
 ### 화면 자료 출처와 라이선스
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Release 4.0에서 표면을 선별·변환하고 일부 윤곽·부착부·힘줄 경로와 움직임을 조정했습니다. [자산 변환과 출처](public-docs/ko/anatomy-assets.md)

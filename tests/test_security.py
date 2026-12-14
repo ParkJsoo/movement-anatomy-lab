@@ -3,8 +3,10 @@ import gzip
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
+from urllib.parse import parse_qs
 
 import pytest
 
@@ -123,3 +125,51 @@ def test_dependency_guards(change):
     files[name] = json.dumps(lock).encode()
     with pytest.raises(checks.Rejected):
         checks.check_locks(files)
+
+
+def test_advisories_use_locked_and_build_pins(monkeypatch):
+    files = {name: (ROOT / name).read_bytes() for name in checks.LOCK_INPUTS}
+    files["requirements.lock"] += b"\nExample_Lib==1.0\n"
+    pins = checks.check_locks(files)
+
+    def lookup(args, **options):
+        assert args[:-1] == ["gh", "api", "--hostname", "github.com"]
+        endpoint, query = args[-1].split("?", 1)
+        assert endpoint == "advisories"
+        params = parse_qs(query)
+        assert params["type"] == ["reviewed"] and params["ecosystem"] == ["pip"]
+        assert params["is_withdrawn"] == ["false"]
+        names = dict(item.split("@") for item in params["affects"][0].split(","))
+        assert names["example-lib"] == "1.0"
+        assert {"setuptools", "starlette", "pytest"} <= names.keys()
+        assert options["check"] and options["timeout"] <= 30
+        return subprocess.CompletedProcess(args, 0, stdout=b"[]")
+
+    monkeypatch.setattr(subprocess, "run", lookup)
+    checks.check_python_advisories(pins)
+
+
+@pytest.mark.parametrize("response", [
+    b"[{}]", b"{}", b"null", SAMPLE, subprocess.TimeoutExpired("gh", 30),
+    subprocess.CalledProcessError(1, "gh", output=SAMPLE), FileNotFoundError(),
+])
+def test_advisories_block_on_match_or_lookup_failure(monkeypatch, capsys, response):
+    def lookup(*args, **kwargs):
+        if isinstance(response, Exception):
+            raise response
+        return subprocess.CompletedProcess(args, 0, stdout=response)
+
+    monkeypatch.setattr(subprocess, "run", lookup)
+    monkeypatch.setattr(checks, "check_index", lambda: {("example", "1.2")})
+    monkeypatch.setattr(sys, "argv", ["check_security.py", "--python-advisories"])
+    assert checks.main() == 1
+    out, err = capsys.readouterr()
+    assert "blocked" in err and SAMPLE.decode() not in out + err
+
+
+def test_ci_checks_before_install_and_pins_actions():
+    workflow = (ROOT / ".github/workflows/verify.yml").read_text()
+    refs = re.findall(r"^\s*-?\s*uses:\s*(\S+)", workflow, re.M)
+    assert len(refs) == 3
+    assert all(re.fullmatch(r"actions/[\w-]+@[0-9a-f]{40}", ref) for ref in refs)
+    assert workflow.index("scripts/check_security.py --python-advisories") < workflow.index("pip install")

@@ -1,4 +1,4 @@
-"""Offline, redacted checks for the entire Git index or a web build (Python 3.11+)."""
+"""Redacted index or build checks. Only --python-advisories requires GitHub."""
 import argparse
 import gzip
 import hashlib
@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from urllib.parse import urlencode
 
 MAX_FILE = 128 * 1024 * 1024
 LOCK_INPUTS = {
@@ -128,7 +129,8 @@ def check_transitive_entries(packages, path, entry):
 def check_locks(files):
     require(files.keys() >= LOCK_INPUTS, "missing dependency files")
     project = tomllib.loads(files["pyproject.toml"].decode())
-    python_pins(project["build-system"]["requires"])
+    build = python_pins(project["build-system"]["requires"])
+    require(build, "missing Python build pins")
     direct = python_pins(project["project"]["dependencies"] + files["requirements.in"].decode().splitlines(),
                          editable=True)
     locked = python_pins(files["requirements.lock"].decode().splitlines(), editable=True)
@@ -156,6 +158,25 @@ def check_locks(files):
         require(not entry.get("hasInstallScript") or name in {"esbuild", "fsevents"},
                 "new npm install script requires review")
         check_transitive_entries(packages, path, entry)
+    return locked.items() | build.items()
+
+
+def check_python_advisories(pins):
+    # A single result blocks the build. Send only validated names and exact versions.
+    affects = ",".join(f"{name}@{version}" for name, version in sorted(pins))
+    require(0 < len(affects) <= 1000, "invalid advisory query size")
+    query = urlencode({"type": "reviewed", "ecosystem": "pip", "is_withdrawn": "false",
+                       "per_page": 1, "affects": affects})
+    try:
+        result = subprocess.run(
+            ["gh", "api", "--hostname", "github.com", "advisories?" + query],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=30,
+        )
+        data = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        raise Rejected("GitHub advisory lookup failed") from None
+    require(isinstance(data, list), "invalid GitHub advisory response")
+    require(not data, "GitHub reports a Python security advisory")
 
 
 def check_index():
@@ -181,7 +202,7 @@ def check_index():
             if name in LOCK_INPUTS:
                 files[name] = data
     require(proc.returncode == 0, "could not read Git objects")
-    check_locks(files)
+    return check_locks(files)
 
 
 def check_build(root):
@@ -204,13 +225,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--staged", action="store_true", help="check all indexed files (default)")
+    group.add_argument("--python-advisories", action="store_true",
+                       help="also query GitHub reviewed advisories for indexed Python pins via gh")
     group.add_argument("--dist", type=Path, help="check the build directory instead of Git")
     args = parser.parse_args()
     try:
         if args.dist:
             check_build(args.dist)
         else:
-            check_index()
+            pins = check_index()
+            if args.python_advisories:
+                check_python_advisories(pins)
+                print(f"Index and GitHub advisory checks passed ({len(pins)} Python pins).")
+                return 0
     except Rejected as exc:
         print(f"Security check blocked: {exc}", file=sys.stderr)
         return 1

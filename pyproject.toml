@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools==80.9.0"]
+requires = ["setuptools==84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "physiology-lab"
 version = "0.1.0"
 description = "Educational first-order oxygen uptake simulation"
 requires-python = ">=3.11"
-dependencies = ["pydantic==2.12.5", "fastapi==0.121.3", "uvicorn==0.38.0"]
+dependencies = ["pydantic==2.12.5", "fastapi==0.136.3", "uvicorn==0.38.0"]
 
 [tool.setuptools.packages.find]
 where = ["packages"]

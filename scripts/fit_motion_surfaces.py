@@ -1,0 +1,255 @@
+"""Offline correction fields for authored meshes in millimetres.
+
+These kernels propose offsets, not collision-free geometry. Use trusted
+coordinates, per-edition landmarks and an independent intersection check.
+"""
+
+import numpy as np
+from scipy import sparse
+from scipy.optimize import minimize
+from scipy.spatial import cKDTree
+
+
+def _points(value, shape):
+    x = np.asarray(value, dtype=float)
+    if x.shape != shape or not np.isfinite(x).all():
+        raise ValueError("Expected finite coordinates with matching dimensions")
+    return x
+
+
+def _indices(value, size, *, faces=False):
+    ids = np.asarray(value)
+    valid = (ids.ndim == 2 and ids.shape[1] == 3) if faces else ids.ndim == 1
+    if (
+        not valid
+        or not ids.size
+        or ids.dtype.kind not in "iu"
+        or ids.min() < 0
+        or ids.max() >= size
+    ):
+        raise ValueError("Expected nonempty in-range integer indices")
+    return ids.astype(np.intp, copy=False)
+
+
+def _norm(x):
+    return np.linalg.norm(x, axis=-1)
+
+
+def _dot(a, b):
+    return np.einsum("...i,...i->...", a, b)
+
+
+def _closest(query, tri):
+    # A nearest centroid bounds the minimum distance. Keep all triangles
+    # whose bounding spheres overlap the corresponding search ball.
+    cen = tri.mean(1)
+    rad = _norm(tri - cen[:, None]).max(1)
+    tree = cKDTree(cen)
+    ub = tree.query(query)[0]
+    pool = tree.query_ball_point(query, ub + rad.max() + 1e-7)
+    i = np.repeat(np.arange(len(query)), [len(r) for r in pool])
+    j = np.concatenate(pool).astype(int)
+    ok = _norm(cen[j] - query[i]) <= ub[i] + rad[j] + 1e-7
+    i = i[ok]
+    j = j[ok]
+    a, b, c = tri[j].transpose(1, 0, 2)
+    p = query[i]
+    n = np.cross(b - a, c - a)
+    nn = _dot(n, n)
+    d = n * (_dot(n, a - p) / np.maximum(nn, 1e-24))[:, None]
+    inside = nn > 1e-24
+    best = np.full_like(d, np.inf)
+    for x, y in [(a, b), (b, c), (c, a)]:
+        e = y - x
+        inside &= _dot(np.cross(e, p - x), n) >= 0
+        h = x - p + e * np.clip(_dot(e, p - x) / np.maximum(_dot(e, e), 1e-24), 0, 1)[:, None]
+        best = np.where((_dot(h, h) < _dot(best, best))[:, None], h, best)
+    d = np.where(inside[:, None], d, best)
+    order = np.lexsort((_dot(d, d), i))
+    return d[order[np.r_[True, np.diff(i[order]) != 0]]]
+
+
+def _laplace(x, t):
+    e = np.unique(np.sort(t[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), 1), axis=0)
+    a, b = e.T
+    w = 1 / np.maximum(_norm(x[a] - x[b]), 0.3)
+    w /= np.median(w)
+    return sparse.coo_matrix(
+        (np.r_[w, w, -w, -w], (np.r_[a, b, a, b], np.r_[a, b, b, a])), shape=(len(x), len(x))
+    ).tocsc()
+
+
+def tendon_offsets(muscle, faces, tendon, tendon_faces, markers, locked, *, rest=None):
+    """Return one pose's screened displacement towards a separate tendon.
+
+    Only the muscle end within 36 mm of the markers can move. Use this on
+    individual poses before temporal smoothing and collision attenuation.
+    """
+    x = _points(muscle, (len(muscle), 3))
+    y = _points(tendon, (len(tendon), 3))
+    t = _indices(faces, len(x), faces=True)
+    f = _indices(tendon_faces, len(y), faces=True)
+    ids = _indices(markers, len(x))
+    lock = _indices(locked, len(x))
+    if np.intersect1d(ids, lock).size:
+        raise ValueError("A tendon marker cannot be locked")
+    reference = x if rest is None else _points(rest, x.shape)
+    active = cKDTree(reference[ids]).query(reference)[0] < 36
+    active[lock] = False
+    weights = np.zeros(len(x))
+    weights[ids] = 40
+    mat = _laplace(reference, t) + sparse.diags(weights + 0.18)
+    rhs = np.zeros_like(x)
+    rhs[ids] = 40 * _closest(x[ids], y[f])
+    rhs[active] = sparse.linalg.splu(mat[active][:, active].tocsc()).solve(rhs[active])
+    return _points(rhs, x.shape)
+
+
+def surface_offsets(rest, pose, faces, locked, clearance, *, uniform=False, steps=68):
+    """Fit a consistently wound closed shell, returning XYZ offsets in mm.
+
+    clearance is the nonnegative distance to surrounding structures per vertex.
+    It tapers the volume correction and mobility, not a hard collision bound.
+    uniform uses unit normals and stronger principal stretch regularization.
+    """
+    N = len(rest)
+    rest = _points(rest, (N, 3))
+    source = _points(pose, rest.shape)
+    t = _indices(faces, N, faces=True)
+    locked = _indices(locked, N)
+    clear = _points(clearance, (N,))
+    if np.any(clear < 0) or not isinstance(steps, int) or steps <= 0:
+        raise ValueError("Invalid clearance or iteration budget")
+    T = len(t)
+    a, b, c = t.T
+    st = np.cross(rest[b] - rest[a], rest[c] - rest[a])
+    s0 = _norm(st)
+    ref = np.cross(source[b] - source[a], source[c] - source[a])
+    s1 = _norm(ref)
+    if min(s0.min(), s1.min()) <= 1e-12:
+        raise ValueError("Degenerate face")
+    edges = t[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    # Pair opposite directed edges. A single volume constraint cannot be
+    # shared by disconnected shells, even when they touch at a vertex.
+    forward = np.lexsort((edges[:, 1], edges[:, 0]))
+    reverse = np.lexsort((edges[:, 0], edges[:, 1]))
+    ordered = edges[forward]
+    if np.any(np.all(ordered[1:] == ordered[:-1], axis=1)) or not np.array_equal(
+        ordered, edges[reverse, ::-1]
+    ):
+        raise ValueError("Expected a closed, consistently wound surface")
+    neighbors = sparse.coo_matrix((np.ones(len(edges)), (forward // 3, reverse // 3)), shape=(T, T))
+    if (
+        sparse.csgraph.connected_components(neighbors, return_labels=False) != 1
+        or len(np.unique(t)) != N
+    ):
+        raise ValueError("Expected a single shell without unused vertices")
+    normal = ref / s1[:, None]
+
+    def scatter(i):
+        return sparse.coo_matrix((np.ones(T), (i, np.arange(T))), shape=(N, T)).tocsr()
+
+    A, B, C = map(scatter, t.T)
+    sumv = A + B + C
+    u0 = rest[b] - rest[a]
+    v0 = rest[c] - rest[a]
+    h00 = _dot(v0, v0) / s0**2
+    h11 = _dot(u0, u0) / s0**2
+    h01 = -_dot(u0, v0) / s0**2
+    L = _laplace(source, t)
+    L.setdiag(L.diagonal() + 0.14)
+    # Keep short, extremely thin triangles stable
+    w = np.maximum(0.05, np.minimum(s0, 22))
+    w *= np.clip(s0 / 0.8, 0.04, 1)
+    mob = np.clip((clear - 0.3) / 2, 0, 1.0)
+    mob[locked] = 0
+    # Normal field from graph diffusion, taper away from nearby surfaces
+    rest_volume = _dot(st, rest[a] - rest.mean(0)).sum() / 6
+    pose_volume = _dot(ref, source[a] - source.mean(0)).sum() / 6
+    if rest_volume * pose_volume <= 0:
+        raise ValueError("Collapsed or inverted volume")
+    dv = sumv @ ref / 6
+    z = sparse.linalg.spsolve(L, dv)
+    if uniform:
+        z /= np.maximum(_norm(z)[:, None], 1e-8)
+    z *= np.clip((clear[:, None] - 1.2) / (5 if uniform else 4), 0, 1)
+    z[locked] = 0
+    den = np.sum(z * dv)
+    if den < 1e-8:
+        return np.zeros_like(rest)
+    z /= den
+    target = (rest_volume - pose_volume) * 0.75
+    # Cap the initial volume bias. Residual offsets still need screening.
+    target = np.sign(target) * min(
+        abs(target),
+        1 / max(np.max(_norm(z) / np.maximum((0.48 if uniform else 0.55) * clear, 0.1)), 1e-15),
+    )
+    bias = target * z
+    B -= A
+    C -= A
+
+    def obj(q):
+        dr = q.reshape(-1, 3) * mob[:, None]
+        # Make the residual orthogonal to the linearized volume gradient.
+        dr -= z * np.sum(dr * dv)
+        d = dr + bias
+        x = source + d
+        g = L @ dr
+        E = 0.5 * np.sum(dr * g)
+        u = x[b] - x[a]
+        v = x[c] - x[a]
+        n = np.cross(u, v)
+        area = np.maximum(_norm(n), 1e-12)
+        ratio = area / s0
+        tu = h00[:, None] * u + h01[:, None] * v
+        tv = h11[:, None] * v + h01[:, None] * u
+        # Invariants of the surface metric give both principal stretches.
+        tr = _dot(tu, u) + _dot(tv, v)
+        plus = np.sqrt(np.maximum(tr + 2 * ratio, 1e-15))
+        minus = np.sqrt(np.maximum(tr - 2 * ratio, 1e-15))
+        hi = (plus + minus) / 2
+        lo = (plus - minus) / 2
+        big = np.maximum(hi - (1.74 if uniform else 1.84), 0)
+        small = np.minimum(lo - (0.625 if uniform else 0.59), 0)
+        stretch = ratio - np.clip(ratio, 0.61, 1.81)
+        p = big * (29 if uniform else 11) * w
+        r = small * (46 if uniform else 36) * w
+        s = stretch * 15 * w
+        E += 0.5 * (big @ p + small @ r + stretch @ s)
+        dt = 0.25 * ((p + r) / plus + (p - r) / minus)
+        ds = 0.5 * ((p + r) / plus - (p - r) / minus) + s
+        h = n * (ds / (area * s0))[:, None]
+        # Penalize surface reversal relative to the authored pose.
+        orient = _dot(n, normal) / s1
+        turn = np.minimum(orient - 0.68 * area / s1, 0)
+        penalty = turn * 25 * w
+        E += 0.5 * turn @ penalty
+        h += (normal - 0.68 * n / area[:, None]) * (penalty / s1)[:, None]
+        g += B @ (np.cross(v, h) + (2 * dt)[:, None] * tu) + C @ (
+            np.cross(h, u) + (2 * dt)[:, None] * tv
+        )
+        g -= dv * np.sum(z * g)
+        return E, (g * mob[:, None]).ravel()
+
+    def limit_volume(offset):
+        # The gradient is first-order. Backtrack on the actual signed
+        # volume, allowing 0.5% drift for initially isochoric shear.
+        tolerance = max(abs(pose_volume - rest_volume), 0.005 * abs(rest_volume))
+        for _ in range(16):
+            x = source + offset
+            normals = np.cross(x[b] - x[a], x[c] - x[a])
+            volume = _dot(normals, x[a] - x.mean(0)).sum() / 6
+            if volume * rest_volume > 0 and abs(volume - rest_volume) <= tolerance:
+                return _points(offset, rest.shape)
+            offset = offset * 0.5
+        return np.zeros_like(source)
+
+    if obj(np.zeros(N * 3))[0] < 1e-12:
+        return limit_volume(bias)
+    r = minimize(
+        obj, np.zeros(N * 3), method="L-BFGS-B", jac=True, options={"maxiter": steps, "maxcor": 5}
+    )
+    if not np.isfinite(r.fun) or r.status not in (0, 1):
+        raise ValueError("Surface optimization failed")
+    dr = r.x.reshape(-1, 3) * mob[:, None]
+    return limit_volume(bias + dr - z * np.sum(dr * dv))

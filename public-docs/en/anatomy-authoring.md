@@ -105,3 +105,12 @@ python3 scripts/fit-squat-surface.py deep /path/to/deep deep.npy
 Each file contains a Float32 array of 121 frames × 2,689 vertices × XYZ in model mm and source vertex order. The fit retains 32 bone proximity markers and the first and last poses. It limits surface area changes and directional stretch, corrects enclosed volume and applies a constant offset during the bottom hold.
 
 The markers cover only part of the attachment region. Area and volume limits are model quality settings. They cannot estimate muscle fibre strain or force. Review the candidate for intersections, attachment drift and knee and foot motion against the original before creating a separate edition and phase images. Existing catalogs and saved scenes remain unchanged.
+
+## Muscle surfaces and tendon junctions
+
+The optional [surface fitting module](../../scripts/fit_motion_surfaces.py) uses NumPy and SciPy. Coordinates are N×3 arrays in model millimetres. Faces are triples of zero-based vertex indices. Use landmarks and vertex ordering from the same edition.
+
+- `surface_offsets(rest, pose, faces, locked, clearance)` proposes displacements to reduce volume drift and excessive stretch or compression relative to a reference pose on one consistently wound closed shell. Per-vertex distance to nearby structures modulates the correction.
+- `tendon_offsets(muscle, faces, tendon, tendon_faces, markers, locked, rest=rest)` draws designated muscle-end markers toward the nearest tendon surface and spreads the displacement to nearby vertices. The separate tendon and locked vertices stay fixed.
+
+Both functions return candidate offsets for one pose. Compare landmarks and gaps before and after fitting. Check for intersections, surface flips and loop discontinuities, including interpolated poses. The functions guarantee neither collision avoidance nor biomechanical accuracy. Save the result as a new edition and preserve the original.

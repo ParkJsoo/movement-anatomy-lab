@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { closeupRadius, jointAnchors, sameOrbit, shoulderView, rightFrontCamera } from './closeup';
-import type { Bounds } from './motion';
+import { closeupRadius, jointAnchors, sameOrbit, recommendedView, rightFrontCamera } from './closeup';
+import type { Bounds, MotionSource } from './motion';
 import type { CameraState } from './scene';
 
 describe('운동 장면의 확대 구도', () => {
@@ -20,14 +20,34 @@ describe('운동 장면의 확대 구도', () => {
     expect(reach).toBeCloseTo(1 / 1.07);
   });
 
-  it('팔을 드는 방향을 구별할 수 있는 두 조건에만 시점을 추천한다', () => {
-    const forward = 'shoulder-forward-v1', lateral = 'shoulder-side-v2';
-    expect(shoulderView(forward, lateral, false)).toBe('side');
-    expect(shoulderView(lateral, forward, false)).toBe('front');
-    expect(shoulderView(forward, lateral, true)).toBe('right-front');
-    expect(shoulderView(lateral, forward, true)).toBe('right-front');
-    expect(shoulderView(forward, 'unknown', false)).toBeUndefined();
-    expect(shoulderView(lateral, lateral, true)).toBeUndefined();
+  const source = (clip: string, guided = true): MotionSource => ({
+    identity: { clip, asset: 'test', explanation: 'test' },
+    manifest: 'manifest.json', manifestSha256: 'a'.repeat(64), label: clip, condition: clip, starts: [0],
+    guide: guided ? { observation: '관찰', phases: [] } : undefined,
+  });
+
+  it.each([
+    ['shoulder-elevation', 'shoulder-forward-v1', 'shoulder-side-v2', 'front'],
+    ['trunk-bending', 'trunk-flexion-v1', 'trunk-side-v2', 'back'],
+  ])('%s에서 단독 방향과 두 경로를 함께 볼 시점을 구별한다', (id, forward, lateral, sideView) => {
+    const a = source(forward), b = source(lateral);
+    const study = { id, clips: [a, b] as [MotionSource, MotionSource] };
+    expect(recommendedView(study, 0, false)).toBe('side');
+    expect(recommendedView(study, 1, false)).toBe(sideView);
+    expect(recommendedView(study, 0, true)).toBe('right-front');
+    expect(recommendedView({ id, clips: [b, a] }, 1, true)).toBe('right-front');
+    expect(recommendedView({ id, clips: [a, source('unknown')] }, 0, false)).toBeUndefined();
+    expect(recommendedView({ id, clips: [b, b] }, 1, true)).toBeUndefined();
+    expect(recommendedView({ ...study, id:'other' }, 0, true)).toBeUndefined();
+    expect(recommendedView({ ...study, initialView:'oblique' }, 0, false)).toBeUndefined();
+  });
+
+  it('조건별 안내가 없는 몸통의 보관판은 기존 시점을 유지한다', () => {
+    const id = 'trunk-bending';
+    const a = source('trunk-flexion-v1', false), b = source('trunk-side-v1', false);
+    expect(recommendedView({ id, clips: [a, b] }, 0, false)).toBeUndefined();
+    expect(recommendedView({ id, clips: [a, b] }, 1, true)).toBeUndefined();
+    expect(recommendedView({ id, clips: [source('trunk-flexion-v2'), b] }, 0, true)).toBeUndefined();
   });
 
   it('긴 넙다리 근육 대신 무릎뼈를 중심으로 하고 숨겼을 때는 보이는 부착 구조를 쓴다', () => {

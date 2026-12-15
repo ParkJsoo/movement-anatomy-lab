@@ -1,15 +1,22 @@
-import type { Bounds } from './motion';
+import type { Bounds, Study } from './motion';
 import type { CameraState } from './scene';
 
-// Use the clip direction, independent of catalog order. In a shared view
-// the two paths project to opposite sides of the resting arm.
-export function shoulderView(clip: string, other: string, compare: boolean) {
-  const single = (id: string) => id.startsWith('shoulder-forward-') ? 'side'
-    : id.startsWith('shoulder-side-') ? 'front' : undefined;
-  const view = single(clip);
-  const alternate = single(other);
-  if (!view || !alternate || view === alternate) return;
-  return compare ? 'right-front' : view;
+// Match both directions by clip ID, even if the catalog reverses their order.
+// An authored starting angle takes precedence over these defaults.
+export function recommendedView(study: Pick<Study, 'id' | 'initialView' | 'clips'>, variant: 0 | 1, compare: boolean) {
+  if (study.initialView) return;
+  const shoulder = study.id === 'shoulder-elevation';
+  // Earlier trunk clips use the same names but lack the condition-specific viewing instructions.
+  if (!shoulder && (study.id !== 'trunk-bending' || !study.clips.every(source => source.guide))) return;
+  const clip = study.clips[variant].identity.clip;
+  const other = study.clips[1 - variant].identity.clip;
+  const forward = shoulder ? 'shoulder-forward-' : 'trunk-flexion-';
+  const lateral = shoulder ? 'shoulder-side-' : 'trunk-side-';
+  if (clip.startsWith(forward) && other.startsWith(lateral)) return compare ? 'right-front' : 'side';
+  if (clip.startsWith(lateral) && other.startsWith(forward)) {
+    if (compare) return 'right-front';
+    return shoulder ? 'front' : 'back';
+  }
 }
 
 // Fit both clips in one fixed right-front camera. A single merged box

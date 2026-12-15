@@ -11,7 +11,7 @@ import { atlasPath } from './atlas';
 import { ArrowLeft, Maximize, Minimize, Rotate3D, MousePointer2, MoveHorizontal, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { jointAnchors, sameOrbit, cameraLabel, shoulderView } from './closeup';
+import { jointAnchors, sameOrbit, cameraLabel, recommendedView } from './closeup';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, clipAt, hasPair, loadStudyClips, matchingFrame, mergeBounds, phaseForFrame, type LoadedClips, type Study } from './motion';
 import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateMotionScene, type MotionScene } from './motionScene';
@@ -164,9 +164,7 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
   const first = useRef<ViewerHandle>(null);
   const second = useRef<ViewerHandle>(null);
   const camera = useRef<CameraState | null>(initial?.camera ?? null);
-  const recommended = study.id === 'shoulder-elevation' && !study.initialView
-    ? shoulderView(study.clips[variant].identity.clip, study.clips[1 - variant].identity.clip, compare)
-    : undefined;
+  const recommended = recommendedView(study, variant, compare);
   const startView = study.initialView ?? recommended ?? (study.id === 'heel-raise' || study.id === 'squat' ? 'side' : 'back');
   // Only the initial view follows condition changes. Explicit presets
   // still refit on resize, while hand-positioned and saved cameras stay put.

@@ -53,7 +53,12 @@ test('손 고리를 끌어 굽힘에서 폄까지 이동하고 같은 자세에�
   await expect(slider).toBeInViewport();
   await button('뒤').click();
   await expect(dialog.locator('.elbow-hint')).toBeVisible();
-  await button('옆에서 조작').click();
+  const stage=dialog.locator('.elbow-stage');
+  const height=await stage.evaluate(el=>el.clientHeight);
+  for(let i=0;i<7;i++) await button('모형 확대').click();
+  await expect(button('고리 다시 보기')).toBeVisible();
+  expect(await stage.evaluate(el=>el.clientHeight)).toBe(height);
+  await button('고리 다시 보기').click();
   await expect(slider).toHaveAttribute('aria-valuenow','-21');
   await button('중립 0°').click();
   await expect(slider).toHaveAttribute('aria-valuenow','0');
@@ -116,4 +121,48 @@ test('한쪽 손목 파일이 손상되면 양방향 입력을 막고 두 파일
   await expect(slider).toBeVisible({timeout:20000});
   await close();
   expect(new URL(page.url()).searchParams.has('joint')).toBe(false);
+});
+
+test('확대해서 손 고리가 사라지면 같은 각도와 구조로 다시 잡는다',async({page})=>{
+  const {button,dialog,slider,select}=ui(page);
+  await page.goto('/anatomy/studies?joint=wrist');
+  await expect(slider).toBeVisible({timeout:20000});
+  await select.selectOption('FJ1490');
+  for (const mode of ['굽힘·폄','좌우 기울이기']) {
+    await button(mode).click();
+    await slider.press('Shift+ArrowRight');
+    const height=()=>dialog.locator('.elbow-stage').evaluate(el=>el.clientHeight);
+    const before=await height();
+    for(let i=0;i<7;i++) await button('모형 확대').click();
+    const recover=dialog.getByRole('button',{name:'고리 다시 보기',exact:true});
+    await expect(recover).toBeInViewport();
+    expect(await height()).toBe(before);
+    await recover.click();
+    await expect(slider).toBeInViewport({ratio:1});
+    await expect(slider).toHaveAttribute('aria-valuenow','5');
+    await expect(select).toHaveValue('FJ1490');
+  }
+});
+
+test('3D가 끊겨도 손목 부착부 확대와 기울기를 복구하고 다른 구조에는 확대를 옮기지 않는다',async({page})=>{
+  const {button,dialog,slider,select}=ui(page);
+  await page.goto('/anatomy/studies?joint=wrist');
+  await expect(slider).toBeVisible({timeout:20000});
+  await button('좌우 기울이기').click();
+  await select.selectOption('FJ1490');
+  await button('부착과 경로 보기').click();
+  await dialog.locator('.attachment-point').last().click();
+  const angle=dialog.getByRole('slider',{name:'부착부 확대 각도 조절'});
+  await angle.fill('-9');
+  await dialog.locator('canvas').evaluate((c:HTMLCanvasElement)=>
+    c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await button('3D 다시 시도').click();
+  await expect(angle).toHaveValue('-9');
+  await expect(dialog.getByText(/2번 표지를 따라가요/)).toBeVisible();
+  await expect(select).toHaveValue('FJ1490');
+  await button('굽힘·폄').click();
+  await select.selectOption('FJ1496');
+  await button('좌우 기울이기').click();
+  await expect(angle).toHaveCount(0);
+  await expect(slider).toHaveAttribute('aria-valuenow','-9');
 });

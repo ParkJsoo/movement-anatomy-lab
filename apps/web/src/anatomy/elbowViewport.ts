@@ -36,7 +36,7 @@ function surface(clip: Pick<MotionClip,'structures'>, pose: JointPath, id:string
   return geometry;
 }
 
-export type JointView = {yaw:number; pitch:number; offset:T.Vector3; zoom:number; closeUp:boolean; insertion?:boolean};
+export type JointView = {yaw:number; pitch:number; offset:T.Vector3; zoom:number; closeUp:boolean; focus?:{id:string; end:number; insertion:boolean}};
 export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structures'>, pose: JointPath, initial:ViewerState, events: Events, previous?:JointView, index:0|1=0) {
   const kind = 'kind' in pose ? pose.kind : undefined;
   const turn = kind==='turn';
@@ -297,16 +297,21 @@ export function elbowViewport(host: HTMLElement, clip: Pick<MotionClip,'structur
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
-  if (previous && (!previous.insertion || initial.guide?.insertion)) {
-    if (previous.insertion) focus=1;
+  // A saved close-up follows a landmark on the selected structure. A
+  // different selection or hidden guide must not inherit its magnification.
+  const landmark=previous?.focus;
+  if (previous && (!landmark || (landmark.id===initial.id && initial.guide &&
+      (!landmark.insertion || initial.guide.insertion)))) {
+    focus=landmark?.end;
     yaw=previous.yaw; pitch=previous.pitch; closeUp=previous.closeUp;
     target.copy(pose.pivot).add(previous.offset);
     camera.zoom=closeUp ? jointZoom() : previous.zoom;
     align(); schedule();
   } else view('side');
   return {
-    snapshot:():JointView|undefined=>focus!==undefined && !onInsertion() ? undefined : ({
-      yaw,pitch,closeUp,insertion:onInsertion(),offset:target.clone().sub(pose.pivot),zoom:camera.zoom,
+    snapshot:():JointView=>({
+      yaw,pitch,closeUp,offset:target.clone().sub(pose.pivot),zoom:camera.zoom,
+      focus:focus===undefined ? undefined : {id:state.id,end:focus,insertion:onInsertion()},
     }),
     view, zoom, inspect, cpu:renderer.domElement.dataset.render==='cpu',
     update(next:ViewerState) {

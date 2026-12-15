@@ -316,7 +316,10 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
   const marker = useId();
   const rangeId = useId();
   const controls = useRef<HTMLDivElement>(null);
-  const lostGrip = explorer && !reach && !inspecting && overlay?.outside && !overlay.moving;
+  const lostGrip = !reach && !inspecting && overlay?.outside && !overlay.moving;
+  // Switching between an inline hint and an overlay changes the viewport
+  // height, which can put the grip back across the visibility threshold.
+  const sideHint = !reach && !inspecting && (hint || overlay?.flat);
   function gestureHint() {
     if (lostGrip) return '고리 다시 보기를 눌러 조작 시점으로 돌아가세요.';
     if (reach) {
@@ -462,11 +465,13 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
         </div>
         {reach && overlay && !inspecting && !overlay.reach &&
           <button className="recover-goal" onClick={()=>view('side')}>목표 고리 다시 보기</button>}
+        {lostGrip && !sideHint && <button className="recover-goal" onClick={()=>view('side')}>고리 다시 보기</button>}
       </div>
-        {lostGrip && <button className="elbow-hint" onClick={()=>view('side')}>고리 다시 보기</button>}
-        {!lostGrip && !reach && !inspecting && (hint || overlay?.flat) && <button className="elbow-hint" onClick={()=>view('side')}>이 각도에선 끌기 어려워요 · {side}</button>}
+      {sideHint && <button className="elbow-hint" onClick={()=>view('side')}>
+        {lostGrip ? '고리 다시 보기' : '이 각도에선 끌기 어려워요 · '+side}
+      </button>}
       {compare && !explorer && <LoadSummary pair={pair} open={()=>controls.current?.querySelector('.elbow-panel')?.scrollIntoView({block:'start'})}/>}
-      {explorer && !linked && !alternate && !inspecting && !lostGrip && !hint && !overlay?.flat && <p className="arm-grip">
+      {explorer && !linked && !alternate && !inspecting && !sideHint && <p className="arm-grip">
         <Hand size={16} aria-hidden/>{gestureHint()}
       </p>}
       <div className="elbow-views">

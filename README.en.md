@@ -4,18 +4,24 @@
 
 **A 3D anatomy tool for coaches who want to pause an exercise and explain how muscles, tendons and bones work together.**
 
-Coaches can **change the selected muscle while holding a pose** to compare how the biceps and triceps act on the elbow. The player **aligns two variations by movement phase** so a shallow squat and a deep squat reach the bottom together.
-
 ## Demo
 
-> The full-body atlas and detailed right leg are included. Both GIFs show the app running with a separate exercise catalog and clips that are not distributed with this repository. The interface is in Korean.
+**Compare two muscles at 16° of wrist flexion.** Watch the hand stay still as the teal highlight moves to the other muscle and the bold arrow switches from flexion to extension.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/elbow.png">
-  <img src="public-docs/media/elbow.gif" alt="The right elbow flexes 64 degrees from its starting pose. Selection switches from the long head of biceps to the lateral head of triceps before the elbow extends.">
-</picture>
+> The default installation includes the full-body atlas and a detailed right leg model. This recording shows the Korean interface with separate wrist data loaded. The repository does not include the exercise catalog or clips.
 
-**Two muscles, one pose** · The right elbow flexes 64° from its starting pose and pauses. As the selection switches from the long head of the biceps to the lateral head of the triceps, the bones stay in place. The bold arrow shows the action the selected muscle assists, switching from flexion to extension. [Still image](public-docs/media/elbow.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" srcset="public-docs/media/wrist.gif">
+    <img src="public-docs/media/wrist.png" width="400" alt="Right wrist held at 16° of flexion with the extensor carpi radialis longus in teal and the bold arrow pointing toward the back of the hand.">
+  </picture>
+</p>
+
+[Watch the GIF · 705 KB](public-docs/media/wrist.gif) · [Still at 16°](public-docs/media/wrist.png) · [Visual credits and licenses](#visual-credits-and-licenses)
+
+1. In the full-body explorer, open **오른쪽 손목 움직이기** (Move the right wrist) and select **노쪽손목굽힘근** (flexor carpi radialis).
+2. Drag the ring on the hand to **16° 굽힘** (16° of flexion). For 1° steps, focus the ring and press the Up arrow.
+3. Under **같은 자세에서 구조 바꾸기** (Switch structures in the same pose), select **긴노쪽손목폄근** (extensor carpi radialis longus). The bold arrow shows the direction the muscle assists. Neither color nor arrow size measures muscle activity or force.
 
 ## Key features
 
@@ -32,12 +38,7 @@ Search by name or select a surface on the full-body atlas. Teal marks the select
 
 ### Compare two variations at the same phase
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/squat.png">
-  <img src="public-docs/media/squat.gif" alt="Side views of a shallow squat and a deep squat moving through the same phases with the right kneecap marked in both views.">
-</picture>
-
-The shallow squat (left) and deep squat (right) descend and rise together. At the [bottom of the squat](public-docs/media/squat.png), the right kneecap marked in both views provides a reference for comparing thigh angle and pelvic height.
+With the squat clips loaded, turn on **두 조건 비교** (Compare both variations), then choose **단계 이동 → 최저점** (Jump to phase → Bottom). Both squats pause at their respective lowest positions. Select the right kneecap and use the side view to compare thigh angle and pelvic height.
 
 At the bottom, open **운동 단계 → 다른 단계의 생리 설명** (Movement phases → Physiology from other phases) to read about the descent or ascent while keeping the pose. Select **운동 장면으로 돌아가기** (Return to exercise) to see both models again.
 
@@ -110,7 +111,7 @@ npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
 | Availability | Content and requirements |
 | --- | --- |
 | Bundled | Full-body atlas with 376 surfaces, detailed right leg with 34 surfaces, muscle depth comparisons, injury examples and heel raise phase notes |
-| Separate exercise data | The demo catalog covers 14 exercises across 28 conditions. Playback and comparison require clips. Direct manipulation requires compatible versions of the right [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clips. |
+| Separate exercise data | The full exercise catalog covers 14 exercises across 28 conditions. Playback and comparison require clips. Direct manipulation requires compatible versions of the right [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clips. |
 | Platform | Korean-language web interface checked at desktop, tablet and phone screen sizes. Performance on physical tablets and phones remains unverified. |
 
 With compatible wrist clips loaded, choose **별도 모형에서 조작** in the wrist deviation exercise. In comparison view, the button shows the last selected condition. The flexion and extension model opens at the selected condition’s hand angle and highlights the selected structure. Carpal alignment and tendon paths differ between the two models. Choose **원래 장면으로** to return to the paused exercise.
@@ -138,7 +139,7 @@ In addition to pushes and pull requests, [full verification](.github/workflows/v
 
 ### Visual credits and licenses
 
-- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Selected and converted Release 4.0 surfaces with adjustments to some contours, attachments, tendon paths and motion. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
+- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). We selected and converted Release 4.0 surfaces and adjusted some contours and attachments. The wrist demo uses 30 bones and five muscles from the right arm and hand. We adjusted bone positions and muscle surfaces, rebuilt parts of a tendon and animated wrist flexion and extension. The GIF and still show a crop of the app’s joint controls. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
 - The squat uses quadriceps, common tendon and patellar ligament surfaces from [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7) by Jeevaraaj N Vivekanandan and Juliana Binti Usman. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The surfaces were simplified and their contours and motion adapted to bones from another specimen.
 - We used annotations from Gauthier Kervyn’s [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) to locate or check selected attachments in the two calf starting poses, heel raises, elbow flexion and squats. Z-Anatomy credits Kousaku Okubo’s original model as BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Files obtained directly from DBCLS use CC BY 4.0 under its [official correction](https://dbarchive.biosciencedbc.jp/update_histories/181).
 - The separate trunk bending and rotation demos use simplified Z-Anatomy muscle, bone and cartilage surfaces with adjusted positions and attachments. The combined models for these two exercises are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
@@ -146,3 +147,46 @@ In addition to pushes and pull requests, [full verification](.github/workflows/v
 In the full-body explorer, open **더 보기 → 출처와 라이선스** (More → Credits and licenses) for [asset credits](http://127.0.0.1:5173/licenses.html) and [full web library notices](http://127.0.0.1:5173/third-party-licenses.txt). Include both `licenses.html` and `third-party-licenses.txt` from `apps/web/dist` when distributing the web build.
 
 The project's own code has no designated public license. Third-party assets and libraries retain their respective terms.
+
+<details>
+<summary>Icon notices for the wrist demo · Lucide / Feather</summary>
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The MIT License (MIT) (Feather icons)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+</details>

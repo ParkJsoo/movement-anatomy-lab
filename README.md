@@ -4,18 +4,24 @@
 
 **트레이너가 운동의 특정 순간을 멈춰 근육·힘줄·뼈의 관계를 설명할 수 있는 3D 해부학 도구입니다.**
 
-팔꿈치 각도를 고정하고 **선택한 근육만 바꿔** 위팔두갈래근과 위팔세갈래근의 작용을 비교할 수 있습니다. 같은 운동의 두 조건을 **단계별로 동기화**하면 얕은 스쿼트와 깊은 스쿼트가 함께 최저점에 도달합니다.
-
 ## 시연
 
-> 기본 설치에는 전신 지도와 오른쪽 하지 상세 모형이 포함됩니다. 두 GIF는 실제 앱에 별도 운동 자료를 연결해 촬영했습니다. 시연용 카탈로그와 클립은 저장소에 포함되지 않습니다.
+**손목을 16° 굽힌 채 두 근육을 비교해 보세요.** 청록색으로 표시된 근육이 바뀌는 순간, 손은 그대로 있고 굵은 화살표만 굽힘에서 폄으로 방향을 바꿉니다.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/elbow.png">
-  <img src="public-docs/media/elbow.gif" alt="오른쪽 팔꿈치를 시작 자세에서 64도 더 굽힌 뒤 위팔두갈래근 긴갈래에서 위팔세갈래근 가쪽갈래로 선택을 바꾸고 다시 펴는 모습">
-</picture>
+> 기본 설치에는 전신 지도와 오른쪽 하지 상세 모형이 있습니다. 이 시연은 실제 앱에 별도 손목 자료를 연결해 촬영했습니다. 운동 카탈로그와 클립은 저장소에 포함되지 않습니다.
 
-**한 자세에서 두 근육 비교하기** · 오른쪽 팔꿈치를 시작 자세에서 64° 더 굽힌 뒤 멈춥니다. 위팔두갈래근 긴갈래에서 위팔세갈래근 가쪽갈래로 선택을 바꾸면 뼈는 그대로 있고 굵은 화살표가 굽힘에서 폄으로 바뀝니다. 화살표는 각 근육이 돕는 방향을 나타냅니다. [정지 화면](public-docs/media/elbow.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" srcset="public-docs/media/wrist.gif">
+    <img src="public-docs/media/wrist.png" width="400" alt="오른쪽 손목을 16° 굽힌 자세에서 긴노쪽손목폄근이 청록색으로 표시되고 굵은 화살표가 손등 쪽을 가리키는 모습">
+  </picture>
+</p>
+
+[움직임 보기 · GIF, 705 KB](public-docs/media/wrist.gif) · [16° 정지 화면](public-docs/media/wrist.png) · [화면 자료 출처와 라이선스](#화면-자료-출처와-라이선스)
+
+1. 전신 탐색에서 **오른쪽 손목 움직이기**를 열고 **노쪽손목굽힘근**을 선택합니다.
+2. 손의 고리를 끌어 **16° 굽힘**에 맞춥니다. 고리에 키보드 초점을 두고 위쪽 방향키를 누르면 1°씩 굽힐 수 있습니다.
+3. **같은 자세에서 구조 바꾸기**에서 **긴노쪽손목폄근**을 선택합니다. 굵은 화살표는 선택한 근육이 돕는 방향을 나타냅니다. 색과 화살표로 근활성도나 힘의 크기를 알 수는 없습니다.
 
 ## 핵심 기능
 
@@ -32,12 +38,7 @@
 
 ### 한 운동의 두 조건을 같은 단계에서 비교하기
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="public-docs/media/squat.png">
-  <img src="public-docs/media/squat.gif" alt="오른쪽 무릎뼈를 표시한 옆모습에서 얕은 스쿼트와 깊은 스쿼트가 같은 단계로 내려갔다 올라오는 모습">
-</picture>
-
-얕은 스쿼트(왼쪽)와 깊은 스쿼트(오른쪽)가 함께 내려갔다 올라옵니다. [최저점](public-docs/media/squat.png)에서 양쪽에 표시된 오른쪽 무릎뼈를 기준으로 허벅지 기울기와 골반 높이를 비교할 수 있습니다.
+스쿼트 자료에서 **두 조건 비교**를 켜고 **단계 이동 → 최저점**을 선택하면 얕은 스쿼트와 깊은 스쿼트가 각각 가장 낮은 자세에서 멈춥니다. 오른쪽 무릎뼈를 선택하고 옆에서 두 자세의 허벅지 기울기와 골반 높이를 비교해 보세요.
 
 최저점에서 **운동 단계 → 다른 단계의 생리 설명**을 펼치면 자세를 유지한 채 하강이나 상승 단계의 설명을 읽을 수 있습니다. **운동 장면으로 돌아가기**를 누르면 두 모형이 다시 보입니다.
 
@@ -110,7 +111,7 @@ npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
 | 제공 범위 | 콘텐츠와 조건 |
 | --- | --- |
 | 기본 설치 | 전신 지도 376개 표면, 오른쪽 하지 상세 모형 34개 표면, 근육 깊이 비교, 부상 사례와 뒤꿈치 들기 단계별 설명 |
-| 별도 운동 자료 | 시연 카탈로그 기준 운동 14개·28조건. 재생과 비교는 클립이 필요하며, 직접 조작은 호환되는 오른쪽 [팔꿈치](apps/web/src/anatomy/elbowPose.ts)와 [손목](apps/web/src/anatomy/wristPose.ts) 판본에서 지원 |
+| 별도 운동 자료 | 전체 운동 카탈로그 기준 14개·28조건. 재생과 비교는 클립이 필요하며, 직접 조작은 호환되는 오른쪽 [팔꿈치](apps/web/src/anatomy/elbowPose.ts)와 [손목](apps/web/src/anatomy/wristPose.ts) 판본에서 지원 |
 | 실행 환경 | 한국어 웹 화면. PC·태블릿·휴대폰 크기에서 화면을 점검했으며 실제 태블릿·휴대폰의 성능은 미검증 |
 
 호환되는 손목 자료가 함께 연결돼 있으면 ‘손목 옆으로 기울이기’에서 **별도 모형에서 조작**을 누릅니다. 비교 중에는 마지막으로 선택한 조건이 버튼에 표시됩니다. 선택한 조건의 손 기울기와 구조를 굽힘·폄 모형에서 확인할 수 있습니다. 두 모형은 손목뼈 배열과 힘줄 경로에 차이가 있습니다. ‘원래 장면으로’를 누르면 재생을 멈춘 위치로 돌아갑니다.
@@ -138,7 +139,7 @@ npm audit --package-lock-only --include=dev --include=optional --include=peer --
 
 ### 화면 자료 출처와 라이선스
 
-- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Release 4.0에서 표면을 선별·변환하고 일부 윤곽·부착부·힘줄 경로와 움직임을 조정했습니다. [자산 변환과 출처](public-docs/ko/anatomy-assets.md)
+- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Release 4.0의 표면을 선별·변환하고 일부 윤곽과 부착부를 조정했습니다. 손목 시연에는 오른팔과 손의 뼈 30개와 근육 5개를 사용했습니다. 뼈의 배치와 근육 표면을 조정하고 일부 힘줄 끝을 재구성해 손목 굽힘과 폄을 만들었습니다. 앱의 조작 영역을 잘라 GIF와 정지 화면으로 담았습니다. [자산 변환과 출처](public-docs/ko/anatomy-assets.md)
 - 스쿼트의 넙다리네갈래근·공통 힘줄·무릎인대는 Jeevaraaj N Vivekanandan과 Juliana Binti Usman의 [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7)에서 가져왔습니다. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 표면을 단순화하고 다른 표본의 뼈에 맞춰 윤곽과 움직임을 조정했습니다.
 - 종아리의 두 시작 자세와 뒤꿈치 들기, 팔꿈치 굽힘, 스쿼트의 일부 부착 위치를 정하거나 대조할 때 Gauthier Kervyn의 [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) 주석을 참고했습니다. Z-Anatomy가 밝힌 원모형은 Kousaku Okubo의 BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/)입니다. DBCLS에서 직접 받은 파일은 [공식 정정 안내](https://dbarchive.biosciencedbc.jp/update_histories/181)에 따라 CC BY 4.0을 적용합니다.
 - 별도 시연 자료의 몸통 굽힘·회전에서는 Z-Anatomy의 근육·뼈·연골 표면을 단순화하고 위치와 부착부를 조정했습니다. 두 운동의 결합 모형에는 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)이 적용됩니다.
@@ -146,3 +147,46 @@ npm audit --package-lock-only --include=dev --include=optional --include=peer --
 전신 탐색에서 **더 보기 → 출처와 라이선스**를 열면 [자산 출처](http://127.0.0.1:5173/licenses.html)와 [웹 라이브러리 고지 전문](http://127.0.0.1:5173/third-party-licenses.txt)을 확인할 수 있습니다. 웹 빌드를 배포할 때는 `apps/web/dist`의 `licenses.html`과 `third-party-licenses.txt`를 함께 제공하세요.
 
 프로젝트 자체 코드에는 별도의 공개 라이선스를 지정하지 않았습니다. 외부 자료와 라이브러리의 이용조건은 각각 해당 항목에 적용됩니다.
+
+<details>
+<summary>손목 시연의 아이콘 고지 · Lucide / Feather</summary>
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The MIT License (MIT) (Feather icons)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+</details>

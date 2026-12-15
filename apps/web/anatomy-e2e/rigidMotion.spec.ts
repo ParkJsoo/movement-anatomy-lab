@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('뼈 경량판에서 무릎뼈를 추적하고 기존 저장본은 원래 두 파일로 복원한다', async ({ page }) => {
-  test.skip(!process.env.ANATOMY_RIGID_TEST, '2판을 첫 보관 목록에 둔 3판 스쿼트 카탈로그가 필요합니다.');
+  test.skip(!process.env.ANATOMY_RIGID_TEST, '2판을 보관한 3판 스쿼트 카탈로그가 필요합니다.');
   test.setTimeout(60_000);
   const url = '/anatomy/studies?study=squat';
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -12,9 +12,27 @@ test('뼈 경량판에서 무릎뼈를 추적하고 기존 저장본은 원래 �
   page.on('request', req => { if (req.url().endsWith('/motion.bin')) paths.push(req.url()); });
 
   await page.route('**/catalog.json', async route => {
+    const base = route.request().url();
+    const localFile = (path: string) => {
+      const url = new URL(path, base);
+      expect(url.origin).toBe(new URL(base).origin);
+      return url.href;
+    };
     const current = await (await route.fetch()).json();
-    const previous = new URL(current.archives[0].catalog, route.request().url());
-    await route.fulfill({ response: await route.fetch({ url: previous.href }) });
+    const squat = (catalog: { studies: { id: string; clips: { manifest: string }[] }[] }) =>
+      catalog.studies.find(study => study.id === 'squat')?.clips[0]?.manifest;
+    const latest = squat(current);
+    if (!latest) throw Error('현재 스쿼트 자료가 없습니다.');
+    expect((await (await route.fetch({ url: localFile(latest) })).json()).schemaVersion).toBe(3);
+    // A newer catalog may change only another exercise, keeping both squat files.
+    for (const archive of current.archives) {
+      const response = await route.fetch({ url: localFile(archive.catalog) });
+      const previous = squat(await response.json());
+      if (!previous || previous === latest) continue;
+      const manifest = await route.fetch({ url: localFile(previous) });
+      if ((await manifest.json()).schemaVersion === 2) return route.fulfill({ response });
+    }
+    throw Error('보관 목록에 2판 스쿼트가 없습니다.');
   }, { times: 1 });
   await page.goto(url);
   await expect(ready).toHaveCount(1, { timeout: 15000 });

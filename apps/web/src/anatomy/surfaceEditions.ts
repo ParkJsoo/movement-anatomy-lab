@@ -72,3 +72,14 @@ export const squatContact = [
     manifest: '1cdfd8591879844839e8c7f0d0f84a67fd599edbf2d670b4594696af0ebc1ff1',
   },
 ] as const;
+
+export const precisionSurfaces = [
+  {
+    manifest: '2de17c7ffb46435eb5c49e5c487fc32e0b2c92a574402133c2aaf3544eeb7e54',
+    clip: 'elbow-palm-a3fd305657c9fe35e443f4413822609d30bf167920c2180a455ca4ab2c9d8f7d',
+  },
+  {
+    manifest: 'a52b147ac8143bcce0e42a130e6cffd4f4087796c8c4195e1deb1917226677b6',
+    clip: 'elbow-thumb-e24ce04b2270c523e6f7aaaa833bd76869dc6b24ee3eb5c853700becbe05ceb5',
+  },
+] as const;

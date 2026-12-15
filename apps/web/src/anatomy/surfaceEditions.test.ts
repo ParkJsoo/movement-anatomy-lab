@@ -7,7 +7,7 @@ import { fittedPalm, fittedThumb } from './elbowEditions';
 import { supportsElbow, supportsNeutral } from './elbowPose';
 import type { MotionIdentity, MotionSource, Study } from './motion';
 import {
-  calfSurfaces, deviationSurfaces, elbowSurfaces, squatContact, squatSurfaces, tricepsSurfaces, wristSurfaces,
+  calfSurfaces, deviationSurfaces, elbowSurfaces, precisionSurfaces, squatContact, squatSurfaces, tricepsSurfaces, wristSurfaces,
 } from './surfaceEditions';
 import { supportsWrist, wristCondition } from './wristPose';
 
@@ -75,15 +75,18 @@ it('새 기울이기 각도와 스쿼트 질문은 조건 순서를 확인한다
   expect(comparisonQuestions(study('squat', deep, shallow, phases))).toEqual([]);
 });
 
-it('가쪽갈래 보정판은 같은 판본의 팔꿈치 조건 두 개로만 비교한다', () => {
-  const palm = source(tricepsSurfaces[0], '회외 방향 · 손바닥 위', fittedPalm.identity);
-  const thumb = source(tricepsSurfaces[1], '중립에 가까운 자세 · 엄지 위', fittedThumb.identity);
+it.each([
+  { name: '가쪽갈래 보정판', edition: tricepsSurfaces, previous: elbowSurfaces },
+  { name: '작은 면 정밀판', edition: precisionSurfaces, previous: tricepsSurfaces },
+])('$name은 같은 판본의 팔꿈치 조건 두 개로만 비교한다', ({ edition, previous }) => {
+  const palm = source(edition[0], '회외 방향 · 손바닥 위', fittedPalm.identity);
+  const thumb = source(edition[1], '중립에 가까운 자세 · 엄지 위', fittedThumb.identity);
   const phases = '시작/굽힘/상단/펴기/종료';
   const current = study('elbow-flexion', palm, thumb, phases);
   expect(supportsElbow(current)).toBe(true);
   expect(supportsNeutral(current)).toBe(true);
   expect(comparisonQuestions(current)).toHaveLength(2);
-  const older = source(elbowSurfaces[1], thumb.label, fittedThumb.identity);
+  const older = source(previous[1], thumb.label, fittedThumb.identity);
   const mixed = study('elbow-flexion', palm, older, phases);
   // Single-palm control reads only the verified first clip, as in earlier editions.
   expect(supportsElbow(mixed)).toBe(true);

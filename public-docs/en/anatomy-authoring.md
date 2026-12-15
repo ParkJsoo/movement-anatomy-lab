@@ -87,7 +87,7 @@ The converter checks file hashes (SHA-256) and coordinate sizes. It stops public
 
 ## Serving saved editions
 
-Keep the previous catalog and all clip files it references intact. The optional top-level `archives` field in the current catalog is an array of up to ten objects. The bone converter adds the source catalog to this array, so its input can contain at most nine archive entries. Set each object's `catalog` to a filename in the same directory, such as `previous.json`, and `sha256` to the SHA-256 of the entire JSON file in 64 lowercase hexadecimal characters. Use only ASCII letters, digits, underscores and hyphens before the `.json` extension. Each filename and digest must be unique.
+Keep the previous catalog and all clip files it references intact. The optional top-level `archives` field in the current catalog is an array of up to eleven objects. The bone converter adds the source catalog to this array, so its input can contain at most ten archive entries. Set each object's `catalog` to a filename in the same directory, such as `previous.json`, and `sha256` to the SHA-256 of the entire JSON file in 64 lowercase hexadecimal characters. Use only ASCII letters, digits, underscores and hyphens before the `.json` extension. Each filename and digest must be unique.
 
 Only saved scenes that differ from the current edition trigger archive checks, in array order. The exercise ID, both clip editions and the explanations must match. The saved state and actual files must also pass validation. Nested archives are ignored. Missing or damaged archives leave the original save intact. The viewer identifies an archived scene with **저장 당시 판본** (Saved edition) and the first eight characters of its catalog digest.
 

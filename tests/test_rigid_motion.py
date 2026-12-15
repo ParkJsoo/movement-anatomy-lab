@@ -60,12 +60,12 @@ def test_cannot_overwrite_or_escape_root(tmp_path):
             rigid.verified(tmp_path, name, "a" * 64, 128)
 
 
-def test_converter_preserves_nine_archives_after_adding_source(tmp_path):
+def test_converter_preserves_ten_archives_after_adding_source(tmp_path):
     pytest.importorskip("numpy")
     pytest.importorskip("scipy")
     source, output = example(tmp_path)
     data = json.loads(source.read_bytes())
-    data["archives"] = [{"catalog": f"{i}.json", "sha256": f"{i:064x}"} for i in range(9)]
+    data["archives"] = [{"catalog": f"{i}.json", "sha256": f"{i:064x}"} for i in range(10)]
     source.write_bytes(rigid.encode(data))
     rigid.pack_catalog(source, output)
     archives = json.loads(output.read_bytes())["archives"]
@@ -75,7 +75,7 @@ def test_converter_preserves_nine_archives_after_adding_source(tmp_path):
 def test_rejects_unavailable_archive_slot(tmp_path):
     source, output = example(tmp_path)
     data = json.loads(source.read_bytes())
-    data["archives"] = [{"catalog": f"{i}.json", "sha256": f"{i:064x}"} for i in range(10)]
+    data["archives"] = [{"catalog": f"{i}.json", "sha256": f"{i:064x}"} for i in range(11)]
     source.write_bytes(rigid.encode(data))
     with pytest.raises(ValueError, match="archive"):
         rigid.pack_catalog(source, output)

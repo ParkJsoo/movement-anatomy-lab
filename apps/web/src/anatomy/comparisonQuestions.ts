@@ -1,4 +1,4 @@
-import { calfSurfaces, elbowSurfaces, squatContact, squatSurfaces, tricepsSurfaces } from './surfaceEditions';
+import { calfSurfaces, elbowSurfaces, precisionSurfaces, squatContact, squatSurfaces, tricepsSurfaces } from './surfaceEditions';
 import { fittedPalm, fittedThumb } from './elbowEditions';
 import { MOTION_LAYERS, type MotionLayer, type Study, type StudyView } from './motion';
 import type { MotionScene } from './motionScene';
@@ -63,6 +63,7 @@ const lessons = new Map<string, Lesson>([
     manifests: [
       [elbowSurfaces[0].manifest, elbowSurfaces[1].manifest],
       [tricepsSurfaces[0].manifest, tricepsSurfaces[1].manifest],
+      [precisionSurfaces[0].manifest, precisionSurfaces[1].manifest],
       ['2ae894c6daa038ef58ffd72bb726a5f609632e7e87833826c75e3f36360cae26',
        '990313426c47d32dae434eb481e8bd9eea52fa0cb79d48b2e1ffc7000972f560'],
       [fittedPalm.manifest, fittedThumb.manifest],

@@ -1,4 +1,4 @@
-import { commonPalm, commonThumb, legacyPalm, legacyThumb } from './elbowEditions';
+import { elbows, legacyPalm, legacyThumb } from './elbowEditions';
 import { sameIdentity, type MotionClip } from './motion';
 
 export interface AttachmentGuide {
@@ -148,8 +148,11 @@ const editions = new Map([
 export function attachmentGuide(
   clip: Pick<MotionClip, 'structures' | 'identity'>, id: string,
 ): AttachmentGuide | null {
-  const rebuilt = [commonPalm, commonThumb].find(item => sameIdentity(item.identity, clip.identity));
-  const routes = rebuilt === commonPalm ? palm : rebuilt === commonThumb ? thumb : editions.get(clip.identity.asset);
+  const pairForClip = elbows.find(({ palm, thumb }) =>
+    sameIdentity(palm.identity, clip.identity) || sameIdentity(thumb.identity, clip.identity));
+  const isPalm = pairForClip && sameIdentity(pairForClip.palm.identity, clip.identity);
+  const rebuilt = isPalm ? pairForClip.palm : pairForClip?.thumb;
+  const routes = rebuilt?.insertion ? (isPalm ? palm : thumb) : editions.get(clip.identity.asset);
   const insertion = id === 'FJ1478' ? rebuilt?.insertion : undefined;
   const route: Route | undefined = rebuilt && insertion ? [rebuilt.count, insertion.path] : routes?.get(id);
   const label = labels.get(id);

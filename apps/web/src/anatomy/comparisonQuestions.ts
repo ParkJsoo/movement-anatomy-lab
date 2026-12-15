@@ -1,3 +1,4 @@
+import { fittedPalm, fittedThumb } from './elbowEditions';
 import { MOTION_LAYERS, type MotionLayer, type Study, type StudyView } from './motion';
 import type { MotionScene } from './motionScene';
 
@@ -25,7 +26,7 @@ export interface ComparisonQuestion {
 
 interface Lesson {
   labels: [string, string];
-  manifests: [string, string];
+  manifests: [string, string][];
   phases: string;
   questions: ComparisonQuestion[];
 }
@@ -33,8 +34,10 @@ interface Lesson {
 const lessons = new Map<string, Lesson>([
   ['heel-raise', {
     labels: ['서서 · 무릎 폄', '앉아서 · 무릎 굽힘'],
-    manifests: ['2e9c75cf3637cd1cd02ab2191efd944f5121d73cc91b7c17b035a888ea97638d',
-      '488e7fb61f06edab924b5df39804879720910a0c8e69c7acfea1b0555a6b973b'],
+    manifests: [
+      ['2e9c75cf3637cd1cd02ab2191efd944f5121d73cc91b7c17b035a888ea97638d',
+       '488e7fb61f06edab924b5df39804879720910a0c8e69c7acfea1b0555a6b973b'],
+    ],
     phases: '시작/상승/상단/하강/종료',
     questions: [
       { label: '앞발 지지', prompt: '뒤꿈치가 오를 때 앞발은 어디에 남을까요?',
@@ -55,8 +58,11 @@ const lessons = new Map<string, Lesson>([
   }],
   ['elbow-flexion', {
     labels: ['회외 방향 · 손바닥 위', '중립에 가까운 자세 · 엄지 위'],
-    manifests: ['2ae894c6daa038ef58ffd72bb726a5f609632e7e87833826c75e3f36360cae26',
-      '990313426c47d32dae434eb481e8bd9eea52fa0cb79d48b2e1ffc7000972f560'],
+    manifests: [
+      ['2ae894c6daa038ef58ffd72bb726a5f609632e7e87833826c75e3f36360cae26',
+       '990313426c47d32dae434eb481e8bd9eea52fa0cb79d48b2e1ffc7000972f560'],
+      [fittedPalm.manifest, fittedThumb.manifest],
+    ],
     phases: '시작/굽힘/상단/펴기/종료',
     questions: [
       { label: '손과 노뼈', prompt: '손 방향이 다르면 노뼈는 어떻게 놓일까요?',
@@ -72,8 +78,12 @@ const lessons = new Map<string, Lesson>([
   }],
   ['squat', {
     labels: ['얕은 스쿼트', '깊은 스쿼트'],
-    manifests: ['edf5df8349ed331b02eda8ec57258da27503b0fa7e6759a9b3e0258475c34c15',
-      'e5e1858cb44f18e0a3d08c70b33a17d735c6611ae8e653f31f1c32729cd82304'],
+    manifests: [
+      ['edf5df8349ed331b02eda8ec57258da27503b0fa7e6759a9b3e0258475c34c15',
+       'e5e1858cb44f18e0a3d08c70b33a17d735c6611ae8e653f31f1c32729cd82304'],
+      ['d954c82743d02052a86455101b72a2eb445b3dba6fc3be811ff57cc57578b263',
+       'cf49168868c36876cbcd33cf5ab46d2dc929458bd49affcd39c79703f84cf43d'],
+    ],
     phases: '시작/하강/최저점/상승/종료',
     questions: [
       { label: '골반 높이', prompt: '최저점에서 볼기뼈가 더 낮은 쪽은 어디일까요?',
@@ -94,8 +104,8 @@ export function comparisonQuestions(study: Study) {
   const lesson = lessons.get(study.id);
   if (!lesson || study.phases.map(p => p.label).join('/') !== lesson.phases ||
       (study.id === 'squat' && !study.focusStructures?.includes('FJ3381')) ||
-      !study.clips.every((clip, i) => clip.manifestSha256 === lesson.manifests[i] &&
-        clip.label === lesson.labels[i] && clip.starts.join('/') === '0/1/48/65/120')) return [];
+      !lesson.manifests.some(pair => pair.every((hash, i) => hash === study.clips[i]?.manifestSha256)) ||
+      !study.clips.every((clip, i) => clip.label === lesson.labels[i] && clip.starts.join('/') === '0/1/48/65/120')) return [];
   return lesson.questions;
 }
 

@@ -1,4 +1,4 @@
-import { commonPalm, commonThumb } from './elbowEditions';
+import { commonPalm, commonThumb, fittedPalm, fittedThumb } from './elbowEditions';
 import { describe, expect, it } from 'vitest';
 import { attachmentGuide } from './attachmentGuide';
 import type { MotionClip, MotionLayer } from './motion';
@@ -21,7 +21,8 @@ const elbow: [string, number, number, number][] = [
 
 describe('직접 조작 표면 경로', () => {
   it('두 합류건에서 각 판본의 경로와 기준 영역 네 모서리를 함께 고른다', () => {
-    for (const [edition, first, last] of [[commonPalm, 2542, 2581], [commonThumb, 2501, 10745]] as const) {
+    for (const [edition, first, last] of [[commonPalm, 2542, 2581], [commonThumb, 2501, 10745],
+      [fittedPalm, 2542, 2581], [fittedThumb, 2501, 10745]] as const) {
       const data = { ...clip('', 'FJ1478', edition.count), identity: edition.identity };
       const guide = attachmentGuide(data, 'FJ1478')!;
       const { indices, insertion } = guide;

@@ -81,9 +81,29 @@ export const commonThumb: ElbowEdition = {
   },
 };
 
+// Surface fitting preserves the insertion path, its four corners and vertex order.
+export const fittedPalm: ElbowEdition = {
+  ...commonPalm,
+  manifest: 'cfab601d71edd4c57cfb9a0806b576e42a979b29256aeef20b62e1751b301f41',
+  identity: {
+    ...commonPalm.identity,
+    clip: 'elbow-palm-d95b6c0b0ce5bbae27b8163fde68e7417e7bc87f084ac1256c33668798538352',
+  },
+};
+
+export const fittedThumb: ElbowEdition = {
+  ...commonThumb,
+  manifest: '20d6cfd9750616d75c1a689c628472454a3d377900742e533cea3b60ff0bda0a',
+  identity: {
+    ...commonThumb.identity,
+    clip: 'elbow-thumb-daccbf87331a0151e7c2fee22d74bdf83d66a8cdf0f2c4dba1a54069080ed01e',
+  },
+};
+
 export const elbows = [
   { palm: legacyPalm, thumb: legacyThumb },
   { palm: commonPalm, thumb: commonThumb },
+  { palm: fittedPalm, thumb: fittedThumb },
 ];
 
 export function palmEdition(identity: MotionIdentity) {

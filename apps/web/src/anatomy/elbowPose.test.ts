@@ -1,4 +1,4 @@
-import { commonPalm, commonThumb } from './elbowEditions';
+import { commonPalm, commonThumb, fittedPalm, fittedThumb } from './elbowEditions';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createElbowPose, supportsElbow, supportsNeutral } from './elbowPose';
@@ -60,8 +60,14 @@ describe('오른쪽 팔꿈치 각도별 자세', () => {
     expect(supportsNeutral({ ...study, clips: [source, thumb] })).toBe(false);
     expect(supportsNeutral({ ...study, clips: [palm, neutral] })).toBe(false);
     expect(supportsElbow({ ...study, clips: [{ ...palm, manifestSha256: source.manifestSha256 }, thumb] })).toBe(false);
-    for (const edition of [commonPalm, commonThumb]) {
-      const clip = fixture(edition === commonThumb);
+    const fitted = { ...source, manifestSha256: fittedPalm.manifest, identity: fittedPalm.identity };
+    const other = { ...neutral, manifestSha256: fittedThumb.manifest, identity: fittedThumb.identity };
+    expect(supportsNeutral({ ...study, clips: [fitted, other] })).toBe(true);
+    expect(supportsNeutral({ ...study, clips: [palm, other] })).toBe(false);
+    expect(supportsNeutral({ ...study, clips: [fitted, thumb] })).toBe(false);
+    expect(supportsElbow({ ...study, clips: [{ ...fitted, identity:palm.identity }, other] })).toBe(false);
+    for (const edition of [commonPalm, commonThumb, fittedPalm, fittedThumb]) {
+      const clip = fixture(edition === commonThumb || edition === fittedThumb);
       clip.identity = edition.identity;
       expect(() => createElbowPose(clip)).toThrow();
       clip.structures.find(s => s.id === 'FJ1478')!.count = edition.count;

@@ -28,8 +28,20 @@ function readLibrary(): Library {
   }
 }
 
+// A demo host must never receive browser-local favorite identifiers.
+const favoritePrefix = __DEMO__ ? '#local?' : '?';
+
+function reopenCurrent(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (!__DEMO__ || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  // An identical fragment emits no hashchange. Reload to discard later edits.
+  if (event.currentTarget.href === location.href) {
+    event.preventDefault();
+    location.reload();
+  }
+}
+
 function link(entry: Entry) {
-  return studyPath + '?' + new URLSearchParams({ study: entry.scene.study, item: entry.id });
+  return studyPath + favoritePrefix + new URLSearchParams({ study: entry.scene.study, item: entry.id });
 }
 
 export function readFavorite(id: string | null): unknown {
@@ -68,7 +80,7 @@ function previousScene() {
     if (raw === null) return {};
     const { study } = JSON.parse(raw);
     if (!text(study)) throw Error();
-    return { href: studyPath + '?' + new URLSearchParams({ study, saved: '1' }) };
+    return { href: studyPath + favoritePrefix + new URLSearchParams({ study, saved: '1' }) };
   } catch {
     return { error: '이전 저장 장면을 읽을 수 없습니다. 기존 데이터는 보존됩니다.' };
   }
@@ -153,10 +165,10 @@ export function Favorites({ capture, current }: { capture?: Capture; current?: s
       <p>이 브라우저에 저장한 자세와 각도를 다시 엽니다.</p>
       {error && <p role="alert">{error}</p>}
       {previous.error && <p role="alert">{previous.error}</p>}
-      {previous.href && <a href={previous.href}>이전 저장 장면 열기</a>}
+      {previous.href && <a href={previous.href} onClick={reopenCurrent}>이전 저장 장면 열기</a>}
       {!count && !error && <p>운동 중 원하는 순간에 ‘장면 저장’을 누르세요.</p>}
       <ul>{entries.map(entry => <li key={entry.id}>
-        <a href={link(entry)} aria-current={entry.id === current ? 'page' : undefined}>
+        <a href={link(entry)} onClick={reopenCurrent} aria-current={entry.id === current ? 'page' : undefined}>
           {entry.group !== '즐겨찾기' && <small>{entry.group}</small>}{entry.title}
         </a>
         {confirm === entry.id ? <>

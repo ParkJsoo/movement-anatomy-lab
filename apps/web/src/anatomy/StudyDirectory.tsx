@@ -15,6 +15,19 @@ import { ArrowUpRight, Search, ChevronRight, Play, Scale } from 'lucide-react';
 import './discovery.css';
 
 export const studyPath = '/anatomy/studies';
+export const searchKey = 'movement-anatomy.demo.search';
+
+function initialQuery() {
+  const params = new URLSearchParams(location.search);
+  if (__DEMO__ && params.get('view') === 'search') {
+    try {
+      const query = sessionStorage.getItem(searchKey);
+      sessionStorage.removeItem(searchKey);
+      return query ?? '';
+    } catch { return ''; }
+  }
+  return params.get('q') ?? '';
+}
 
 declare const __ATLAS_NAMES__: Omit<Surface, 'fit'>[];
 const surfaceIndex = indexSurfaces(__ATLAS_NAMES__);
@@ -92,7 +105,7 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     BODY_GROUPS[0]
   ).id);
   const [direct,setDirect] = useState(()=>new URLSearchParams(location.search).get('joint'));
-  const [query, setQuery] = useState(()=>direct ? '' : new URLSearchParams(location.search).get('q') ?? '');
+  const [query, setQuery] = useState(()=>direct ? '' : initialQuery());
   const term = compact(query);
   // A general area search can include structures shared with another joint.
   // Keep related playback results, but offer only the requested handle.
@@ -131,7 +144,8 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
         <button aria-pressed={!byExercise} onClick={() => setByExercise(false)}>부위로 보기</button>
       </div>
       {byExercise && <label className="exercise-search"><Search size={20} aria-hidden />
-        <input type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 근육, 뼈, 부위, 부상 검색" value={query}
+        <input type="search" aria-label={__DEMO__ ? '운동·부위 검색' : '운동·부위·부상 검색'}
+          placeholder={__DEMO__ ? '운동, 근육, 뼈, 부위 검색' : '운동, 근육, 뼈, 부위, 부상 검색'} value={query}
           onChange={event => setQuery(event.target.value)} />
       </label>}
     </div>
@@ -147,7 +161,7 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
       </div>
       <p className="exercise-count" role="status">{term && !exercises.length && !injuries.length
         ? '일치하는 항목이 없습니다. 다른 운동명이나 부위를 검색하세요.'
-        : '운동 재생 ' + exercises.length + '개' + (term ? ' · 부상과 증상 ' + injuries.length + '개' : '')}</p>
+        : '운동 재생 ' + exercises.length + '개' + (term && !__DEMO__ ? ' · 부상과 증상 ' + injuries.length + '개' : '')}</p>
       {exercises.length > 0 && <ExerciseLinks studies={exercises} catalogUrl={catalogUrl} />}
       {injuries.length > 0 && <section className="injury-results"><h2>부상과 증상</h2>
         {injuries.map(topic => <a key={topic.id} href={atlasPath + '?condition=' + topic.id}>{topic.title}</a>)}

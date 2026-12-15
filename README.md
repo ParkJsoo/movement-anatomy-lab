@@ -90,6 +90,19 @@ npm --prefix apps/web run dev
 
 `npm --prefix apps/web run build`는 정적 해부 뷰어를 만듭니다. `npm --prefix apps/web run preview`로 확인할 때 `/`는 전신 탐색을 엽니다. 정적 빌드는 [기본 파일 목록](apps/web/static-files.json)의 판본을 확인하며 별도 운동 카탈로그, VO₂ 실험실, 직접 질문과 API 프록시를 포함하지 않습니다. 이 기능은 위 개발 서버에서 사용하세요. 설치한 Chromium으로 정적 화면을 검사하려면 `npm --prefix apps/web run test:static`을 실행하세요.
 
+### 선별한 파일로 데모 확인하기
+
+`npm --prefix apps/web run build:demo`는 매번 `apps/web/build/demo-<id>/site`에 전신 지도, 오른쪽 하지 원본과 고지를 담습니다. 종아리 시작 자세, 부상 사례, 기본 대체 그림과 보관 판본은 제외합니다. 파일별 크기와 SHA-256은 `site` 바깥의 `inventory.json`에 기록합니다.
+
+별도 자료가 있다면 빌드 프로세스의 `DEMO_WRIST_DIR`에 원본 카탈로그가 있는 폴더의 절대 경로를 지정할 수 있습니다. [등록된 판본](apps/web/demoPolicy.ts)에서 손목 굽힘과 폄 두 조건, 단계 그림과 해당 설명만 추가합니다. 자료는 저장소에 포함되지 않으며 판본이나 해시가 다르면 빌드를 중단합니다. 검색어는 탭 안에서 전달하고 즐겨찾기는 브라우저에 저장합니다.
+
+아래에서 `<id>`를 빌드가 출력한 값으로 바꾸세요. 검사는 Playwright Chromium과 임시 루프백 서버를 사용합니다. 미리보기는 `http://127.0.0.1:5173/`에서 열립니다.
+
+```sh
+npm --prefix apps/web run test:demo -- build/demo-<id>
+npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
+```
+
 ## 지원 범위와 한계
 
 | 제공 범위 | 콘텐츠와 조건 |

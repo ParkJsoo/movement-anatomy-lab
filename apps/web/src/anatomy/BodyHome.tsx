@@ -9,7 +9,7 @@ import { JointEntry, elbowSelection, type ExplorePose } from './ElbowEntry';
 import { wristSelection } from './wristParts';
 import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
-import { studyPath } from './StudyDirectory';
+import { searchKey, studyPath } from './StudyDirectory';
 import { Favorites } from './Favorites';
 import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
 import './atlas.css';
@@ -108,7 +108,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   }
   function leave() {
     try {
-      rememberVisit({body:{selected:selected?.id,region,shown,camera:camera.current,overview:overview.current,query:search.current?.value}});
+      rememberVisit({body:{selected:selected?.id,region,shown,camera:camera.current,overview:overview.current,query:__DEMO__ ? undefined : search.current?.value}});
     }
     catch { /* Navigation still works when history writes are restricted. */ }
   }
@@ -155,9 +155,19 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
       <h1>{fromStudy
         ? <button onClick={returnToStudy}><ArrowLeft size={17}/>운동으로 돌아가기</button>
         : <><span aria-hidden><Activity size={22}/></span>운동해부학 랩</>}</h1>
-      {configured && <form action={studyPath} role="search" onSubmit={leave}>
+      {configured && <form action={studyPath} role="search" onSubmit={event => {
+        leave();
+        if (!__DEMO__) return;
+        event.preventDefault();
+        try {
+          sessionStorage.setItem(searchKey, search.current?.value ?? '');
+          location.assign(studyPath + '?view=search');
+        } catch { location.assign(studyPath); }
+      }}>
         <Search aria-hidden size={19}/>
-        <input ref={search} name="q" type="search" aria-label="운동·부위·부상 검색" placeholder="운동, 근육, 뼈, 부상 검색"/>
+        <input ref={search} name={__DEMO__ ? undefined : 'q'} type="search"
+          aria-label={__DEMO__ ? '운동·부위 검색' : '운동·부위·부상 검색'}
+          placeholder={__DEMO__ ? '운동, 근육, 뼈 검색' : '운동, 근육, 뼈, 부상 검색'}/>
         <button aria-label="검색"><ArrowRight size={19}/></button>
       </form>}
       <nav aria-label="탐색">
@@ -229,7 +239,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
       {panel==='더 보기' && <>
         <a href={atlasPath}>상세 지도 열기 <ArrowRight size={16}/></a>
         {configured && <a href={studyPath+'?view=area'}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
-        <button onClick={enter} aria-label={configured?'골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
+        <button onClick={enter} aria-label={configured || __DEMO__ ? '골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
         {!configured && <p>운동 자료가 연결되지 않아 직접 조작과 운동 재생을 사용할 수 없습니다.</p>}
         {__LOCAL_LAB__ && <a href="/">VO₂ 실험실 <ArrowRight size={16}/></a>}
         <LicenseLink />

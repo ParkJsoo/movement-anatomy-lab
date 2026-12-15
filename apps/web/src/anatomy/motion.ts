@@ -229,7 +229,7 @@ export async function loadCatalog(url: URL, signal: AbortSignal, expected?: stri
   checkCatalogUrl(url);
   const data = await fetchAsset(url, signal, 2 * 1024 * 1024);
   const catalogSha256 = expected || import.meta.env.VITE_SCENE_MODEL === '1' ? await digestOf(data) : undefined;
-  if (expected && catalogSha256 !== expected) throw Error('보관 목록의 판본을 확인할 수 없습니다.');
+  if (expected && catalogSha256 !== expected) throw Error(__DEMO__ ? '운동 목록의 판본을 확인할 수 없습니다.' : '보관 목록의 판본을 확인할 수 없습니다.');
   signal.throwIfAborted();
   const value = assetJson(data);
   const studies = parseCatalog(value);

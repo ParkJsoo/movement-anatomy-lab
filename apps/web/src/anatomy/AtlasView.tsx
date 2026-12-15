@@ -382,7 +382,7 @@ export function AtlasView(props: Props) {
           <summary>3D 복구</summary><RenderRecovery reason={failure} retry={retry}/>
         </details> : <RenderRecovery reason={failure} retry={retry} />}
         {incomplete && failure === 'unavailable' && <p>추가 자료를 불러오지 못해 기본 지도에서만 검색합니다.</p>}
-        {props.condition ? <StillImage src={`/anatomy/static/${props.condition.id}-${stages(props.frame ?? 0).step}.jpg`}
+        {__DEMO__ ? <p>3D를 다시 불러오거나 구조 이름을 검색하세요.</p> : props.condition ? <StillImage src={`/anatomy/static/${props.condition.id}-${stages(props.frame ?? 0).step}.jpg`}
           alt={props.condition.title + ' 단계 그림'} caption="정적 그림입니다. 아래에서 설명 단계를 선택하세요." />
           : <StillImage src="/anatomy/static/atlas.jpg" alt="전신 앞면의 근육과 뼈"
             caption={props.onStatus ? "전신 참고 그림 · 선택과 시점은 반영되지 않아요." : "전신 정적 그림입니다. 부위·시점·구조 선택은 반영되지 않습니다."} />}

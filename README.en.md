@@ -90,6 +90,19 @@ If you have compatible exercise data, set `VITE_ANATOMY_STUDIES_URL` to the [cat
 
 `npm --prefix apps/web run build` creates a static anatomy viewer. In `npm --prefix apps/web run preview`, the root route `/` opens the full-body explorer. The static build verifies the [bundled files](apps/web/static-files.json). Separate exercise catalogs, the VO₂ lab, typed questions and API forwarding are available only on the development server above. With Playwright Chromium installed, run `npm --prefix apps/web run test:static` to check the static viewer.
 
+### Preview a filtered demo
+
+Each `npm --prefix apps/web run build:demo` creates a new `apps/web/build/demo-<id>/site` with the full-body map, original right leg and notices. It excludes calf starting poses, injury examples, default fallback images and archived editions. The adjacent `inventory.json` records file sizes and SHA-256 hashes outside the site.
+
+If you have the separate files, set `DEMO_WRIST_DIR` in the build process to the absolute path of the folder containing the source catalog. Only wrist flexion and extension, their phase images and explanations from the [pinned edition](apps/web/demoPolicy.ts) are added. These files are not in the repository. A version or checksum mismatch stops the build. Searches stay in the tab and favorites are saved in the browser.
+
+Replace `<id>` below with the value printed by the build. The test uses Playwright Chromium and a temporary loopback server. Preview at `http://127.0.0.1:5173/`.
+
+```sh
+npm --prefix apps/web run test:demo -- build/demo-<id>
+npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
+```
+
 ## Scope and limitations
 
 | Availability | Content and requirements |

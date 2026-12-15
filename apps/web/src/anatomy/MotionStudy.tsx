@@ -35,11 +35,14 @@ const viewPresets: [ViewPreset, string][] = [['front', '앞'], ['back', '뒤'], 
 export default function MotionStudy() {
   const { catalog, error, retry } = useStudies();
   const leave = useRef<(() => void) | null>(null);
-  const params = new URLSearchParams(window.location.search);
+  const [fragment, setFragment] = useState(window.location.hash);
+  const local = __DEMO__ && fragment.startsWith('#local?') && !window.location.search;
+  const query = local ? fragment.slice('#local?'.length) : window.location.search;
+  const params = new URLSearchParams(query);
   const selected = params.get('study');
-  const [hash, setHash] = useState(window.location.hash);
+  const hash = local ? '' : fragment;
   useEffect(() => {
-    const changed = () => setHash(window.location.hash);
+    const changed = () => setFragment(window.location.hash);
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   }, []);
@@ -59,14 +62,14 @@ export default function MotionStudy() {
       {!(catalog && requested) && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
       {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
       {error && <div role="alert"><p>{error}</p><button onClick={retry}>목록 다시 불러오기</button></div>}
-      {!catalog && (!configuredCatalog || error) && <StudyDirectory studies={[]} />}
+      {!catalog && (!configuredCatalog || (error && !__DEMO__)) && <StudyDirectory studies={[]} />}
       {configuredCatalog && !catalog && !error && <p role="status">운동 목록을 불러오는 중…</p>}
       {catalog && !requested && <>
         {hash && <p role="alert">운동 연결을 열 수 없습니다. 운동과 단계, 콘텐츠 버전을 확인하세요. 아래에서 다른 운동을 선택할 수 있습니다.</p>}
         {!hash && selected && <p role="alert">목록에 없는 운동입니다.</p>}
         <StudyDirectory studies={catalog.studies} catalogUrl={catalog.url} startWithExercises={params.get('view') !== 'area'} />
       </>}
-      {catalog && requested && <LoadedStudy leave={leave} key={JSON.stringify([requested, hash])} target={target}
+      {catalog && requested && <LoadedStudy query={query} leave={leave} key={JSON.stringify([requested, fragment])} target={target}
         id={requested} current={study} url={catalog.url} archives={catalog.archives} />}
       <LicenseLink />
     </main>
@@ -81,7 +84,8 @@ interface PlayerProps {
 
 type LeaveRef = { leave: React.RefObject<(() => void) | null> };
 
-function LoadedStudy({ id, current, archives, url, target, leave }: LeaveRef & {
+function LoadedStudy({ id, current, archives, url, target, leave, query }: LeaveRef & {
+  query: string;
   id: string; current?: Study; archives: unknown; url: URL; target: ExerciseTarget | null;
 }) {
   const [player, setPlayer] = useState<PlayerProps | null>(null);
@@ -94,7 +98,7 @@ function LoadedStudy({ id, current, archives, url, target, leave }: LeaveRef & {
     setError('');
     let other: ExerciseTarget | undefined;
     async function load() {
-      const params = new URLSearchParams(window.location.search);
+      const params = new URLSearchParams(query);
       const item = savedItem(params);
       const previous = previousVisit()?.scene;
       const restoring = item !== undefined || previous !== undefined;
@@ -119,7 +123,7 @@ function LoadedStudy({ id, current, archives, url, target, leave }: LeaveRef & {
       setError(errorMessage(error));
     });
     return () => controller.abort();
-  }, [id, current, archives, url, target, attempt]);
+  }, [id, current, archives, url, target, query, attempt]);
   if (player) return <StudyPlayer {...player} leave={leave} />;
   if (error) {
     const fragment = alternative && exerciseFragment(alternative);

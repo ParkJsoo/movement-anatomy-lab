@@ -1,9 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalogAddress, localApi, referenceFile } from './buildPolicy';
+import { demoAssets, reserveDemoRoot, verifyDemo, wristPin } from './demoPolicy';
 import files from './static-files.json';
 
 const publicRoot = fileURLToPath(new URL('./public', import.meta.url));
@@ -34,7 +37,11 @@ const surfaceNames = ['body.glb', 'body-extra.glb'].flatMap(file => {
 
 export default defineConfig(({ command, mode, isPreview }) => {
   const local = command === 'serve' && !isPreview;
-  const catalog = local ? catalogAddress(process.env.VITE_ANATOMY_STUDIES_URL) : '';
+  const demo = command === 'build' && mode === 'demo';
+  const wrist = demo && process.env.DEMO_WRIST_DIR !== undefined;
+  const selected = demo ? demoAssets(publicRoot, process.env.DEMO_WRIST_DIR) : undefined;
+  const output = demo ? resolve('build', 'demo-' + randomUUID()) : undefined;
+  const catalog = wrist ? '/movement/catalog.json' : local ? catalogAddress(process.env.VITE_ANATOMY_STUDIES_URL) : '';
   const target = local ? localApi(process.env.API_TARGET) : undefined;
   return {
     envDir: false,
@@ -42,19 +49,43 @@ export default defineConfig(({ command, mode, isPreview }) => {
     define: {
       __ATLAS_NAMES__: JSON.stringify(surfaceNames),
       __LOCAL_LAB__: local,
+      __DEMO__: demo,
+      __CATALOG_SHA__: JSON.stringify(wrist ? wristPin : ''),
       ...(mode === 'test' && local ? {} : {
         'import.meta.env.VITE_ANATOMY_STUDIES_URL': JSON.stringify(catalog),
         'import.meta.env.VITE_SCENE_MODEL': JSON.stringify(local && process.env.VITE_SCENE_MODEL === '1' ? '1' : ''),
       }),
     },
-    build: { copyPublicDir: false, license: { fileName: noticeFile } },
+    build: { ...(output ? { outDir: output + '/site', emptyOutDir: false } : {}), copyPublicDir: false, license: { fileName: noticeFile } },
     plugins: [react(), {
       name: 'static-viewer',
       apply: 'build',
+      configResolved(config) {
+        if (!output) return;
+        const build = config.build;
+        if (resolve(config.root, build.outDir) !== join(output, 'site') || build.assetsDir !== 'assets' ||
+            build.emptyOutDir || build.copyPublicDir || build.sourcemap || build.watch || build.manifest || build.ssrManifest)
+          throw Error('Demo builds require a fresh, isolated output directory.');
+        reserveDemoRoot(output);
+      },
       buildStart() {
+        if (selected) {
+          for (const [fileName, source] of selected) this.emitFile({ type: 'asset', fileName, source });
+          return;
+        }
         for (const [fileName, digest] of Object.entries(files)) {
           this.emitFile({ type: 'asset', fileName, source: referenceFile(publicRoot, fileName, digest) });
         }
+      },
+      writeBundle(_, bundle) {
+        if (!output || !selected) return;
+        const generated = new Map<string, string | Uint8Array>();
+        for (const file of Object.values(bundle)) {
+          if (!selected.has(file.fileName))
+            generated.set(file.fileName, file.type === 'chunk' ? file.code : file.source);
+        }
+        verifyDemo(output, selected, generated);
+        console.log('Verified demo:', relative(process.cwd(), output) + '/site');
       },
       transformIndexHtml: {
         order: 'pre',

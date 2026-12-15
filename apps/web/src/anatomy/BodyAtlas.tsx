@@ -249,7 +249,7 @@ export default function BodyAtlas() {
                 <button aria-pressed={solo} onClick={() => { setRestored(undefined); setSolo(!solo); }}>선택만 보기</button>
                 <button onClick={clear}>선택 해제</button>
                 {selected.side === 'right' && calfStructure(selected.id) &&
-                  <a className="calf-version" onClick={leave} href={'/anatomy?area=calf&structure='+selected.id}>뒤꿈치 들기 시작 자세로 보기</a>}
+                  <a className="calf-version" onClick={leave} href={'/anatomy?area=calf&structure='+selected.id}>{__DEMO__ ? '오른쪽 하지 원본 보기' : '뒤꿈치 들기 시작 자세로 보기'}</a>}
               </div>
               <DisplayControls display={display} selection={selected.id} change={next => {
                 setDisplay(next);

@@ -14,7 +14,7 @@ export function useStudies() {
     setError('');
     try {
       const url = new URL(configuredCatalog, window.location.origin);
-      loadCatalog(url, controller.signal).then(data => {
+      loadCatalog(url, controller.signal, __CATALOG_SHA__ || undefined).then(data => {
         if (!controller.signal.aborted) setCatalog({ ...data, url });
       }).catch(error => {
         if (!controller.signal.aborted) setError(errorMessage(error));

@@ -327,14 +327,16 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
     <div ref={host} className="anatomy-canvas" data-testid="anatomy-viewer" data-ready={ready} hidden={!!error} />
     {error && <div className="anatomy-render-error" role="alert">
       <RenderRecovery reason={error} retry={() => setAttempt(n => n + 1)} />
-      {'manifest' in props.asset && props.asset.posture ? <StillImage
-        key={props.asset.posture + attempt} src={'/anatomy/static/calf-'+props.asset.posture+'.jpg'}
-        alt={'뒤꿈치 들기 시작 자세 · '+(props.asset.posture === 'standing' ? '서서' : '앉아서')}
-        caption="첫 자세의 참고 그림입니다. 청록색은 가자미근으로 고정됩니다." />
-        : 'manifest' in props.asset ? <StillImage key={attempt} src="/anatomy/static/calf.jpg"
-        alt="오른쪽 종아리 뒤쪽과 발꿈치" caption="종아리 정적 그림입니다. 청록색은 가자미근으로 고정됩니다." />
-        : <PhaseStill key={props.asset.identity.clip + '/' + props.phase + '/' + attempt} clip={props.asset}
-          phase={props.phase ?? 0} label={props.phaseLabel ?? '시작'} />}
+      {!('manifest' in props.asset)
+        ? <PhaseStill key={props.asset.identity.clip + '/' + props.phase + '/' + attempt} clip={props.asset}
+            phase={props.phase ?? 0} label={props.phaseLabel ?? '시작'} />
+        : __DEMO__ ? <p>목록에서 구조를 선택하면 설명을 읽을 수 있습니다.</p>
+        : props.asset.posture ? <StillImage
+            key={props.asset.posture + attempt} src={'/anatomy/static/calf-'+props.asset.posture+'.jpg'}
+            alt={'뒤꿈치 들기 시작 자세 · '+(props.asset.posture === 'standing' ? '서서' : '앉아서')}
+            caption="첫 자세의 참고 그림입니다. 청록색은 가자미근으로 고정됩니다." />
+        : <StillImage key={attempt} src="/anatomy/static/calf.jpg"
+            alt="오른쪽 종아리 뒤쪽과 발꿈치" caption="종아리 정적 그림입니다. 청록색은 가자미근으로 고정됩니다." />}
     </div>}
     {!error && 'manifest' in props.asset && <div className="anatomy-viewer-note">오른쪽 · 정적 해부 표면<br /><span>드래그 회전 · 스크롤 확대 · 목록으로 구조 선택</span></div>}
   </div>;

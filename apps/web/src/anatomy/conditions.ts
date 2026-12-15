@@ -17,7 +17,7 @@ export interface Condition {
   steps: [string,string,string]; source: string; study?: string;
 }
 
-export const conditions: Condition[] = [
+export const conditions: Condition[] = __DEMO__ ? [] : [
   ...axialTopics,
   ...kneeTopics,
   ...footTopics,

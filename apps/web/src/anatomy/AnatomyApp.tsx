@@ -23,8 +23,8 @@ export default function AnatomyApp() {
   const configured = Boolean(import.meta.env.VITE_ANATOMY_STUDIES_URL);
   const params = new URLSearchParams(window.location.search);
   const entry = staticSurface(params.get('area'));
-  const original = !!entry && params.get('model') === 'original';
-  const sceneKey = original ? SCENE_KEY : CALF_SCENE_KEY;
+  const original = __DEMO__ || !!entry && params.get('model') === 'original';
+  const sceneKey = __DEMO__ ? 'movement-anatomy.demo.leg.v1' : original ? SCENE_KEY : CALF_SCENE_KEY;
   const [oldScene] = useState(() => {
     try { return !!localStorage.getItem(SCENE_KEY); } catch { return false; }
   });
@@ -34,7 +34,7 @@ export default function AnatomyApp() {
   const asset = original ? legacy : pair?.[posture];
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const visit = useRef<unknown>(previousVisit()?.calf);
+  const visit = useRef<unknown>(__DEMO__ ? undefined : previousVisit()?.calf);
   const [entered, setEntered] = useState(!!entry || !!visit.current);
   const ids = entry ? params.getAll('structure') : [];
   const linked = ids.length === 1 ? calfStructure(ids[0]) : undefined;
@@ -171,7 +171,7 @@ export default function AnatomyApp() {
     <header className="anatomy-header explorer-nav"><a href="/anatomy"><ArrowLeft size={18}/>전신으로</a>{__LOCAL_LAB__ && <a href="/">VO₂ 실험실 ↗</a>}</header>
     <main className="anatomy-main">
 
-        <div className="anatomy-heading"><h1>종아리와 발목의 연결</h1><span className="anatomy-stage">{original ? '이전 원본 · 오른쪽 하지' : '정적 탐색 · 오른쪽 하지'}</span></div>
+        <div className="anatomy-heading"><h1>종아리와 발목의 연결</h1><span className="anatomy-stage">{original && !__DEMO__ ? '이전 원본 · 오른쪽 하지' : '정적 탐색 · 오른쪽 하지'}</span></div>
         <div className="anatomy-breadcrumb"><span>골반·하지 / 오른쪽 종아리·발목</span></div>
         <div className="anatomy-workspace">
           <aside className="anatomy-sidebar" aria-label="구조 탐색">
@@ -198,14 +198,14 @@ export default function AnatomyApp() {
               {configured && <MotionLink posture={posture} selected={selected} leave={() => rememberVisit({ calf: snapshot(asset) })} />}
             </div>}
             <div className="anatomy-motion-gate">
-              <div><strong>{original ? '이전 정적 모델' : posture === 'standing' ? '서서 뒤꿈치 들기' : '앉아서 뒤꿈치 들기'}</strong><p>단계별 설명을 읽어도 이 정적 모델의 자세는 바뀌지 않습니다.</p></div>
+              <div><strong>{original ? (__DEMO__ ? '오른쪽 하지 원본' : '이전 정적 모델') : posture === 'standing' ? '서서 뒤꿈치 들기' : '앉아서 뒤꿈치 들기'}</strong><p>단계별 설명을 읽어도 이 정적 모델의 자세는 바뀌지 않습니다.</p></div>
               {configured
                 ? <a className="anatomy-directory-link" href={`${studyPath}?view=exercise`}>운동 목록 열기 →</a>
                 : <span className="anatomy-label">운동 장면 미연결</span>}
             </div>
             <div className="anatomy-scene-actions"><button disabled={!asset} onClick={save}>정적 장면 저장</button><button disabled={!asset} onClick={reopen}>저장 장면 다시 열기</button><button aria-expanded={comparison} onClick={() => setComparison(v => !v)}>뒤꿈치 들기 비교 안내</button></div>
-            {original ? <a className="calf-version" href="/anatomy?area=calf">뒤꿈치 들기 시작 자세로 돌아가기</a>
-              : oldScene && <a className="calf-version" href="/anatomy?area=calf&model=original">이전 저장용 원본 모델 열기</a>}
+            {!__DEMO__ && (original ? <a className="calf-version" href="/anatomy?area=calf">뒤꿈치 들기 시작 자세로 돌아가기</a>
+              : oldScene && <a className="calf-version" href="/anatomy?area=calf&model=original">이전 저장용 원본 모델 열기</a>)}
             <p className="anatomy-status" role="status">{notice}</p>
             {comparison && <section className="anatomy-comparison">
               <h3>서 있을 때와 앉아 있을 때 무엇이 달라질까요?</h3>

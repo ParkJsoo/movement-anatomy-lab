@@ -53,7 +53,11 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright
       - name: 정적 뷰어의 파일과 네트워크 경계 검증
-        run: npm run test:static
+        run: |
+          npm run test:static
+          npm run build:demo
+          python -I -B ../../scripts/check_security.py --dist build/demo-*/site
+          npm run test:demo -- build/demo-*
         working-directory: apps/web
         env:
           PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright

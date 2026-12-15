@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 
 const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -33,8 +33,13 @@ export function catalogAddress(value?: string) {
 // Never copy the contents of a developer's public directory wholesale.
 export function referenceFile(root: string, name: string, digest: string) {
   const file = resolve(root, name);
-  if (!file.startsWith(root + sep) || realpathSync(file) !== file) throw Error('Invalid static file path.');
-  const bytes = readFileSync(file);
+  if (!file.startsWith(root + sep)) throw Error('Invalid static file path.');
+  let bytes: Buffer;
+  try {
+    const stat = statSync(file);
+    if (realpathSync(file) !== file || !stat.isFile() || stat.size > 128 * 1024 * 1024) throw Error();
+    bytes = readFileSync(file);
+  } catch { throw Error('Invalid static file path or size.'); }
   if (createHash('sha256').update(bytes).digest('hex') !== digest) throw Error('Static file checksum mismatch.');
   return bytes;
 }

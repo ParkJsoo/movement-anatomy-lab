@@ -7,12 +7,13 @@ interface Props {
   phase: string;
   steps?: {label:string; frame:number}[];
   comparing: boolean;
+  ready?: boolean;
   playing: boolean;
   setFrame: (next: number) => void;
   setPlaying: (next: boolean) => void;
 }
 
-export function MotionPlayback({ frame, frameCount, fps, phase, steps, comparing, playing, setFrame, setPlaying }: Props) {
+export function MotionPlayback({ frame, frameCount, fps, phase, steps, comparing, ready = true, playing, setFrame, setPlaying }: Props) {
   const [slow, setSlow] = useState(false);
   const [repeat, setRepeat] = useState(false);
   const [reduced, setReduced] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -25,6 +26,12 @@ export function MotionPlayback({ frame, frameCount, fps, phase, steps, comparing
 
   useEffect(() => {
     if (!playing || reduced) return;
+    // A phase still cannot follow the other pane frame by frame. Keep manual
+    // seeking available, and wait for an explicit restart after recovery.
+    if (!ready) {
+      setPlaying(false);
+      return;
+    }
     // Re-anchor on speed or loop changes, without restarting on each rendered pose.
     const start = currentFrame();
     let origin: number | undefined;
@@ -38,7 +45,7 @@ export function MotionPlayback({ frame, frameCount, fps, phase, steps, comparing
     };
     animation = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animation);
-  }, [playing, reduced, slow, repeat, frameCount, fps, last, setFrame, setPlaying]);
+  }, [playing, reduced, ready, slow, repeat, frameCount, fps, last, setFrame, setPlaying]);
 
   useEffect(() => {
     const pauseWhenHidden = () => { if (document.hidden) setPlaying(false); };
@@ -62,7 +69,7 @@ export function MotionPlayback({ frame, frameCount, fps, phase, steps, comparing
       {reduced && <span>단계나 프레임을 직접 선택하세요.</span>}
     </div>
     <div className="motion-controls motion-playback" role="group" aria-label="재생과 시점">
-      <button disabled={reduced} onClick={() => {
+      <button disabled={reduced || !ready} onClick={() => {
         if (!playing && frame === last) setFrame(0);
         setPlaying(!playing);
       }}>{playing ? '정지' : '재생'}</button>

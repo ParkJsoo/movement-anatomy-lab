@@ -533,6 +533,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
             </div>
             <MotionPlayback frame={frame} frameCount={master.frameCount} fps={master.fps} phase={step.label}
               steps={study.phases.map((item,i)=>({label:item.label,frame:starts[i]}))}
+              ready={shown.every(index => paneReady[index])}
               comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
           </div>
           {shown.some(index => clips[index]?.supportReference) && !isolated &&

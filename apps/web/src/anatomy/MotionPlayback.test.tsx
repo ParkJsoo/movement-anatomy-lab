@@ -9,11 +9,11 @@ const slider = () => screen.getByRole('slider');
 const frames = new Map<number, FrameRequestCallback>();
 let id = 0;
 
-function Player() {
+function Player({ ready = true }: { ready?: boolean }) {
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   return <MotionPlayback frame={frame} frameCount={5} fps={10} phase="상승" comparing
-    playing={playing} setFrame={setFrame} setPlaying={setPlaying} />;
+    ready={ready} playing={playing} setFrame={setFrame} setPlaying={setPlaying} />;
 }
 
 beforeEach(() => {
@@ -29,6 +29,21 @@ function tick(now: number) {
   frames.clear();
   act(() => next(now));
 }
+
+it('3D 중단 시 반복도 멈추고 복구 뒤 직접 고른 자세에서 재생한다', () => {
+  const { rerender } = render(<Player />);
+  click('반복'); click('재생'); tick(0); tick(200);
+  rerender(<Player ready={false} />);
+  expect(frames.size).toBe(0);
+  expect(slider()).toHaveValue('2');
+  expect(button('재생')).toBeDisabled();
+  click('다음 프레임');
+  rerender(<Player />);
+  expect(frames.size).toBe(0);
+  expect(slider()).toHaveValue('3');
+  click('재생'); tick(1000); tick(1100);
+  expect(slider()).toHaveValue('4');
+});
 
 it('재생 중 배속을 바꿔도 현재 프레임에서 이어지고 끝에서 멈춘다', () => {
   render(<Player />);

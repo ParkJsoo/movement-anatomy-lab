@@ -115,3 +115,8 @@ The optional [surface fitting module](../../scripts/fit_motion_surfaces.py) uses
 - `tendon_offsets(muscle, faces, tendon, tendon_faces, markers, locked, rest=rest)` draws designated muscle-end markers toward the nearest tendon surface and spreads the displacement to nearby vertices. The separate tendon and locked vertices stay fixed.
 
 The three functions return candidate offsets for one pose. Compare landmarks and gaps before and after fitting. Check for intersections, surface flips and loop discontinuities, including interpolated poses. The functions guarantee neither collision avoidance nor biomechanical accuracy. Save the result as a new edition and preserve the original.
+
+### Attachment refinement and stretch checks
+
+- Pass a frames × vertices × 3 track, triangles, marker vertex indices and one radius in mm per marker to `refine_attachment_patch(track, faces, markers, radii)`. Edge fractions stay constant throughout the cycle. Adjacent faces share new vertices. The function returns the expanded track, new triangles and the original face index for each triangle. Existing vertex indices remain valid. Subdivision preserves the surface. Adjust marker trajectories afterward and recheck distances and intersections on both sides of the attachment.
+- `principal_stretches(rest, pose, faces)` returns the minimum and maximum length ratios relative to the starting pose, in that order, for each corresponding triangle. Use the same vertex correspondence and face list for both poses. Group subdivided faces by original face index so small triangles remain in the comparison. Check orientation reversals separately.

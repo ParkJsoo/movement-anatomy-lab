@@ -326,3 +326,114 @@ def surface_offsets(rest, pose, faces, locked, clearance, *, uniform=False, step
         raise ValueError("Surface optimization failed")
     dr = r.x.reshape(-1, 3) * mob[:, None]
     return limit_volume(bias + dr - z * np.sum(dr * dv))
+
+
+def principal_stretches(rest, pose, faces):
+    """Return minimum and maximum in-plane length ratios for each triangle.
+
+    The input faces must correspond vertex for vertex. Rigid motion has unit
+    stretches. A reflected face can also have unit stretches, so test normals
+    and intersections separately.
+    """
+    x = _points(rest, (len(rest), 3))
+    y = _points(pose, x.shape)
+    t = _indices(faces, len(x), faces=True)
+    # Express the two reference edges in an orthonormal tangent frame.
+    a, b, c = x[t].transpose(1, 0, 2)
+    u, v = b - a, c - a
+    length = _norm(u)
+    area = _norm(np.cross(u, v))
+    if np.any(area <= np.finfo(float).eps * np.maximum(length, _norm(v)) ** 2):
+        raise ValueError("Reference triangles must span a plane")
+    shear = _dot(u, v) / length**2
+    a, b, c = y[t].transpose(1, 0, 2)
+    along = (b - a) / length[:, None]
+    across = (c - a - shear[:, None] * (b - a)) * (length / area)[:, None]
+    return np.linalg.svd(np.stack([along, across], axis=2), compute_uv=False)[:, ::-1]
+
+
+def refine_attachment_patch(track, faces, markers, radii):
+    """Subdivide attachment corners without moving the surface.
+
+    Return a frames × vertices × 3 track, faces and one original face index
+    per new face. Original vertex indices remain valid. Each radius in mm
+    caps its marker's support along incident edges over the entire motion.
+    Apply corrected trajectories to the markers after subdivision.
+    """
+    points = np.asarray(track, dtype=float)
+    if points.ndim != 3 or points.shape[2] != 3 or not len(points) or not np.isfinite(points).all():
+        raise ValueError("Expected a finite nonempty XYZ track")
+    size = points.shape[1]
+    triangles = _indices(faces, size, faces=True)
+    ids = _indices(markers, size)
+    widths = _points(radii, ids.shape)
+    support = dict(zip(ids, widths))
+    if len(support) != len(ids) or np.any(widths <= 0) or not np.isin(ids, triangles).all():
+        raise ValueError("Expected distinct mesh markers with positive radii")
+
+    cuts, added, refined, parents = {}, [], [], []
+
+    def cut(i, j):
+        # Adjacent faces reuse the same cut. Two marked ends of one edge
+        # have separate cuts with a strip of the original surface between.
+        if (i, j) not in cuts:
+            edge = points[:, j] - points[:, i]
+            lengths = _norm(edge)
+            if np.any(lengths == 0):
+                raise ValueError("Collapsed attachment edge")
+            fraction = min(0.39, support[i] / lengths.max())
+            position = points[:, i] + fraction * edge
+            if np.any(np.all(position == points[:, i], axis=1)):
+                raise ValueError("Attachment radius below coordinate precision")
+            cuts[i, j] = size + len(added)
+            added.append(position)
+        return cuts[i, j]
+
+    for parent, row in enumerate(triangles):
+        if not any(i in support for i in row):
+            refined.append(row)
+            parents.append(parent)
+            continue
+        a, b, c = points[:, row].transpose(1, 0, 2)
+        if np.any(_norm(np.cross(b - a, c - a)) == 0):
+            raise ValueError("Collapsed attachment face")
+        polygon = []
+        for j, i in enumerate(row):
+            if i in support:
+                left, right = cut(i, row[j - 1]), cut(i, row[(j + 1) % 3])
+                refined.append([i, right, left])
+                parents.append(parent)
+                polygon.extend([left, right])
+            else:
+                polygon.append(i)
+
+        # Clipping corners leaves a convex polygon. Prefer well-shaped ears
+        # in the rest pose and reuse that winding and topology for all frames.
+        vertices = np.array([points[0, i] if i < size else added[i - size][0] for i in polygon])
+        while len(polygon) > 3:
+            u = np.roll(vertices, 1, axis=0) - vertices
+            v = np.roll(vertices, -1, axis=0) - vertices
+            score = _norm(np.cross(u, v)) / (_dot(u, u) + _dot(v, v) + _dot(u - v, u - v))
+            j = np.argmax(score)
+            refined.append([polygon[j - 1], polygon[j], polygon[(j + 1) % len(polygon)]])
+            parents.append(parent)
+            polygon.pop(j)
+            vertices = np.delete(vertices, j, axis=0)
+        refined.append(polygon)
+        parents.append(parent)
+
+    result = np.concatenate([points, np.stack(added, axis=1)], axis=1)
+    refined, parents = np.asarray(refined), np.asarray(parents)
+    # Distinct cuts can round to the same position on nearly parallel edges.
+    # Check only affected faces, one pose at a time for long tracks.
+    changed = (refined >= size).any(axis=1)
+    children = refined[changed]
+    original = triangles[parents[changed]]
+    for pose in result:
+        a, b, c = pose[children].transpose(1, 0, 2)
+        normal = np.cross(b - a, c - a)
+        a, b, c = pose[original].transpose(1, 0, 2)
+        alignment = _dot(normal, np.cross(b - a, c - a))
+        if not np.all(np.isfinite(alignment) & (alignment > 0)):
+            raise ValueError("Attachment patch lost orientation or precision")
+    return result, refined, parents

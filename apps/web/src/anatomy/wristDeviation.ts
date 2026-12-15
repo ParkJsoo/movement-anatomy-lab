@@ -1,14 +1,10 @@
 import { Matrix4, Vector3 } from 'three';
 import { center } from './angularSamples';
-import { sameIdentity, type MotionClip } from './motion';
-import { wristFixed, wristMuscles } from './wristPose';
+import { type MotionClip } from './motion';
+import { wristCondition, wristFixed, wristMuscles } from './wristPose';
 
 // This rig is calibrated on the flexion mesh in world coordinates. The
 // playback deviation clips have different carpal alignment and ECU topology.
-const source = {
-  clip: 'wrist-flexion-ee9a0c08ac319adea72645ecd44baa10d9ee792ae26e5ddaa0014c319b3be587',
-  asset: 'bp3d4-wrist-five-e4dd05e38bdacfcf', explanation: 'wrist-motion-five-d83713669cfa199f',
-};
 const min = -18, max = 12;
 const axis = new Vector3(-.029609137, 0, -.999561553).normalize();
 const transverse = new Vector3(.99101208, -.130511647, -.029355883).normalize();
@@ -94,7 +90,7 @@ function clamp(degree: number) {
 
 export function createDeviation(clip: MotionClip) {
   const invalid = '오른쪽 손목 기울이기에 맞는 자료가 아닙니다.';
-  if (!sameIdentity(clip.identity, source) || clip.frameCount !== 121 || clip.structures.length !== 36 ||
+  if (wristCondition(clip.identity) !== 0 || clip.frameCount !== 121 || clip.structures.length !== 36 ||
       clip.structures.some(s => (s.layer === 'bones') === wristMuscles.has(s.id))) throw Error(invalid);
   const rest = new Map(clip.structures.map(s => {
     const base = new Float32Array(s.count * 3);

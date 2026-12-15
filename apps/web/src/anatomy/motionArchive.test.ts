@@ -53,12 +53,21 @@ describe('저장한 운동의 판본 선택', () => {
     expect(saved.study.clips[0].guide).toBeUndefined();
   });
 
+  it('이전 목록 아홉 개를 순서대로 유지하고 열 번째부터 거절한다', () => {
+    const entries = Array.from({ length: 10 }, (_, i) => ({
+      catalog: `old-${i}.json`, sha256: String(i).repeat(64),
+    }));
+    expect(archiveCatalogs(entries.slice(0, 9), url).map(item => item.sha256))
+      .toEqual(entries.slice(0, 9).map(item => item.sha256));
+    expect(() => archiveCatalogs(entries, url)).toThrow(/보관/);
+  });
+
   it('같은 폴더의 명시한 파일명과 검증 정보만 허용한다', () => {
     for (const catalog of ['../a.json', 'a/old.json', '//evil.org/x.json', 'https://example.org/old.json',
       'file:a.json', 'base%2fa.json', 'a.json?x=1', 'a.json#one', 'catalog.json', 'a.json\n'])
       expect(() => archiveCatalogs([{ ...entry, catalog }], url)).toThrow(/보관/);
     for (const value of [null, {}, [null], [entry, entry], [entry, { ...entry, catalog:'other.json' }],
-      [entry, { ...entry, sha256:'a'.repeat(64) }], [{ ...entry, sha256:'bad' }], Array(9).fill(entry)])
+      [entry, { ...entry, sha256:'a'.repeat(64) }], [{ ...entry, sha256:'bad' }]])
       expect(() => archiveCatalogs(value, url)).toThrow(/보관/);
     expect(archiveCatalogs(undefined, url)).toEqual([]);
   });

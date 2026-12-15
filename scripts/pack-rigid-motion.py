@@ -157,7 +157,7 @@ def pack_catalog(source, output):
     hashes = set()
     for item in archives:
         name, key = item["catalog"], item["sha256"]
-        if (len(archives) > 8 or not CATALOG_NAME.fullmatch(name)
+        if (len(archives) > 9 or not CATALOG_NAME.fullmatch(name)
                 or not re.fullmatch("[0-9a-f]{64}", key) or name in names or key in hashes):
             raise ValueError("Invalid, duplicate or excessive archive entries")
         names.add(name)

@@ -209,11 +209,15 @@ export function parseCatalog(value: unknown): Study[] {
 
 // Read the optional inventory only for a saved edition missing from the
 // current catalog. URLs from localStorage and query strings are never used.
+// Keep the previous eight catalogs and the immediately preceding surface edition.
+// Saved scenes may refer to any of them. Never recurse into a nested archive.
+const maxArchivedCatalogs = 9;
+
 export function archiveCatalogs(value: unknown, base: URL) {
   if (value === undefined) return [];
   const paths = new Set([base.pathname]);
   const hashes = new Set<string>();
-  if (!Array.isArray(value) || value.length > 8) throw Error('보관 목록 정보가 올바르지 않습니다.');
+  if (!Array.isArray(value) || value.length > maxArchivedCatalogs) throw Error('보관 목록 정보가 올바르지 않습니다.');
   return value.map(item => {
     if (!isRecord(item) || !isText(item.catalog) || !/^[a-zA-Z0-9_-]+\.json$/.test(item.catalog) || !hash(item.sha256))
       throw Error('보관 목록의 파일명이나 검증 정보가 올바르지 않습니다.');

@@ -1,3 +1,4 @@
+import { calfSurfaces } from './surfaceEditions';
 import { digestOf, fetchAsset } from './assetFetch';
 import { reviewedPack } from './reviewedPacks';
 import reference from './calfReference.json';
@@ -62,8 +63,13 @@ export function calfLink(study: Study | undefined, posture: Posture, selected: s
   if (!study || study.id !== 'heel-raise' || !selected) return;
   const source = study.clips[posture === 'standing' ? 0 : 1];
   const expected = reference.poses[posture];
-  if (!reviewedPack(source.manifestSha256, expected.manifestSha256) || !sameIdentity(source.identity, expected.identity) ||
-      source.starts[0] !== reference.frame || atlasFor(source, selected) !== selected) return;
+  const surface = calfSurfaces[posture === 'standing' ? 0 : 1];
+  const original = reviewedPack(source.manifestSha256, expected.manifestSha256) &&
+    sameIdentity(source.identity, expected.identity);
+  const fitted = source.manifestSha256 === surface.manifest &&
+    sameIdentity(source.identity, { ...expected.identity, clip: surface.clip });
+  if ((!original && !fitted) || source.starts[0] !== reference.frame ||
+      atlasFor(source, selected) !== selected) return;
   return new URLSearchParams({ study: study.id, variant: source.manifestSha256, structure: selected });
 }
 

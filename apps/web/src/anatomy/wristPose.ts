@@ -1,3 +1,4 @@
+import { wristSurfaces } from './surfaceEditions';
 import { reviewedPack } from './reviewedPacks';
 import { Matrix4, Vector3 } from 'three';
 import { center, interpolate } from './angularSamples';
@@ -16,12 +17,24 @@ const versions = [
   manifest, identity: { clip, asset: 'bp3d4-wrist-five-e4dd05e38bdacfcf', explanation: 'wrist-motion-five-d83713669cfa199f' },
 }));
 
+const wristPairs = [
+  versions,
+  wristSurfaces.map(({ manifest, clip }, i) => ({
+    manifest, identity: { ...versions[i].identity, clip },
+  })),
+];
+
+export function wristCondition(identity: MotionClip['identity']) {
+  return wristPairs[0].findIndex((_, i) =>
+    wristPairs.some(pair => sameIdentity(pair[i].identity, identity)));
+}
+
 export function supportsWrist(study: Study): boolean {
-  return study.id === 'wrist-motion' && versions.every(({ manifest, identity }, index) => {
+  return study.id === 'wrist-motion' && wristPairs.some(pair => pair.every(({ manifest, identity }, index) => {
     const source = study.clips[index];
     return source && reviewedPack(source.manifestSha256, manifest) && sameIdentity(source.identity, identity) &&
       source.starts.join(',') === '0,1,48,65,120';
-  });
+  }));
 }
 
 export const wristFixed: ReadonlySet<string> = new Set(['FJ3368', 'FJ3349', 'FJ3391']);
@@ -54,7 +67,7 @@ export type WristPose = ReturnType<typeof createWristPose>;
 
 export function createWristPose(clip: MotionClip) {
   const invalid = '직접 움직일 수 있는 오른쪽 손목 자료가 아닙니다.';
-  const condition = versions.findIndex(v => sameIdentity(clip.identity, v.identity));
+  const condition = wristCondition(clip.identity);
   const sizes = new Map(clip.structures.map(s => [s.id, s.count * 3]));
   const required = [...wristFixed, ...wristMuscles, scaphoid, lunate, triquetrum, pisiform, metacarpal, handle];
   if (condition < 0 || clip.frameCount !== 121 || clip.structures.length !== 36 || sizes.size !== 36 ||

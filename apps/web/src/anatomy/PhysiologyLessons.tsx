@@ -23,7 +23,7 @@ const steps = [
 ];
 
 function Source({ url, children }: { url: string; children: string }) {
-  return <p className="physiology-source"><a href={url}>{children}</a></p>;
+  return <p className="physiology-source"><a href={url} target="_blank" rel="noreferrer">{children} (새 탭)</a></p>;
 }
 
 function MuscleAction() {

@@ -188,3 +188,47 @@ test('손목 재생에서 선택한 고정뼈를 기울이기까지 유지하고
     await expect(playback).toHaveValue('92');
   }
 });
+
+test('기울이기 재생에서 별도 모형으로 각도와 구조만 넘기고 실패·재시도 후에도 비교 장면을 보존한다',async({page})=>{
+  test.skip(!process.env.ANATOMY_RIGID_TEST,'기울이기와 굽힘·폄의 검수된 두 쌍 필요');
+  const {button,dialog,slider,select,close}=ui(page);
+  const entry=button('별도 모형에서 조작 · 엄지 쪽');
+  const playback=page.getByLabel('재생 위치',{exact:true});
+  const pick=page.getByLabel('구조 찾기',{exact:true});
+  await page.goto('/anatomy/studies?study=wrist-deviation');
+  await playback.fill('24');
+  await pick.selectOption('FJ1472');
+  await page.route('**/motion.bin',r=>r.abort(),{times:1});
+  await entry.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await close();
+  await expect(playback).toHaveValue('24');
+  await expect(pick).toHaveValue('FJ1472');
+  await entry.click();
+  await expect(slider).toHaveAttribute('aria-valuenow','6',{timeout:20000});
+  await expect(select).toHaveValue('FJ1472');
+  await expect(dialog.getByText(/손목뼈 배열과 힘줄 경로/)).toBeVisible();
+  await close();
+  await button('새끼손가락 쪽 기울이기').click();
+  await expect(button('새끼손가락 쪽 기울이기')).toHaveAttribute('aria-pressed','true');
+  await button('두 조건 비교').click();
+  await playback.fill('92');
+  await button('장면 저장').click();
+  const saved=await page.evaluate(()=>JSON.stringify(localStorage));
+  await button('별도 모형에서 조작 · 새끼 쪽').click();
+  await expect(slider).toHaveAttribute('aria-valuenow','-9');
+  await slider.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuenow','-18');
+  await button('굽힘·폄').click();
+  await expect(slider).toHaveAttribute('aria-valuenow','0');
+  await select.selectOption('FJ3349');
+  await page.keyboard.press('Escape');
+  await expect(playback).toHaveValue('92');
+  await expect(pick).toHaveValue('FJ1472');
+  await expect(button('두 조건 비교')).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).toBe(saved);
+  await playback.fill('0');
+  await button('별도 모형에서 조작 · 새끼 쪽').click();
+  await expect(button('좌우 기울이기')).toHaveAttribute('aria-pressed','true');
+  await expect(slider).toHaveAttribute('aria-valuenow','0');
+});

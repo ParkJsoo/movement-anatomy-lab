@@ -25,6 +25,7 @@ body:has(.elbow-dialog[open]) { overflow:hidden; }
 .elbow-dialog header { position:sticky; top:0; z-index:3; justify-content:space-between; padding:14px 22px; background:white; }
 .elbow-dialog header h2 { font-size:21px; margin:0; letter-spacing:-.04em; }
 .elbow-dialog header span { padding:4px 10px; font-weight:600; font-size:13px; color:var(--green); border-radius:40px; background:#e3f4e9; }
+.wrist-model-note { margin:0; padding:6px 14px; font-size:13px; color:#54431e; background:#fff4da; }
 .elbow-other { padding:10px 20px; background:#fff4da; }
 .elbow-grid { display:grid; grid-template-columns:minmax(0,1fr) 332px; }
 .elbow-work { display:flex; flex-direction:column; min-width:0; background:#edf2ef; }

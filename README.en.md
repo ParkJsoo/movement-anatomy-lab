@@ -111,6 +111,8 @@ npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
 | Separate exercise data | The demo catalog covers 14 exercises across 28 conditions. Playback and comparison require clips. Direct manipulation requires compatible versions of the right [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clips. |
 | Platform | Korean-language web interface checked at desktop, tablet and phone screen sizes. Performance on physical tablets and phones remains unverified. |
 
+With compatible wrist clips loaded, choose **별도 모형에서 조작** in the wrist deviation exercise. In comparison view, the button shows the last selected condition. The flexion and extension model opens at the selected condition’s hand angle and highlights the selected structure. Carpal alignment and tendon paths differ between the two models. Choose **원래 장면으로** to return to the paused exercise.
+
 Attachments and deformation are illustrative approximations. Some surfaces may overlap or have gaps. Angles describe the model's range. The app does not measure individual range of motion, muscle activation or force. External anatomical review and validation of learning or clinical outcomes remain outstanding.
 
 ## Documentation and credits

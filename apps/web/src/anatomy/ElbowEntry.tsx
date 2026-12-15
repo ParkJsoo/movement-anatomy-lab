@@ -74,9 +74,10 @@ type Model = {
 };
 type Cache = { current?: {study:Study; url?:URL; models:Partial<Record<0|1,Model>>} };
 export type ExplorePose = {angle:number; selected:string|null};
+type TiltEntry = {angle:number; variant:0|1};
 interface Entry {
   visit?: { open: boolean; enter: () => void; close: () => void };
-  fromRegion?:boolean;
+  fromRegion?:boolean; initialTilt?:TiltEntry;
   preview?:ReactNode; explore?:boolean; resume?:ExplorePose; onPose?:(pose:ExplorePose)=>void;
   loadPair?:(signal:AbortSignal)=>Promise<ClipPair>;
   study:Study; url?:URL; clip?:MotionClip; second?:MotionClip; frame?:number; selected?:string | null;
@@ -90,6 +91,8 @@ export function JointEntry(props:Entry) {
   const hand=supportsWrist(props.study);
   if ((!hand && !supportsElbow(props.study)) || !props.url) return null;
   const joint=hand?'손목':'팔꿈치';
+  const action = props.explore ? '오른쪽 '+joint+' 움직이기' :
+    props.initialTilt ? '별도 모형에서 조작 · '+(props.initialTilt.variant===0?'엄지 쪽':'새끼 쪽') : joint+' 직접 움직이기';
   const host = props.visit ? (props.visit.open ? document.body : null) : mount;
   function enter() {
     props.pause?.();
@@ -112,13 +115,13 @@ export function JointEntry(props:Entry) {
       onPointerCancel={()=>{press.current=null;}}
       onClick={event=>{if (!props.explore || !event.detail || press.current) enter();}}>
       {props.preview}
-      <span className="joint-action"><Hand size={17} aria-hidden />{props.explore ? '오른쪽 '+joint+' 움직이기' : joint+' 직접 움직이기'}</span>
+      <span className="joint-action"><Hand size={17} aria-hidden />{action}</span>
     </button>
     {host && createPortal(<JointDialog {...props} cache={cache} close={close} />, host)}
   </>;
 }
 
-function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startReach,study,clip,url,frame=0,selected,close,other,cache,second,loadPair}:Entry & {close:()=>void; cache:Cache}) {
+function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startReach,initialTilt,study,clip,url,frame=0,selected,close,other,cache,second,loadPair}:Entry & {close:()=>void; cache:Cache}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,setError] = useState('');
   const [attempt,retry] = useState(0);
@@ -130,7 +133,7 @@ function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startRea
   const [target,request] = useState<0|1>(other && both ? 1 : 0);
   const [model,setModel] = useState<Model>();
   const pending = model?.index !== target;
-  const [mode,setMode]=useState<'base'|'extra'|'reach'>(startReach?'reach':'base');
+  const [mode,setMode]=useState<'base'|'extra'|'reach'>(startReach?'reach':initialTilt!==undefined?'extra':'base');
   const previousIndex=useRef<0|1>(target);
   const active=mode!=='base' && model?.index===0;
   const linked=active && mode==='reach';
@@ -238,13 +241,14 @@ function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startRea
       </div>
     </header>
     {!exploreArm && modes}
+    {hand && active && <p className="wrist-model-note">굽힘·폄 모형을 기울여요. 기울이기 재생 장면과는 손목뼈 배열과 힘줄 경로가 달라요.</p>}
     {other && !both && !hand && <p className="elbow-other">직접 조작은 손바닥 위 조건으로 열었어요. 돌아가면 원래 손 방향과 자세가 복원돼요.</p>}
     {error ? <div className="joint-progress" role="alert"><p>{error}</p>
       <button onClick={()=>{setError(''); retry(n=>n+1);}}>자료 다시 불러오기</button>
       {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div> :
       pending && <div className="joint-progress" role="status">오른쪽 {joint}의 뼈와 근육을 불러오는 중…
         {model && <button onClick={()=>choose(model.index)}>전환 취소</button>}</div>}
-    {model && <JointStudio {...model} explorer={exploreArm ? {modes,credits,onPose} : undefined}
+    {model && <JointStudio {...model} initialTilt={initialTilt?.angle} explorer={exploreArm ? {modes,credits,onPose} : undefined}
       compare={compare && !!loadAvailable} alternate={active && !linked} linked={linked}
       initial={saved ? saved.angle : loadLink && !hand ? 40 : model.pose.angleAt(inputFrame,other ? 1 : 0)}
       selected={saved ? saved.selected : selected} />}
@@ -252,8 +256,8 @@ function JointDialog({explore,fromRegion,resume,onPose,preview,autoOpen,startRea
   </dialog>;
 }
 
-type StudioProps = Model & {explorer?:{modes:ReactNode; credits:ReactNode; onPose?:Entry['onPose']}; compare:boolean; linked:boolean; alternate:boolean; initial:number; selected?:string|null};
-function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,extra,alternate,arm,linked}:StudioProps) {
+type StudioProps = Model & {explorer?:{modes:ReactNode; credits:ReactNode; onPose?:Entry['onPose']}; compare:boolean; linked:boolean; alternate:boolean; initial:number; initialTilt?:number; selected?:string|null};
+function JointStudio({explorer,compare,asset,pose:base,initial,initialTilt,selected,index,extra,alternate,arm,linked}:StudioProps) {
   const hand='handleAt' in base;
   const path=alternate ? extra : undefined;
   const turn=path?.kind==='turn';
@@ -263,7 +267,7 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
   const {min,max}=bounds(pose);
   const joint=hand?'손목':'팔꿈치';
   const [bend,setBend]=useState(initial);
-  const [angle,setAngle]=useState(0);
+  const [angle,setAngle]=useState(initialTilt ?? 0);
   const [goal,setGoal]=useState<Goal>();
   const solver=useMemo(()=>arm && createHandIK(arm),[arm]);
   const reach=useMemo(()=>{

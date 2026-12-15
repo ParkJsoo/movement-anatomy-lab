@@ -1,5 +1,6 @@
 import { LicenseLink } from '../LicenseLink';
 import { footAnchors, hipFraming, squatViews, supportsSquatViews, type SquatTarget } from './squatViews';
+import { deviationEntryAngle } from './deviationEntry';
 import { supportsWrist } from './wristPose';
 import { JointEntry } from './ElbowEntry';
 import { supportsElbow } from './elbowPose';
@@ -70,13 +71,14 @@ export default function MotionStudy() {
         <StudyDirectory studies={catalog.studies} catalogUrl={catalog.url} startWithExercises={params.get('view') !== 'area'} />
       </>}
       {catalog && requested && <LoadedStudy query={query} leave={leave} key={JSON.stringify([requested, fragment])} target={target}
-        id={requested} current={study} url={catalog.url} archives={catalog.archives} />}
+        id={requested} wrist={catalog.studies.find(supportsWrist)} current={study} url={catalog.url} archives={catalog.archives} />}
       <LicenseLink />
     </main>
   </div>;
 }
 
 interface PlayerProps {
+  wrist?: Study;
   link?: ReturnType<typeof linkedSelection>;
   target: ExerciseTarget | null;
   study: Study; url: URL; clips: LoadedClips; initial?: MotionScene; current?: string; archived?: string;
@@ -84,9 +86,9 @@ interface PlayerProps {
 
 type LeaveRef = { leave: React.RefObject<(() => void) | null> };
 
-function LoadedStudy({ id, current, archives, url, target, leave, query }: LeaveRef & {
+function LoadedStudy({ id, current, wrist, archives, url, target, leave, query }: LeaveRef & {
   query: string;
-  id: string; current?: Study; archives: unknown; url: URL; target: ExerciseTarget | null;
+  id: string; current?: Study; wrist?: Study; archives: unknown; url: URL; target: ExerciseTarget | null;
 }) {
   const [player, setPlayer] = useState<PlayerProps | null>(null);
   const [error, setError] = useState('');
@@ -124,7 +126,7 @@ function LoadedStudy({ id, current, archives, url, target, leave, query }: Leave
     });
     return () => controller.abort();
   }, [id, current, archives, url, target, query, attempt]);
-  if (player) return <StudyPlayer {...player} leave={leave} />;
+  if (player) return <StudyPlayer {...player} wrist={wrist} leave={leave} />;
   if (error) {
     const fragment = alternative && exerciseFragment(alternative);
     return <>
@@ -142,7 +144,7 @@ function LoadedStudy({ id, current, archives, url, target, leave, query }: Leave
   return <p role="status">운동의 3D 표면과 프레임을 확인하는 중…</p>;
 }
 
-function StudyPlayer({ study, url, clips: initialClips, initial, current, target, link, archived, leave }: PlayerProps & LeaveRef) {
+function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current, target, link, archived, leave }: PlayerProps & LeaveRef) {
   const [frame, setFrame] = useState(initial?.frame ?? (target ? study.clips[target.variant].starts[target.phase] : 0));
   const [labels, setLabels] = useState(() => previousVisit()?.labels !== false);
   const [expanded, setExpanded] = useState(false);
@@ -191,6 +193,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   const squat = supportsSquatViews(study, visible);
   const hips = useMemo(() => squat ? hipFraming(study, clips, variant, compare) : undefined,
     [squat, study, clips, variant, compare]);
+  const tilt = !archived && wrist ? deviationEntryAngle(study, variant, frame) : undefined;
   const starts = study.clips[variant].starts;
   const lastFrame = master.frameCount - 1;
   const phase = phaseForFrame(starts, frame);
@@ -485,6 +488,8 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
             {(supportsElbow(study) || supportsWrist(study)) && <JointEntry study={study} clip={clips[0]} second={clips[1]} url={url} selected={selected}
               frame={frame} loadPair={loadPair} other={variant !== 0}
               pause={()=>setPlaying(false)} onReturn={showStage} />}
+            {wrist && tilt !== undefined && <JointEntry study={wrist} url={url} selected={selected}
+              initialTilt={{angle:tilt,variant}} pause={()=>setPlaying(false)} onReturn={showStage} />}
           </div>
           <div ref={viewers} tabIndex={-1} className={`motion-viewers${compare ? ' comparing' : ''}`}>
             {visible.map((clip, position) => {

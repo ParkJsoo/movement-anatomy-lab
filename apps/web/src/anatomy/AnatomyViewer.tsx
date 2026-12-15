@@ -1,5 +1,5 @@
 import { pickSurface, setOpacity, type Display } from './surfaceDisplay';
-import { closeupRadius } from './closeup';
+import { closeupRadius, rightFrontCamera } from './closeup';
 import { bindTap } from './bindTap';
 import { meshPin, visiblePoint } from './MeshPin';
 import { StillImage } from './StillImage';
@@ -13,7 +13,7 @@ import type { AnatomyAsset, Vec3 } from './content';
 import type { CameraState } from './scene';
 import type { Bounds, MotionClip, MotionLayer, StudyView } from './motion';
 
-export type ViewPreset = StudyView | 'fit';
+export type ViewPreset = StudyView | 'fit' | 'right-front';
 export interface ViewerHandle {
   fitted: () => boolean;
   camera: () => CameraState | null;
@@ -26,7 +26,7 @@ interface Props {
   asset: AnatomyAsset | MotionClip; selected: string | null; layers: MotionLayer[]; isolated: boolean;
   initialView?: ViewPreset; showLabel?: boolean; pose?: number; phase?: number; phaseLabel?: string;
   display?: Display;
-  motionBounds?: Bounds; frameBounds?: Bounds;
+  motionBounds?: Bounds; frameBounds?: Bounds; comparisonParts?: Bounds[];
   onPick: (id: string) => void;
   onReady?: (ready: boolean) => void;
   onCamera?: (camera: CameraState) => void;
@@ -209,6 +209,11 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
       let applyingView = false;
       const view: ViewerHandle['view'] = preset => {
         fitActive.current = preset === 'fit' && 'manifest' in asset;
+        if (preset === 'right-front' && latest.current.comparisonParts?.length) {
+          const aspect = container.clientWidth && container.clientHeight
+            ? container.clientWidth / container.clientHeight : camera.aspect;
+          preset = rightFrontCamera(latest.current.comparisonParts, aspect, camera.fov);
+        }
         if (typeof preset !== 'string') {
           camera.position.fromArray(preset.position); controls!.target.fromArray(preset.target);
         } else {
@@ -221,6 +226,7 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
           // and keep the camera direction distinct from the vertical axis.
           const direction = preset === 'front' ? new THREE.Vector3(0, 0, 1)
             : preset === 'side' || (preset === 'fit' && 'posture' in asset) ? new THREE.Vector3(1, 0, 0)
+            : preset === 'right-front' ? new THREE.Vector3(-1, 0, 1).normalize()
             : preset === 'oblique' ? new THREE.Vector3(0, 0.85, 1).normalize()
             : preset === 'above' ? new THREE.Vector3(0, 1, -0.3).normalize()
             : new THREE.Vector3(-0.25, 0.12, -1).normalize();

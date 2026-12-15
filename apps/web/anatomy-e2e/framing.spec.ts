@@ -142,3 +142,45 @@ test('세로 태블릿에서 비교 화면을 펼치면 좁아진 화각에 긴 
   await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2,{timeout:15000});
   expect(await distance(page)).toBeGreaterThan(compact*1.25);
 });
+
+test('팔 들기는 조건별 시점으로 열고 직접 선택하거나 저장한 시점을 보존한다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_SHOULDER_TEST, '앞과 옆으로 팔 들기 카탈로그가 필요합니다.');
+  test.setTimeout(60_000);
+  const url = '/anatomy/studies?study=shoulder-elevation';
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const ready = page.locator('.motion-view [data-ready=true]');
+  const snapshot = async () => {
+    await click('장면 저장');
+    return page.evaluate(() => {
+      const { id, scene } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0];
+      const { position, target } = scene.camera;
+      const [x,y,z] = position.map((v: number, i: number) => v - target[i]);
+      const radius = Math.hypot(x,y,z);
+      return { id, x:x/radius, z:z/radius, frame:scene.frame, compare:scene.compare };
+    });
+  };
+  await page.goto(url);
+  await ready.waitFor();
+  await page.getByRole('slider', { name: '재생 위치' }).fill('48');
+  expect((await snapshot()).x).toBeCloseTo(1);
+  await click('옆으로 팔 들기');
+  await expect(page.getByRole('button', { name: '옆으로 팔 들기' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await snapshot()).z).toBeCloseTo(1);
+  await click('두 조건 비교');
+  await expect(ready).toHaveCount(2);
+  const both = await snapshot();
+  expect(both.x).toBeLessThan(-.5);
+  expect(both.z).toBeGreaterThan(.5);
+  expect(both.frame).toBe(48);
+  await click('뒤');
+  await click('앞으로 팔 들기');
+  await expect(ready).toHaveCount(1);
+  const custom = await snapshot();
+  expect(custom.z).toBeLessThan(-.95);
+  await page.goto(url + '&item=' + custom.id);
+  await ready.waitFor();
+  await click('옆으로 팔 들기');
+  expect((await snapshot()).z).toBeCloseTo(custom.z);
+  await click('추천 시점');
+  expect((await snapshot()).z).toBeCloseTo(1);
+});

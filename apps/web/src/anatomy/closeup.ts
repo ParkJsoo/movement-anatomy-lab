@@ -1,6 +1,48 @@
 import type { Bounds } from './motion';
 import type { CameraState } from './scene';
 
+// Use the clip direction, independent of catalog order. In a shared view
+// the two paths project to opposite sides of the resting arm.
+export function shoulderView(clip: string, other: string, compare: boolean) {
+  const single = (id: string) => id.startsWith('shoulder-forward-') ? 'side'
+    : id.startsWith('shoulder-side-') ? 'front' : undefined;
+  const view = single(clip);
+  const alternate = single(other);
+  if (!view || !alternate || view === alternate) return;
+  return compare ? 'right-front' : view;
+}
+
+// Fit both clips in one fixed right-front camera. A single merged box
+// includes corners from unrelated structures and wastes narrow panes.
+export function rightFrontCamera(parts: Bounds[], aspect: number, fov: number): CameraState {
+  const scale = 1.07 / Math.tan(fov * Math.PI / 360);
+  const k = Math.SQRT1_2;
+  let left = -Infinity, right = -Infinity, top = -Infinity, bottom = -Infinity;
+  let near = -Infinity, far = Infinity;
+  // In camera axes each corner needs distance >= depth + projected offset
+  // times scale. Balance opposing limits to find the shared target.
+  for (const [min, max] of parts) {
+    for (const x of [min[0], max[0]]) for (const z of [min[2], max[2]]) {
+      const depth = (z - x) * k;
+      const offset = (x + z) * k * scale / aspect;
+      left = Math.max(left, depth - offset);
+      right = Math.max(right, depth + offset);
+      top = Math.max(top, depth + max[1] * scale);
+      bottom = Math.max(bottom, depth - min[1] * scale);
+      near = Math.max(near, depth);
+      far = Math.min(far, depth);
+    }
+  }
+  const u = (right - left) * aspect / (2 * scale);
+  const y = (top - bottom) / (2 * scale);
+  const eye = Math.max((right + left) / 2, (top + bottom) / 2, near + 2);
+  const center = (near + far) / 2;
+  return {
+    position: [(u - eye) * k, y, (u + eye) * k],
+    target: [(u - center) * k, y, (u + center) * k],
+  };
+}
+
 const diagonal = ([min, max]: Bounds) => Math.hypot(...max.map((n,i) => n - min[i]));
 
 // The knee studies also name long thigh muscles. Anchor their joint view

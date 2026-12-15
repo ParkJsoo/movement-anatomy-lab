@@ -10,7 +10,7 @@ import { atlasPath } from './atlas';
 import { ArrowLeft, Maximize, Minimize, Rotate3D, MousePointer2, MoveHorizontal, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { jointAnchors, sameOrbit, cameraLabel } from './closeup';
+import { jointAnchors, sameOrbit, cameraLabel, shoulderView } from './closeup';
 import { AnatomyViewer, type ViewerHandle, type ViewPreset } from './AnatomyViewer';
 import { MOTION_LAYERS, type MotionLayer, clipAt, hasPair, loadStudyClips, matchingFrame, mergeBounds, phaseForFrame, type LoadedClips, type Study } from './motion';
 import { muscleReference, motionStudyVersion, savedEdition, savedItem, validateMotionScene, type MotionScene } from './motionScene';
@@ -162,8 +162,15 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   const first = useRef<ViewerHandle>(null);
   const second = useRef<ViewerHandle>(null);
   const camera = useRef<CameraState | null>(initial?.camera ?? null);
-  const startView = study.initialView ?? (study.id === 'heel-raise' || study.id === 'squat' ? 'side' : 'back');
-  const autoView = useRef<ViewPreset | null>(initial?.camera ? null : startView);
+  const recommended = study.id === 'shoulder-elevation' && !study.initialView
+    ? shoulderView(study.clips[variant].identity.clip, study.clips[1 - variant].identity.clip, compare)
+    : undefined;
+  const startView = study.initialView ?? recommended ?? (study.id === 'heel-raise' || study.id === 'squat' ? 'side' : 'back');
+  // Only the initial view follows condition changes. Explicit presets
+  // still refit on resize, while hand-positioned and saved cameras stay put.
+  type AutoView = ViewPreset | 'initial';
+  const autoView = useRef<AutoView | null>(initial?.camera ? null : 'initial');
+  const resolveView = (view: AutoView) => view === 'initial' ? startView : view;
   const refs = [first, second] as const;
   const [firstReady, setFirstReady] = useState(false);
   const [secondReady, setSecondReady] = useState(false);
@@ -172,6 +179,8 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
   const pair = compare && hasPair(clips) ? clips : undefined;
   const visible = useMemo(() => pair ?? [master], [pair, master]);
   const motionBounds = useMemo(() => visible.map(clip => clip.bounds).reduce(mergeBounds), [visible]);
+  const comparisonParts = useMemo(() => recommended === 'right-front'
+    ? visible.flatMap(clip => clip.structures.map(s => s.bounds)) : undefined, [recommended, visible]);
   const frameBounds = useMemo(() => {
     if (!study.frameStructures) return;
     const ids = new Set(study.frameStructures);
@@ -248,15 +257,16 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
       frameCloseup(closeup.current, restoringCloseup.current);
       restoringCloseup.current = false;
     } else if (autoView.current) {
-      first.current?.view(autoView.current);
-      second.current?.view(autoView.current);
+      const view = resolveView(autoView.current);
+      first.current?.view(view);
+      second.current?.view(view);
       rememberAngle();
     }
   });
   useEffect(() => {
     // Refit automatic views to the changed pane. Restored and hand-positioned
     // cameras keep their saved positions.
-    const view = autoView.current ?? camera.current;
+    const view = autoView.current ? resolveView(autoView.current) : camera.current;
     if (view) {
       first.current?.view(view);
       second.current?.view(view);
@@ -287,12 +297,13 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     setIsolated(false);
     if (closeup.current) {
       closeup.current = null;
-      setCamera(startView);
+      setCamera('initial');
     }
   };
-  const setCamera = (preset: ViewPreset) => {
-    if (preset === 'fit') closeup.current = null;
-    autoView.current = closeup.current ? null : preset;
+  const setCamera = (mode: AutoView) => {
+    const preset = resolveView(mode);
+    if (mode === 'initial' || mode === 'fit') closeup.current = null;
+    autoView.current = closeup.current ? null : mode;
     // A lost WebGL context retains an old camera. Compute the preset in a live pane.
     const primary = livePane;
     if (primary === undefined) {
@@ -365,7 +376,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     if (!closeup.current) return;
     if (!squat && (closeup.current.kind === 'support' || closeup.current.kind === 'pelvis')) {
       closeup.current = null;
-      setCamera(startView);
+      setCamera('initial');
       return;
     }
     // A hidden structure can still have valid geometry. Never use it as a
@@ -376,7 +387,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
     if (ids.length) frameCloseup({ids, kind: single ? 'selection' : closeup.current.kind});
     else {
       closeup.current = null;
-      setCamera(startView);
+      setCamera('initial');
     }
   }, [isolated, display.hidden, layers, compare, variant, squat]);
   useEffect(() => { closeup.current = initial?.closeup ?? null; }, [initial]);
@@ -482,7 +493,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
                 {compare && <h2>{study.clips[index].label}</h2>}
                 <AnatomyViewer asset={clip} phase={phase} phaseLabel={step.label} motionBounds={motionBounds} frameBounds={frameBounds} pose={index === variant ? frame : otherFrame(index)} selected={selected}
                   onReady={index === 0 ? setFirstReady : setSecondReady}
-                  initialView={startView} display={display} showLabel={labels} layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
+                  initialView={startView} comparisonParts={comparisonParts} display={display} showLabel={labels} layers={layers} isolated={isolated} onPick={pick} ref={refs[index]}
                   onCamera={angle => {
                     if (!camera.current || !sameOrbit(camera.current, angle)) closeup.current = null;
                     autoView.current = null;
@@ -516,6 +527,7 @@ function StudyPlayer({ study, url, clips: initialClips, initial, current, target
             </div>}
             <div className="motion-controls" aria-label="관찰 각도">
               {study.focusStructures && <button disabled={livePane === undefined || isolated || !focusIds.length} onClick={() => zoom(jointAnchors(focusIds), 'joint')}>관절 확대</button>}
+              {recommended && <button disabled={livePane === undefined} onClick={() => setCamera('initial')}>추천 시점</button>}
               {viewPresets.map(([preset, label]) => <button key={preset} disabled={livePane === undefined && preset !== 'fit'} onClick={() => setCamera(preset)}>{label}</button>)}
               <button aria-pressed={labels} onClick={() => setLabels(!labels)}><Tag size={16}/>이름표</button>
             </div>

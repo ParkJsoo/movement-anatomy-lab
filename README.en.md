@@ -39,6 +39,8 @@ Search by name or select a surface on the full-body atlas. Teal marks the select
 
 The shallow squat (left) and deep squat (right) descend and rise together. At the [bottom of the squat](public-docs/media/squat.png), the right kneecap marked in both views provides a reference for comparing thigh angle and pelvic height.
 
+With compatible exercise data, choose a topic under **비교 질문** (Comparison questions) to open both conditions at the same phase. In the heel raise, **근육과 힘줄** follows the soleus and Achilles tendon during descent. **힘줄과 뼈** follows the tendon and heel bone. Elbow flexion and squats also have guided comparisons. Saving the scene keeps the question, its limitations and the adjusted view. The close-ups are for visual inspection and cannot measure attachment area or force.
+
 At the bottom, open **운동 단계 → 다른 단계의 생리 설명** (Movement phases → Physiology from other phases) to read about the descent or ascent while keeping the pose. Select **운동 장면으로 돌아가기** (Return to exercise) to see both models again.
 
 ## Engineering challenges

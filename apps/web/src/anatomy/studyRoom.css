@@ -262,3 +262,33 @@ body:has(.study-room.expanded), body:has(.favorite-list[open]) { overflow:hidden
   .room-transport .squat-views { order:1; margin-bottom:5px; }
   .squat-views button { padding:6px; font-size:13px; }
 }
+
+.comparison-questions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-left:auto; color:var(--ink); font-size:14px; }
+.comparison-questions strong { margin-right:4px; }
+.comparison-questions button { padding:6px 12px; background:#f1f7f4; color:var(--ink); border:1px solid var(--edge); border-radius:10px; font:inherit; font-weight:600; }
+.comparison-questions button:hover { background:#dfeee6; }
+.comparison-reading { margin:10px 0 0; padding:10px 14px; background:#eff7f3; border-radius:10px; font-size:14px; line-height:1.5; }
+.comparison-reading strong { color:var(--ink); font-size:15px; }
+.comparison-reading p { margin:3px 0 0; }
+.comparison-reading p:last-child { color:#50645b; }
+.comparison-name { display:none; }
+@media (max-width:720px) {
+  .comparison-questions { width:100%; gap:4px; font-size:13px; }
+  .room-stage .comparison-questions button { flex:1 0 auto; padding:5px 6px; }
+  .comparison-name { display:block; text-align:center; color:var(--ink); font-weight:700; font-size:14px; margin:6px 0 0; }
+  .comparison-reading { padding:8px 10px; margin-top:6px; }
+}
+
+@media (max-width:480px) and (min-height:711px) and (max-height:870px) {
+  .study-room:not(.expanded) .room-stage:has(.comparison-questions) .motion-viewers:not(.comparing) .anatomy-canvas {
+    height:clamp(230px,37svh - 50px,272px);
+  }
+}
+@media (max-width:480px) and (max-height:710px) {
+  /* Keep the scrubber and camera tools together on short phones. */
+  .study-room:not(.expanded) .room-stage:has(.comparison-questions) {
+    display:flex; flex-direction:column;
+    .gesture-key { order:1; }
+    .motion-viewers:not(.comparing) .anatomy-canvas { height:clamp(170px,28svh,190px); }
+  }
+}

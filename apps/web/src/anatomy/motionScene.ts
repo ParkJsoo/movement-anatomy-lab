@@ -1,3 +1,4 @@
+import { comparisonQuestions, heelTargets, savedQuestion, type HeelFocus } from './comparisonQuestions';
 import { footAnchors, supportsSquatViews } from './squatViews';
 import { motionMuscleFact, type MuscleSurface } from './muscleFacts';
 import { selectionOnMap } from './structureLinks';
@@ -15,8 +16,9 @@ export interface MotionScene {
   isolated?: boolean;
   display?: Display;
   muscleReference?: string;
+  questionReference?: string;
   camera: CameraState | null;
-  closeup?: { kind: 'joint' | 'selection' | 'pelvis' | 'support'; ids: string[] };
+  closeup?: { kind: 'joint' | 'selection' | 'pelvis' | 'support' | HeelFocus; ids: string[] };
 }
 
 export function muscleReference(atlasId: string | null | undefined, motion?: MuscleSurface) {
@@ -106,6 +108,8 @@ export function validateMotionScene(value: unknown, study: Study, clips: LoadedC
   if (scene.display !== undefined &&
       !validDisplay(scene.display, new Set(clips.flatMap(clip => clip?.structures.map(s => s.id) ?? [])), scene.selected))
     throw new Error('저장한 구조별 표시 설정이 현재 장면과 다릅니다.');
+  if (scene.questionReference !== undefined && !savedQuestion(study, scene))
+    throw new Error('저장한 비교 질문의 판본 또는 표시 설정이 다릅니다. 기존 장면은 보존됩니다.');
   if (scene.muscleReference !== undefined) {
     const id = scene.selected && selectionOnMap(study, clips, scene.compare ? [0,1] : [scene.variant], scene.selected);
     // The comparison panel keeps the last instance of a shared surface.
@@ -132,6 +136,11 @@ export function validateMotionScene(value: unknown, study: Study, clips: LoadedC
 function validFocus(kind: NonNullable<MotionScene['closeup']>['kind'], ids: string[], scene: MotionScene,
   study: Study, clips: MotionClip[]) {
   switch (kind) {
+    case 'junction':
+    case 'insertion':
+      return study.id === 'heel-raise' && comparisonQuestions(study).length > 0 && !scene.isolated &&
+        !!scene.selected && ids.includes(scene.selected) && ids.length === heelTargets[kind].length &&
+        heelTargets[kind].every((id, i) => ids[i] === id);
     case 'selection':
       return ids.length === 1 && ids[0] === scene.selected;
     case 'joint':

@@ -1,4 +1,5 @@
 import { LicenseLink } from '../LicenseLink';
+import { comparisonQuestions, heelFocus, questionMatches, questionReference, savedQuestion, type ComparisonQuestion } from './comparisonQuestions';
 import { createFocusTracker } from './focusTrack';
 import { footAnchors, squatViews, supportsSquatViews, type SquatTarget } from './squatViews';
 import { deviationEntryAngle } from './deviationEntry';
@@ -333,7 +334,7 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
     if (!follow || frame !== initial?.frame || focus !== initial.closeup) restoringCloseup.current = false;
     const restored = restoringCloseup.current && initial?.camera;
     if (restored && !shown.every(index => paneReady[index])) return;
-    let box = restored ? undefined : trackedBounds(focus, frame);
+    let box = restored && !heelFocus(kind) ? undefined : trackedBounds(focus, frame);
     if (!box) {
       const boxes = shown.flatMap(index => ids.flatMap(id => {
         const bounds = refs[index].current?.structureBounds(id);
@@ -354,7 +355,7 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
       box = [lo.map((v, i) => restored.target[i] - (hi[i] - v) / 2) as typeof lo,
         hi.map((v, i) => restored.target[i] + (v - lo[i]) / 2) as typeof hi];
     }
-    viewer.focus(box, follow, kind === 'selection' || kind === 'pelvis');
+    viewer.focus(box, follow, kind === 'selection' || kind === 'pelvis' || heelFocus(kind));
     camera.current = viewer.camera();
     if (camera.current) refs[1 - livePane].current?.view(camera.current);
   };
@@ -394,6 +395,11 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
     // tracking target, including when a layer or a variant removes it.
     const ids = isolated && selected ? [selected] : closeup.current.ids.filter(id =>
       !display.hidden.includes(id) && structures.some(s => s.id === id && layers.includes(s.layer)));
+    if (heelFocus(closeup.current.kind) && ids.length !== closeup.current.ids.length) {
+      if (selected && ids.includes(selected)) frameCloseup({ kind: 'selection', ids: [selected] });
+      else setCamera('initial');
+      return;
+    }
     const single = isolated || (closeup.current.kind === 'support' && ids.length === 1);
     if (ids.length) frameCloseup({ids, kind: single ? 'selection' : closeup.current.kind});
     else {
@@ -406,12 +412,23 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
     // Without a live frustum we cannot tell if a new selection is still visible.
     if (livePane === undefined || shown.some(index => refs[index].current?.outsideView(id))) zoom([id]);
   };
+  const questions = archived ? [] : comparisonQuestions(study);
+  const [request, setRequest] = useState<{ question: ComparisonQuestion; restored?: boolean } | undefined>(() => {
+    const question = initial?.questionReference && savedQuestion(study, initial);
+    return question ? { question, restored: true } : undefined;
+  });
+  const reading = request && questionMatches(request.question, {compare, isolated, selected, layers, display})
+    ? request.question : undefined;
+  useEffect(() => {
+    if (request && !reading) setRequest(undefined);
+  }, [request, reading]);
   const snapshot = () => {
     const scene: MotionScene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [study.clips[0].identity, study.clips[1].identity],
         frame, variant, compare, selected, isolated, layers, muscleReference:muscleReference(atlasId,selection),
         ...(display.hidden.length || display.faded.length ? {
           display:{hidden:[...display.hidden].sort(), faded:[...display.faded].sort()},
         } : {}), camera: currentCamera() };
+    if (reading) scene.questionReference = questionReference(reading);
     if (scene.camera && closeup.current) scene.closeup = closeup.current;
     return validateMotionScene(scene, study, clips);
   };
@@ -426,10 +443,33 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
     section?.scrollIntoView({block:'center'});
     section?.focus({preventScroll:true});
   };
+  const ask = (q: ComparisonQuestion) => show('both', () => {
+    setPlaying(false);
+    setCompare(true);
+    setFrame(q.frame);
+    setSelected(q.selected);
+    setLayers(q.layers ?? allLayers);
+    setDisplay(q.display ?? allSolid);
+    setIsolated(false);
+    closeup.current = null;
+    setRequest({ question: q });
+  });
+  // Apply with the new pose, visible pair and tracking path, even on repeat.
+  useEffect(() => {
+    if (!request || request.restored) return;
+    const { view, focus } = request.question;
+    setCamera(view);
+    if (focus) frameCloseup(focus);
+    showStage();
+  }, [request]);
   const guide = sceneGuide(study, variant, phase, compare, selection?.id);
+  const zoomTitles: Record<Closeup['kind'], string> = {
+    junction:'가자미근과 힘줄', insertion:'힘줄과 발꿈치뼈', joint:'관절 확대',
+    support:'발 지지', pelvis:'골반 확대', selection:'선택 구조 확대',
+  };
   const title = (scene: MotionScene) => [study.label, compare ? '두 조건 비교' : study.clips[variant].label,
     step.label, selection?.name, (frame + 1) + '프레임',
-    scene.closeup && (scene.closeup.kind === 'joint' ? '관절 확대' : scene.closeup.kind === 'support' ? '발 지지' : scene.closeup.kind === 'pelvis' ? '골반 확대' : '선택 구조 확대'),
+    reading?.label ?? (scene.closeup && zoomTitles[scene.closeup.kind]),
     scene.camera && cameraLabel(scene.camera)].filter(Boolean).join(' · ');
 
   useEffect(() => {
@@ -498,6 +538,11 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
               pause={()=>setPlaying(false)} onReturn={showStage} />}
             {wrist && tilt !== undefined && <JointEntry study={wrist} url={url} selected={selected}
               initialTilt={{angle:tilt,variant}} pause={()=>setPlaying(false)} onReturn={showStage} />}
+            {questions.length > 0 && <div className="comparison-questions" role="group" aria-label="비교 질문">
+              <strong>비교 질문</strong>
+              {questions.map(q => <button key={q.label} title={q.prompt} disabled={livePane === undefined}
+                onClick={() => ask(q)}>{q.label}</button>)}
+            </div>}
           </div>
           <div ref={viewers} tabIndex={-1} className={`motion-viewers${compare ? ' comparing' : ''}`}>
             {visible.map((clip, position) => {
@@ -520,11 +565,16 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
               </section>;
             })}
           </div>
-          <div className="gesture-key">
+          {compare && labels && selection && <p className="comparison-name">선택 · {selection.name}</p>}
+          {reading ? <aside className="comparison-reading" aria-label="비교 질문 해설" role="status">
+            <strong>{reading.prompt}</strong>
+            <p>{reading.observation}</p>
+            <p>{reading.limit}</p>
+          </aside> : <div className="gesture-key">
             <span><MousePointer2/>눌러서 선택</span>
             <span><Rotate3D/>끌어서 회전</span>
             <span><MoveHorizontal/>막대로 자세 조절</span>
-          </div>
+          </div>}
           <div className="room-transport">
             <div className="scene-jumps">
               <button onClick={() => jumpTo('.room-selection select')}>구조와 표시층</button>

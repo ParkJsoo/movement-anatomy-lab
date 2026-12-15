@@ -4,6 +4,20 @@ import type { MotionScene } from './motionScene';
 
 type Focus = NonNullable<MotionScene['closeup']>;
 
+// Framing windows on the reviewed heel pair only. These ratios select
+// camera targets, never cut the meshes or define anatomical landmarks.
+function heightWindow(kind: Focus['kind'], id: string, xyz: Float32Array) {
+  if (kind !== 'junction' && !(kind === 'insertion' && id === 'FJ1405')) return;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 1; i < xyz.length; i += 3) {
+    lo = Math.min(lo, xyz[i]);
+    hi = Math.max(hi, xyz[i]);
+  }
+  const span = hi - lo;
+  if (kind === 'insertion') return [lo, lo + span / 3];
+  return id === 'FJ1437' ? [lo, lo + span / 4] : [lo + span / 4, hi - span / 4];
+}
+
 // A camera follows the midpoint of the visible targets. Use the largest
 // simultaneous span, not the union of the entire path or the maximum so far.
 export function focusTrack(study: Study, clips: LoadedClips, variant: number, compare: boolean, focus: Focus) {
@@ -34,7 +48,9 @@ export function focusTrack(study: Study, clips: LoadedClips, variant: number, co
           scratch.set(part.count, xyz);
         }
         clip.writeWorldPositions(part.id, pose, xyz);
+        const range = heightWindow(focus.kind, part.id, xyz);
         for (let i = 0; i < xyz.length; i += 3) {
+          if (range && (xyz[i+1] < range[0] || xyz[i+1] > range[1])) continue;
           for (let axis = 0; axis < 3; axis++) {
             lo[axis] = Math.min(lo[axis], xyz[i + axis]);
             hi[axis] = Math.max(hi[axis], xyz[i + axis]);
@@ -48,6 +64,7 @@ export function focusTrack(study: Study, clips: LoadedClips, variant: number, co
       }
     }
     const [min, max] = bounds;
+    if (!Number.isFinite(min[0])) return;
     diameter = Math.max(diameter, Math.hypot(...max.map((v, i) => v - min[i])));
     centres.push(min.map((v, i) => (v + max[i]) / 2) as Vec3);
   }

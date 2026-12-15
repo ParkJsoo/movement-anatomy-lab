@@ -103,3 +103,41 @@ def test_large_compression_cannot_overshoot_and_increase_volume_error(uniform):
     d = fit.surface_offsets(REST, pose, FACES, [0], CLEAR, uniform=uniform)
     assert 0 < volume(pose + d)
     assert abs(volume(pose + d) - volume(REST)) < abs(volume(pose) - volume(REST))
+
+
+@pytest.mark.parametrize("scale", [0.15, 0.7, 1.2, 2.0])
+@pytest.mark.parametrize("faces", [FACES, FACES[:, ::-1]])
+def test_volume_field_honors_pins_and_clearance(scale, faces):
+    x = REST * scale
+    clearance = np.array([4, 0.02, 0.29, 30])
+    d = fit.volume_offsets(REST, x, faces, [0], clearance)
+    np.testing.assert_array_equal(d[:2], 0)
+    assert np.all(
+        np.linalg.norm(d, axis=1) <= np.minimum(2.5, 0.36 * np.maximum(0, clearance - 0.08)) + 1e-12
+    )
+    assert abs(volume(x + d) - volume(REST)) < abs(volume(x) - volume(REST))
+    assert volume(x + d) > 0
+
+
+def test_volume_field_is_equivariant_and_stops_without_clearance():
+    x = REST * 0.82
+    d = fit.volume_offsets(REST, x, FACES, [0], CLEAR)
+    offset = np.array([300, 400, -50])
+    moved = fit.volume_offsets(
+        REST[:, [2, 0, 1]] + offset, x[:, [2, 0, 1]] + offset, FACES, [0], CLEAR
+    )
+    np.testing.assert_allclose(moved, d[:, [2, 0, 1]], atol=1e-10)
+    np.testing.assert_array_equal(fit.volume_offsets(REST, x, FACES, [0], CLEAR * 0), 0)
+    np.testing.assert_array_equal(fit.volume_offsets(REST, REST + offset, FACES, [0], CLEAR), 0)
+    with pytest.raises(ValueError):
+        fit.volume_offsets(REST, x, FACES[:-1], [0], CLEAR)
+
+
+def test_zero_budget_vertices_do_not_bias_the_volume_gradient():
+    rest = np.array([[6.0, 8, 4], [4, 7, 3], [6, 2, 1], [1, 2, 3]])
+    pose = 0.98 * rest
+    clearance = [0.05, 0.05, 0.05, 2.0]
+    d = fit.volume_offsets(rest, pose, FACES, [0], clearance)
+    pinned = fit.volume_offsets(rest, pose, FACES, [0, 1, 2], clearance)
+    np.testing.assert_array_equal(d, pinned)
+    assert abs(volume(pose + d) - volume(rest)) < abs(volume(pose) - volume(rest))

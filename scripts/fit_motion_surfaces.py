@@ -105,22 +105,16 @@ def tendon_offsets(muscle, faces, tendon, tendon_faces, markers, locked, *, rest
     return _points(rhs, x.shape)
 
 
-def surface_offsets(rest, pose, faces, locked, clearance, *, uniform=False, steps=68):
-    """Fit a consistently wound closed shell, returning XYZ offsets in mm.
-
-    clearance is the nonnegative distance to surrounding structures per vertex.
-    It tapers the volume correction and mobility, not a hard collision bound.
-    uniform uses unit normals and stronger principal stretch regularization.
-    """
+def _shell(rest, pose, faces, locked, clearance):
     N = len(rest)
     rest = _points(rest, (N, 3))
     source = _points(pose, rest.shape)
     t = _indices(faces, N, faces=True)
+    T = len(t)
     locked = _indices(locked, N)
     clear = _points(clearance, (N,))
-    if np.any(clear < 0) or not isinstance(steps, int) or steps <= 0:
-        raise ValueError("Invalid clearance or iteration budget")
-    T = len(t)
+    if np.any(clear < 0):
+        raise ValueError("Invalid clearance")
     a, b, c = t.T
     st = np.cross(rest[b] - rest[a], rest[c] - rest[a])
     s0 = _norm(st)
@@ -144,6 +138,89 @@ def surface_offsets(rest, pose, faces, locked, clearance, *, uniform=False, step
         or len(np.unique(t)) != N
     ):
         raise ValueError("Expected a single shell without unused vertices")
+    rest_volume = _dot(st, rest[a] - rest.mean(0)).sum() / 6
+    pose_volume = _dot(ref, source[a] - source.mean(0)).sum() / 6
+    if rest_volume * pose_volume <= 0:
+        raise ValueError("Collapsed or inverted volume")
+    return source, t, locked, clear, st, ref, rest_volume, pose_volume
+
+
+def volume_offsets(rest, pose, faces, locked, clearance):
+    """Propose a smooth volume correction for a single closed muscle in mm.
+
+    The per-vertex budget is 36% of clearance beyond 0.08 mm, capped at
+    2.5 mm. Test the result against neighbouring faces and across time.
+    """
+    x, t, pins, clear, _, normals, target, initial = _shell(rest, pose, faces, locked, clearance)
+    delta = target - initial
+    if abs(delta) <= 1e-12 * abs(target):
+        return np.zeros_like(x)
+
+    # Sum incident face contributions to the gradient of signed volume.
+    gradient = (
+        np.column_stack(
+            [
+                np.bincount(t.ravel(), weights=np.repeat(component, 3), minlength=len(x))
+                for component in normals.T
+            ]
+        )
+        / 6
+    )
+    graph = _laplace(x, t)
+    graph.setdiag(graph.diagonal() + 0.18)
+    field = sparse.linalg.spsolve(graph, gradient)
+    field /= np.maximum(_norm(field)[:, None], 1e-8)
+    budget = np.minimum(2.5, np.maximum(clear - 0.08, 0) * 0.36)
+    budget[pins] = 0
+    field *= np.minimum(budget / 0.55, 1)[:, None]
+    # Smooth transitions around fixed landmarks before clipping each offset.
+    graph.setdiag(0)
+    neighbors = -graph
+    degree = neighbors.sum(1).A1
+    for _ in range(3):
+        field = 0.55 * field + 0.45 * (neighbors @ field) / degree[:, None]
+        field[budget == 0] = 0
+    field *= np.sign(delta)
+    rate = np.sum(gradient * field)
+    if rate * delta <= 0:
+        return np.zeros_like(x)
+    scale = min(abs(delta / rate) * 0.925, 3.0)
+    cap = budget / np.maximum(_norm(field), 1e-8)
+    a, b, c = t.T
+    # Re-evaluate actual volume after saturation. Retain the closest
+    # non-inverted trial if the last iteration would overshoot.
+    best = np.zeros_like(x)
+    error = abs(delta)
+    for _ in range(4):
+        offsets = field * np.minimum(scale, cap)[:, None]
+        z = x + offsets
+        n = np.cross(z[b] - z[a], z[c] - z[a])
+        volume = _dot(n, z[a] - z.mean(0)).sum() / 6
+        change = volume - initial
+        if change * delta <= 0:
+            break
+        if volume * target > 0 and abs(volume - target) < error:
+            best, error = offsets, abs(volume - target)
+        scale = min(scale * (0.925 * delta / change), 3.0)
+    return _points(best, x.shape)
+
+
+def surface_offsets(rest, pose, faces, locked, clearance, *, uniform=False, steps=68):
+    """Fit a consistently wound closed shell, returning XYZ offsets in mm.
+
+    clearance is the nonnegative distance to surrounding structures per vertex.
+    It tapers the volume correction and mobility, not a hard collision bound.
+    uniform uses unit normals and stronger principal stretch regularization.
+    """
+    if not isinstance(steps, int) or steps <= 0:
+        raise ValueError("Invalid iteration budget")
+    rest = _points(rest, (len(rest), 3))
+    source, t, locked, clear, st, ref, rest_volume, pose_volume = _shell(
+        rest, pose, faces, locked, clearance
+    )
+    N, T = len(rest), len(t)
+    a, b, c = t.T
+    s0, s1 = _norm(st), _norm(ref)
     normal = ref / s1[:, None]
 
     def scatter(i):
@@ -164,10 +241,6 @@ def surface_offsets(rest, pose, faces, locked, clearance, *, uniform=False, step
     mob = np.clip((clear - 0.3) / 2, 0, 1.0)
     mob[locked] = 0
     # Normal field from graph diffusion, taper away from nearby surfaces
-    rest_volume = _dot(st, rest[a] - rest.mean(0)).sum() / 6
-    pose_volume = _dot(ref, source[a] - source.mean(0)).sum() / 6
-    if rest_volume * pose_volume <= 0:
-        raise ValueError("Collapsed or inverted volume")
     dv = sumv @ ref / 6
     z = sparse.linalg.spsolve(L, dv)
     if uniform:

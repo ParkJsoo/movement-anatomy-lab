@@ -29,7 +29,7 @@ test('손 고리를 끌어 굽힘에서 폄까지 이동하고 같은 자세에�
   await search.fill('노쪽손목굽힘근');
   await open.click();
   await expect(select).toHaveValue('FJ1496',{timeout:20000});
-  await expect(select.locator('option')).toHaveCount(33);
+  await expect(select.locator('option')).toHaveCount(36);
   await expect(slider).toHaveAttribute('aria-valuenow','0');
   const box=(await slider.boundingBox())!;
   const x=box.x+box.width/2, y=box.y+box.height/2;
@@ -165,4 +165,26 @@ test('3D가 끊겨도 손목 부착부 확대와 기울기를 복구하고 다�
   await button('좌우 기울이기').click();
   await expect(angle).toHaveCount(0);
   await expect(slider).toHaveAttribute('aria-valuenow','-9');
+});
+
+test('손목 재생에서 선택한 고정뼈를 기울이기까지 유지하고 원래 자세로 돌아온다',async({page})=>{
+  const {button,dialog,slider,open,select}=ui(page);
+  await page.goto('/anatomy/studies?study=wrist-motion');
+  const pick=page.getByLabel('구조 찾기',{exact:true});
+  const playback=page.getByLabel('재생 위치',{exact:true});
+  await playback.fill('92');
+  for(const [id,name] of [['FJ3349','노뼈'],['FJ3391','자뼈'],['FJ3368','위팔뼈']]){
+    await pick.selectOption(id);
+    await open.click();
+    await expect(select).toHaveValue(id);
+    await expect(slider).toHaveAttribute('aria-valuenow','13');
+    await button('좌우 기울이기').click();
+    await slider.press('Home');
+    await expect(dialog.locator('.elbow-role')).toHaveText(name+' 고정');
+    await expect(select).toHaveValue(id);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(pick).toHaveValue(id);
+    await expect(playback).toHaveValue('92');
+  }
 });

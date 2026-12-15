@@ -54,6 +54,23 @@ function setup(initial = 0, direction = new Vector3(-1, 0, 0)) {
 }
 
 describe('팔꿈치 직접 움직이기', () => {
+  it('손목의 고정뼈는 누르면 선택하고 끌면 선택과 각도를 유지한 채 시점만 돌린다',()=>{
+    for (const name of ['FJ3368','FJ3349','FJ3391']) {
+      const t=setup(13);
+      Object.assign(t.pose,{limit:26});
+      const p=t.add(name,new Vector3(0,-50,40));
+      t.send('down',p);
+      t.send('up',p);
+      expect(t.pick).toHaveBeenCalledWith(name);
+      t.send('down',p);
+      t.send('up',p.clone().addScalar(24));
+      expect(t.pick).toHaveBeenCalledOnce();
+      expect(t.rotate).toHaveBeenCalledWith(24,24);
+      expect(t.angle()).toBe(13);
+      t.dispose();
+    }
+  });
+
   it('아래팔을 돌릴 때 고정된 자뼈는 선택만 하고 노뼈는 회전한다', () => {
     for (const name of ['FJ3391', 'FJ3349']) {
       const t=setup();
@@ -70,6 +87,7 @@ describe('팔꿈치 직접 움직이기', () => {
       t.send('move',q);
       t.send('up',q);
       expect(t.angle()).toBeCloseTo(name==='FJ3391'?0:25,5);
+      expect(t.pick).toHaveBeenCalledTimes(name==='FJ3391'?1:2);
       t.dispose();
     }
   });

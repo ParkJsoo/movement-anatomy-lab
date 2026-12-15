@@ -84,8 +84,9 @@ export function bindElbowInput(host: HTMLElement, api: ElbowInput): () => void {
     const pickable = api.meshes.filter(m => m.visible && !Array.isArray(m.material) && m.material.opacity > .15);
     const hit = caster.intersectObjects(pickable, false)[0];
     const hand = 'limit' in api.pose || ('kind' in api.pose && api.pose.kind === 'deviation');
-    if (!hit || (hand ? wristFixed : fixed).has(hit.object.name)) return { start, moving };
+    if (!hit || (!hand && fixed.has(hit.object.name))) return { start, moving };
     const id = hit.object.name;
+    if (hand && wristFixed.has(id)) return { start, moving, selected:id };
     // The ulna stays selectable, but in pronation it is a fixed landmark.
     if ('kind' in api.pose && api.pose.kind==='turn' && id==='FJ3391')
       return { start, moving, selected:id };
@@ -140,7 +141,8 @@ export function bindElbowInput(host: HTMLElement, api: ElbowInput): () => void {
     if (!gesture.moving) {
       if (p.distanceTo(start) < 3) return;
       gesture.moving = true;
-      if (selected) api.pick(selected);
+      // Dragging a fixed landmark orbits the camera. Only a tap selects it.
+      if (selected && change !== undefined) api.pick(selected);
       if (change) api.dragging(true);
       if (change === null) api.sideHint();
     }

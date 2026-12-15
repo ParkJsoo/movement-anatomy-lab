@@ -10,7 +10,7 @@ import { createDeviation } from './wristDeviation';
 import { attachmentGuide } from './attachmentGuide';
 import { wristParts, type Part } from './wristParts';
 import { wristPath, type WristPath } from './wristPath';
-import { createWristPose, supportsWrist } from './wristPose';
+import { createWristPose, supportsWrist, wristFixed } from './wristPose';
 import { renderFailure, type RenderFailure } from './webgl';
 import { RenderRecovery } from './RenderRecovery';
 import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -457,7 +457,7 @@ function JointStudio({explorer,compare,asset,pose:base,initial,selected,index,ex
         </div>}
         {reach ? <HandReading result={reach.result}/> : <>
         <div className="elbow-degree"><span id={rangeId}>모형 범위 {modelRange}</span><strong>{amount}</strong> {movement}</div>
-        {current && <div className="elbow-role">{direction ? label(direction)+(tilt?'으로 기울여요':'를 도와요') : turn ? part==='FJ3391'?'자뼈 고정':part==='FJ3349'?'노뼈 회전':'회전 중 위치 관찰' : hand ? '손뼈의 이동 경로' : '아래팔뼈의 이동 경로'}</div>}
+        {current && <div className="elbow-role">{direction ? label(direction)+(tilt?'으로 기울여요':'를 도와요') : turn ? part==='FJ3391'?'자뼈 고정':part==='FJ3349'?'노뼈 회전':'회전 중 위치 관찰' : hand ? wristFixed.has(part) ? current[1]+' 고정' : '손뼈의 이동 경로' : '아래팔뼈의 이동 경로'}</div>}
         </>}
         <div className="elbow-zoom">
           <button aria-label="모형 확대" onClick={()=>runtime.current?.zoom(1.22)}><Plus size={18}/></button>

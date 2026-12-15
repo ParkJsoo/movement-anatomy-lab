@@ -1,4 +1,4 @@
-import { calfSurfaces, elbowSurfaces, squatSurfaces } from './surfaceEditions';
+import { calfSurfaces, elbowSurfaces, squatContact, squatSurfaces, tricepsSurfaces } from './surfaceEditions';
 import { fittedPalm, fittedThumb } from './elbowEditions';
 import { MOTION_LAYERS, type MotionLayer, type Study, type StudyView } from './motion';
 import type { MotionScene } from './motionScene';
@@ -62,6 +62,7 @@ const lessons = new Map<string, Lesson>([
     labels: ['회외 방향 · 손바닥 위', '중립에 가까운 자세 · 엄지 위'],
     manifests: [
       [elbowSurfaces[0].manifest, elbowSurfaces[1].manifest],
+      [tricepsSurfaces[0].manifest, tricepsSurfaces[1].manifest],
       ['2ae894c6daa038ef58ffd72bb726a5f609632e7e87833826c75e3f36360cae26',
        '990313426c47d32dae434eb481e8bd9eea52fa0cb79d48b2e1ffc7000972f560'],
       [fittedPalm.manifest, fittedThumb.manifest],
@@ -83,6 +84,7 @@ const lessons = new Map<string, Lesson>([
     labels: ['얕은 스쿼트', '깊은 스쿼트'],
     manifests: [
       [squatSurfaces[0].manifest, squatSurfaces[1].manifest],
+      [squatContact[0].manifest, squatContact[1].manifest],
       ['edf5df8349ed331b02eda8ec57258da27503b0fa7e6759a9b3e0258475c34c15',
        'e5e1858cb44f18e0a3d08c70b33a17d735c6611ae8e653f31f1c32729cd82304'],
       ['d954c82743d02052a86455101b72a2eb445b3dba6fc3be811ff57cc57578b263',

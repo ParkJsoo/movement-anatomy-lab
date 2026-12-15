@@ -209,9 +209,8 @@ export function parseCatalog(value: unknown): Study[] {
 
 // Read the optional inventory only for a saved edition missing from the
 // current catalog. URLs from localStorage and query strings are never used.
-// Keep the previous eight catalogs and the immediately preceding surface edition.
 // Saved scenes may refer to any of them. Never recurse into a nested archive.
-const maxArchivedCatalogs = 9;
+const maxArchivedCatalogs = 10;
 
 export function archiveCatalogs(value: unknown, base: URL) {
   if (value === undefined) return [];

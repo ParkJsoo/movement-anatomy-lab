@@ -50,3 +50,25 @@ export const deviationSurfaces = [
     manifest: '125904b3e68908e0377b591c7ef22fba7a0aa6eecb322cbc9e10f39edf3b2df0',
   },
 ] as const;
+
+// The elbow keeps its rig. The squat has new attachment vertices and
+// retains the two comparison views at the same frame boundaries.
+export const tricepsSurfaces = [
+  {
+    manifest: '3a13fdcd4bd8162a5e7252cf15ffc8050891a7b41635c4e5d69573b905e23874',
+    clip: 'elbow-palm-a406cea2c389ef245d6e0194a7d66f43ee7e758597d485e1aead97d9ac25ca89',
+  },
+  {
+    manifest: 'fbdd1ecaf3ad1c91658f6f5a7b3deba92ac69239259d60bd1362331eafc996a5',
+    clip: 'elbow-thumb-1d2290a115836cc41e28d6f315ab36e6a57b5e4803ae14dd1de1cd3830a677dc',
+  },
+] as const;
+
+export const squatContact = [
+  {
+    manifest: '940e3c50cadbd4e853b0b5de51a530e468f8ed0ac5e07bf7be242001d872fcc5',
+  },
+  {
+    manifest: '1cdfd8591879844839e8c7f0d0f84a67fd599edbf2d670b4594696af0ebc1ff1',
+  },
+] as const;

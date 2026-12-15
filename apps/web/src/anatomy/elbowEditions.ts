@@ -1,4 +1,4 @@
-import { elbowSurfaces } from './surfaceEditions';
+import { elbowSurfaces, tricepsSurfaces } from './surfaceEditions';
 import { reviewedPack } from './reviewedPacks';
 import { sameIdentity, type MotionIdentity, type MotionSource } from './motion';
 
@@ -101,7 +101,9 @@ export const fittedThumb: ElbowEdition = {
   },
 };
 
-function withSurface(base: ElbowEdition, surface: typeof elbowSurfaces[number]): ElbowEdition {
+type ElbowSurface = (typeof elbowSurfaces | typeof tricepsSurfaces)[number];
+
+function withSurface(base: ElbowEdition, surface: ElbowSurface): ElbowEdition {
   return {
     ...base, manifest: surface.manifest,
     identity: { ...base.identity, clip: surface.clip },
@@ -113,6 +115,7 @@ export const elbows = [
   { palm: commonPalm, thumb: commonThumb },
   { palm: fittedPalm, thumb: fittedThumb },
   { palm: withSurface(commonPalm, elbowSurfaces[0]), thumb: withSurface(commonThumb, elbowSurfaces[1]) },
+  { palm: withSurface(commonPalm, tricepsSurfaces[0]), thumb: withSurface(commonThumb, tricepsSurfaces[1]) },
 ];
 
 export function palmEdition(identity: MotionIdentity) {

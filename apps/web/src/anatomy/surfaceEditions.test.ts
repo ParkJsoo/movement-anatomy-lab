@@ -4,10 +4,10 @@ import reference from './calfReference.json';
 import { comparisonQuestions } from './comparisonQuestions';
 import { deviationEntryAngle } from './deviationEntry';
 import { fittedPalm, fittedThumb } from './elbowEditions';
-import { supportsNeutral } from './elbowPose';
+import { supportsElbow, supportsNeutral } from './elbowPose';
 import type { MotionIdentity, MotionSource, Study } from './motion';
 import {
-  calfSurfaces, deviationSurfaces, elbowSurfaces, squatSurfaces, wristSurfaces,
+  calfSurfaces, deviationSurfaces, elbowSurfaces, squatContact, squatSurfaces, tricepsSurfaces, wristSurfaces,
 } from './surfaceEditions';
 import { supportsWrist, wristCondition } from './wristPose';
 
@@ -73,4 +73,34 @@ it('새 기울이기 각도와 스쿼트 질문은 조건 순서를 확인한다
   const phases = '시작/하강/최저점/상승/종료';
   expect(comparisonQuestions(study('squat', shallow, deep, phases))).toHaveLength(2);
   expect(comparisonQuestions(study('squat', deep, shallow, phases))).toEqual([]);
+});
+
+it('가쪽갈래 보정판은 같은 판본의 팔꿈치 조건 두 개로만 비교한다', () => {
+  const palm = source(tricepsSurfaces[0], '회외 방향 · 손바닥 위', fittedPalm.identity);
+  const thumb = source(tricepsSurfaces[1], '중립에 가까운 자세 · 엄지 위', fittedThumb.identity);
+  const phases = '시작/굽힘/상단/펴기/종료';
+  const current = study('elbow-flexion', palm, thumb, phases);
+  expect(supportsElbow(current)).toBe(true);
+  expect(supportsNeutral(current)).toBe(true);
+  expect(comparisonQuestions(current)).toHaveLength(2);
+  const older = source(elbowSurfaces[1], thumb.label, fittedThumb.identity);
+  const mixed = study('elbow-flexion', palm, older, phases);
+  // Single-palm control reads only the verified first clip, as in earlier editions.
+  expect(supportsElbow(mixed)).toBe(true);
+  const mismatchedPalm = { ...palm, identity: fittedPalm.identity };
+  expect(supportsElbow(study('elbow-flexion', mismatchedPalm, thumb, phases))).toBe(false);
+  expect(supportsNeutral(mixed)).toBe(false);
+  expect(comparisonQuestions(mixed)).toEqual([]);
+  expect(supportsNeutral(study('elbow-flexion', palm, { ...thumb, identity: older.identity }))).toBe(false);
+});
+
+it('부착부를 세분화한 스쿼트는 구판과 섞이거나 단계가 달라지면 질문을 열지 않는다', () => {
+  const shallow = source(squatContact[0], '얕은 스쿼트');
+  const deep = source(squatContact[1], '깊은 스쿼트');
+  const phases = '시작/하강/최저점/상승/종료';
+  expect(comparisonQuestions(study('squat', shallow, deep, phases))).toHaveLength(2);
+  const old = source(squatSurfaces[1], deep.label);
+  expect(comparisonQuestions(study('squat', shallow, old, phases))).toEqual([]);
+  const retimed = { ...deep, starts: [0, 1, 47, 65, 120] };
+  expect(comparisonQuestions(study('squat', shallow, retimed, phases))).toEqual([]);
 });

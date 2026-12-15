@@ -53,12 +53,12 @@ describe('저장한 운동의 판본 선택', () => {
     expect(saved.study.clips[0].guide).toBeUndefined();
   });
 
-  it('이전 목록 아홉 개를 순서대로 유지하고 열 번째부터 거절한다', () => {
-    const entries = Array.from({ length: 10 }, (_, i) => ({
-      catalog: `old-${i}.json`, sha256: String(i).repeat(64),
+  it('이전 목록 열 개를 순서대로 유지하고 열한 번째부터 거절한다', () => {
+    const entries = Array.from({ length: 11 }, (_, i) => ({
+      catalog: `old-${i}.json`, sha256: i.toString(16).repeat(64),
     }));
-    expect(archiveCatalogs(entries.slice(0, 9), url).map(item => item.sha256))
-      .toEqual(entries.slice(0, 9).map(item => item.sha256));
+    expect(archiveCatalogs(entries.slice(0, 10), url).map(item => item.sha256))
+      .toEqual(entries.slice(0, 10).map(item => item.sha256));
     expect(() => archiveCatalogs(entries, url)).toThrow(/보관/);
   });
 

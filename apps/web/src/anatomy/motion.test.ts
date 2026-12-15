@@ -1,4 +1,5 @@
-import { hipFraming, supportsSquatViews } from './squatViews';
+import { createFocusTracker, focusTrack } from './focusTrack';
+import { supportsSquatViews } from './squatViews';
 import type { MotionClip, Study } from './motion';
 import { describe, expect, it } from 'vitest';
 import { assertStudyStructureNotes, decodeMotion, matchingFrame, mergeBounds, parseCatalog, phaseForFrame } from './motion';
@@ -308,6 +309,7 @@ describe('스쿼트 관찰 시점', () => {
     },
   });
   const a = clip(source, 0), b = clip(alternate, 9);
+  const pelvis = { kind: 'pelvis' as const, ids: ['FJ1418'] };
   const scene = { version: 1, study: study.id, content: motionStudyVersion(study), clips: [a.identity, b.identity],
     frame: 1, variant: 0, compare: true, selected: 'FJ3360', layers: ['bones', 'superficial'],
     camera: { position: [0,0,40], target: [0,0,0] }, closeup: { kind: 'support', ids: ['FJ3360', 'FJ3192'] } };
@@ -323,14 +325,39 @@ describe('스쿼트 관찰 시점', () => {
 
   it('큰볼기근의 비교 중심은 따라가고 배율은 가장 넓은 자세에 맞춘다', () => {
     for (const variant of [0,1]) {
-      const boxes = hipFraming(study, [a,b], variant, true);
+      const boxes = focusTrack(study, [a,b], variant, true, pelvis)!;
       boxes.forEach(([lo, hi], frame) => {
         expect((lo[0] + hi[0]) / 2).toBeCloseTo(frame ? 6 : 1.5);
         expect(Math.hypot(...hi.map((v, i) => v - lo[i]))).toBeCloseTo(Math.hypot(12, 4));
       });
     }
-    const [lo, hi] = hipFraming(study, [a,b], 1, false)[1];
+    const [lo, hi] = focusTrack(study, [a,b], 1, false, pelvis)![1];
     expect(Math.hypot(...hi.map((v, i) => v - lo[i]))).toBeCloseTo(5);
+  });
+
+  it('다른 길이의 두 조건에서 대응 자세를 계산하고 같은 확대 경로를 재사용한다', () => {
+    const calls: number[] = [];
+    const other = { ...b, frameCount: 5, writeWorldPositions(id: string, frame: number, out: Float32Array) {
+      calls.push(frame);
+      b.writeWorldPositions(id, frame, out);
+    } };
+    const tracker = createFocusTracker({ ...study, clips: [source, { ...alternate, starts: [0, 3] }] }, [a, other], 0, true);
+    const box = tracker(pelvis, 1)!;
+    expect((box[0][0] + box[1][0]) / 2).toBeCloseTo(15);
+    tracker({ ...pelvis, ids: [...pelvis.ids] }, 0);
+    expect(calls).toEqual([0, 3]);
+    expect(tracker({ kind: 'support', ids: pelvis.ids }, 1)).toEqual(box);
+    expect(calls).toEqual([0, 3, 0, 3]);
+  });
+
+  it('한쪽에만 있는 구조의 경로와 양쪽 지지선의 끝점을 포함하고 과대 입력은 건너뛴다', () => {
+    const single = { ...a, structures: a.structures.slice(1), supportReference: [[-30,0,0],[1,0,0]] as typeof a.supportReference };
+    const boxes = focusTrack(study, [single,b], 0, true, pelvis)!;
+    expect((boxes[1][0][0] + boxes[1][1][0]) / 2).toBeCloseTo(10.5);
+    const foot = focusTrack(study, [single,b], 0, true, { kind:'support', ids:pelvis.ids })!;
+    expect((foot[1][0][0] + foot[1][1][0]) / 2).toBeCloseTo(-9);
+    expect(focusTrack(study, [{ ...a, frameCount: 1000000 }], 0, false, pelvis)).toBeUndefined();
+    expect(focusTrack(study, [single], 0, false, pelvis)).toBeUndefined();
   });
 
   it('현재 보이는 구조와 일치하는 발 지지와 큰볼기근 확대만 복원한다', () => {
@@ -341,7 +368,7 @@ describe('스쿼트 관찰 시점', () => {
     expect(() => validateMotionScene({ ...scene, variant: 1 }, study, [undefined, b])).toThrow();
     expect(() => validateMotionScene(secondOnly, study, [undefined, a])).toThrow(/버전/);
     expect(() => validateMotionScene(secondOnly, study, [a])).toThrow();
-    expect(hipFraming(study, [undefined, b], 1, false)).toEqual(hipFraming(study, [a, b], 1, false));
+    expect(focusTrack(study, [undefined, b], 1, false, pelvis)!).toEqual(focusTrack(study, [a, b], 1, false, pelvis)!);
     const hip = { ...scene, selected: 'FJ1418', closeup: { kind: 'pelvis', ids: ['FJ1418'] } };
     expect(validateMotionScene(hip, study, [a,b])).toEqual(hip);
     for (const patch of [{ isolated: true }, { display: { hidden: ['FJ3192'], faded: [] } },

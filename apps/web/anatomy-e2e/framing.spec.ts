@@ -210,3 +210,76 @@ test('몸통 굽힘의 안내 방향과 비교 시점을 구별하고 수동 시
   await click('추천 시점');
   expect((await savedDirection(page)).x).toBeCloseTo(1);
 });
+
+test('같은 무릎을 비교할 때 이동 순서와 관계없이 한 주기 동안 배율을 고정한다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST, '스쿼트 카탈로그가 필요합니다.');
+  await page.goto('/anatomy/studies?study=squat');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await click('두 조건 비교');
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
+  await click('무릎 앞');
+  const start = await distance(page);
+  for (const frame of [48, 92, 120, 24, 0]) {
+    await page.getByRole('slider', { name: '재생 위치' }).fill(String(frame));
+    expect(await distance(page)).toBeCloseTo(start, 4);
+  }
+});
+
+test('이전에 저장한 좁은 무릎 구도는 열자마자 바뀌거나 중복 저장되지 않는다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST);
+  test.setTimeout(60_000);
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto('/anatomy/studies?study=squat');
+  await click('두 조건 비교');
+  const pair = page.locator('.motion-view [data-ready=true]');
+  await expect(pair).toHaveCount(2);
+  await click('무릎 앞');
+  const full = await distance(page);
+  const item = await page.evaluate(() => {
+    const key = 'movement-anatomy.classes.v1';
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const { id, scene: { camera } } = data.entries[0];
+    camera.position = camera.position.map((x: number, i: number) => camera.target[i] + .9 * (x - camera.target[i]));
+    localStorage.setItem(key, JSON.stringify(data));
+    return id;
+  });
+  await page.goto('/anatomy/studies?study=squat&item=' + item);
+  await expect(pair).toHaveCount(2);
+  expect(await distance(page)).toBeCloseTo(.9 * full, 4);
+  await expect(page.getByRole('button', { name: '즐겨찾기 1' })).toBeVisible();
+  await click('최저점');
+  expect(await distance(page)).toBeCloseTo(full, 4);
+});
+
+test('넙다리뼈의 최대 변위에서 저장한 확대를 다시 열어도 좌표 반올림으로 중복되지 않는다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST);
+  test.setTimeout(60_000);
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto('/anatomy/studies?study=squat');
+  await click('두 조건 비교');
+  const pair = page.locator('.motion-view [data-ready=true]');
+  await expect(pair).toHaveCount(2);
+  await page.getByLabel('구조 찾기', { exact: true }).selectOption('FJ3365');
+  await click('선택 구조 확대');
+  await page.getByRole('slider', { name: '재생 위치' }).fill('42');
+  const saved = await savedDirection(page);
+  await page.goto('/anatomy/studies?study=squat&item=' + saved.id);
+  await expect(pair).toHaveCount(2);
+  expect((await savedDirection(page)).id).toBe(saved.id);
+});
+
+test('작은 콩알뼈 단독 확대도 저장과 복원 사이에 같은 배율을 유지한다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_RECOVERY_TEST);
+  await page.goto('/anatomy/studies?study=wrist-motion');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const ready = page.locator('.motion-view [data-ready=true]');
+  await ready.waitFor();
+  await page.getByLabel('구조 찾기', { exact: true }).selectOption('FJ3382');
+  await click('선택만 보기');
+  await click('선택 구조 확대');
+  await page.getByRole('slider', { name: '재생 위치' }).fill('48');
+  const saved = await savedDirection(page);
+  await page.goto('/anatomy/studies?study=wrist-motion&item=' + saved.id);
+  await ready.waitFor();
+  expect((await savedDirection(page)).id).toBe(saved.id);
+});

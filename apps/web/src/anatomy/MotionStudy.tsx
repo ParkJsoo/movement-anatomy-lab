@@ -1,5 +1,6 @@
 import { LicenseLink } from '../LicenseLink';
-import { footAnchors, hipFraming, squatViews, supportsSquatViews, type SquatTarget } from './squatViews';
+import { createFocusTracker } from './focusTrack';
+import { footAnchors, squatViews, supportsSquatViews, type SquatTarget } from './squatViews';
 import { deviationEntryAngle } from './deviationEntry';
 import { supportsWrist } from './wristPose';
 import { JointEntry } from './ElbowEntry';
@@ -189,8 +190,8 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
     if (framing.some(s => layers.includes(s.layer) && !display.hidden.includes(s.id))) return framing.map(s => s.bounds).reduce(mergeBounds);
   }, [visible, study.frameStructures, selected, layers, display.hidden]);
   const squat = supportsSquatViews(study, visible);
-  const hips = useMemo(() => squat ? hipFraming(study, clips, variant, compare) : undefined,
-    [squat, study, clips, variant, compare]);
+  const trackedBounds = useMemo(() => createFocusTracker(study, clips, variant, compare),
+    [study, clips, variant, compare]);
   const tilt = !archived && wrist ? deviationEntryAngle(study, variant, frame) : undefined;
   const starts = study.clips[variant].starts;
   const lastFrame = master.frameCount - 1;
@@ -256,7 +257,6 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
   const onResize = useEffectEvent(() => {
     if (closeup.current) {
       frameCloseup(closeup.current, restoringCloseup.current);
-      restoringCloseup.current = false;
     } else if (autoView.current) {
       const view = resolveView(autoView.current);
       first.current?.view(view);
@@ -323,30 +323,40 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
   const focusIds = structures.filter(s => study.focusStructures?.includes(s.id) && !display.hidden.includes(s.id) && layers.includes(s.layer)).map(s => s.id);
   const frameCloseup = (focus: Closeup, follow = false) => {
     const { ids, kind } = focus;
-    const visible = shown.flatMap(index => {
-      const viewer = refs[index].current;
-      if (!viewer) return [];
-      return ids.flatMap(id => {
-        const box = viewer.structureBounds(id);
-        return box ? [{ index, viewer, box }] : [];
-      });
-    });
-    const primary = visible.find(item => item.index === variant) ?? visible[0];
-    // Surface bounds can be temporarily unavailable during context loss.
-    // Layer and selection changes below explicitly remove invalid targets.
     autoView.current = null;
     closeup.current = focus;
-    if (!primary) return;
-    let box = visible.map(item => item.box).reduce(mergeBounds);
-    if (kind === 'pelvis' && hips) box = hips[frame];
-    if (kind === 'support') {
-      for (const index of shown) {
-        for (const point of clips[index]?.supportReference ?? []) box = mergeBounds(box, [point, point]);
+    if (livePane === undefined) return;
+    const viewer = refs[livePane].current;
+    if (!viewer) return;
+    // Older favorites were fitted to just their saved pose. Preserve that
+    // distance and target until the user changes the frame or the framing.
+    if (!follow || frame !== initial?.frame || focus !== initial.closeup) restoringCloseup.current = false;
+    const restored = restoringCloseup.current && initial?.camera;
+    if (restored && !shown.every(index => paneReady[index])) return;
+    let box = restored ? undefined : trackedBounds(focus, frame);
+    if (!box) {
+      const boxes = shown.flatMap(index => ids.flatMap(id => {
+        const bounds = refs[index].current?.structureBounds(id);
+        return bounds ? [bounds] : [];
+      }));
+      if (!boxes.length) return;
+      box = boxes.reduce(mergeBounds);
+      if (kind === 'support') {
+        for (const index of shown) {
+          for (const point of clips[index]?.supportReference ?? []) box = mergeBounds(box, [point, point]);
+        }
       }
     }
-    primary.viewer.focus(box, follow, kind === 'selection' || kind === 'pelvis');
-    camera.current = primary.viewer.camera();
-    if (camera.current) refs[1 - primary.index].current?.view(camera.current);
+    if (restored) {
+      // Rigid-bone GPU and CPU bounds may differ at float precision.
+      // Keep the exact saved centre for duplicate detection on re-save.
+      const [lo, hi] = box;
+      box = [lo.map((v, i) => restored.target[i] - (hi[i] - v) / 2) as typeof lo,
+        hi.map((v, i) => restored.target[i] + (v - lo[i]) / 2) as typeof hi];
+    }
+    viewer.focus(box, follow, kind === 'selection' || kind === 'pelvis');
+    camera.current = viewer.camera();
+    if (camera.current) refs[1 - livePane].current?.view(camera.current);
   };
   useEffect(() => {
     if (!shown.some(index => paneReady[index])) return;

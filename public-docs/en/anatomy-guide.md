@@ -21,6 +21,8 @@ With compatible exercise data, **오른쪽 팔꿈치 움직이기** (Move right 
 
 Search or use **운동 찾기** (Find exercises). If the selected structure is linked to the exercise model, open it under **이 구조가 보이는 운동** to keep the selection. In an exercise, tap a structure to select it, drag the model to rotate it and use the playback slider to change the pose. **전신으로** takes you to the original full-body screen, where you can access favorites or return to the exercise. Without WebGL 2 the full body is a reference image and supported joints remain interactive using CPU rendering.
 
+**선택 구조 확대** (Zoom to selection) and **관절 확대** (Zoom to joint) track the target at a consistent scale across a cycle in supported exercises. Comparison fits both poses at matching phases. Zoom or pan manually to stop tracking.
+
 Use browser Back to close a joint opened from the home screen and Forward to reopen it. The page temporarily remembers the angle and selection for the default palm-up elbow pose. Reloading starts at the home screen.
 
 ### Calf and ankle details

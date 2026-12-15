@@ -290,8 +290,11 @@ export const AnatomyViewer = forwardRef<ViewerHandle, Props>(function AnatomyVie
         const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
         const cone = Math.min(halfFov, Math.atan(Math.tan(halfFov) * camera.aspect));
         // Follow the moving centre without zooming in and out on each pose.
-        const distance = Math.max(controls!.minDistance, radius / Math.sin(cone),
-          follow ? camera.position.distanceTo(controls!.target) : 0);
+        const required = Math.max(controls!.minDistance, radius / Math.sin(cone));
+        const current = camera.position.distanceTo(controls!.target);
+        // Float32 track samples and precise world bounds differ by tiny amounts.
+        // Do not ratchet a restored orbit outward on each reopen.
+        const distance = follow && required <= current * (1 + 1e-5) ? current : required;
         view({ position: target.clone().addScaledVector(direction, distance).toArray() as Vec3,
           target: target.toArray() as Vec3 });
       };

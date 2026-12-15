@@ -24,6 +24,7 @@ test('손바닥 위 단독 진입과 저장은 비교 자료 없이, 복원은 �
   await page.getByRole('button', {name:/장면 열기 · 두 조건/}).click();
   await expect(panes).toHaveCount(2, {timeout:20_000});
   expect(new Set(requests).size).toBe(2);
+  await expect(slider).toHaveValue('32');
   await button('중립에 가까운 자세 · 엄지 위').click();
   await expect(panes).toHaveCount(1);
   await button('두 조건 비교').click();

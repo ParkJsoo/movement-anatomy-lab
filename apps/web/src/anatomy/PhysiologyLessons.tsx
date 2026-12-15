@@ -78,7 +78,8 @@ function ForceDemand() {
   </>;
 }
 
-export function PhysiologyLessons({ links, phase, selected, pause, request, demand }: {
+export function PhysiologyLessons({ links, phase, selected, pause, request, demand, onReturn }: {
+  onReturn?: () => void;
   demand?: SceneGuide['demand'];
   request?: LessonLink | null;
   links: LessonLink[]; phase: string; selected?: string; pause: () => void;
@@ -106,7 +107,13 @@ export function PhysiologyLessons({ links, phase, selected, pause, request, dema
         pause(); setLesson(link);
       }}>{LESSONS[link.id]}</button>)}</div>
     </>}
-    <dialog className="physiology-dialog" ref={dialog} onClose={() => { setLesson(null); trigger.current?.focus(); }}
+    <dialog className="physiology-dialog" ref={dialog} onClose={event => {
+      if (event.currentTarget.open) return;
+      setLesson(null);
+      if (event.currentTarget.returnValue === 'scene' && onReturn) onReturn();
+      else trigger.current?.focus();
+      event.currentTarget.returnValue = '';
+    }}
       aria-labelledby="physiology-title">
       {lesson && <>
         <h2 tabIndex={-1} ref={heading} id="physiology-title">{LESSONS[lesson.id]}</h2>
@@ -115,7 +122,7 @@ export function PhysiologyLessons({ links, phase, selected, pause, request, dema
         {lesson.id === 'action' && <MuscleAction />}
         {lesson.id === 'sarcomere' && <Sarcomere />}
         {lesson.id === 'demand' && <><DemandText items={demand} /><ForceDemand /></>}
-        <form method="dialog"><button>운동 장면으로 돌아가기</button></form>
+        <form method="dialog"><button value="scene">운동 장면으로 돌아가기</button></form>
       </>}
     </dialog>
   </div>;

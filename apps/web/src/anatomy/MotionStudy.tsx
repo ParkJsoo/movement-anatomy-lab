@@ -577,7 +577,7 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
             {study.comparison && compare && <aside className="motion-guide" aria-label="운동 관찰 안내">
               <p><strong>비교할 점</strong>{study.comparison.lookFor}</p>
             </aside>}
-            <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} demand={guide.demand}
+            <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} demand={guide.demand} onReturn={showStage}
               phase={guide.scope + ' · ' + step.label}
               selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
               pause={() => setPlaying(false)} />
@@ -590,8 +590,16 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
           <SceneQuestions study={study} clips={clips} loadPair={loadPair} variant={variant} selected={selected} phase={phase}
             compare={compare} pause={() => setPlaying(false)} go={(answer, keepComparison) => show(keepComparison || answer.kind === 'compare' ? 'both' : answer.variant, ready => {
               setPlaying(false);
+              const lesson = answer.kind === 'physiology'
+                && study.phases[answer.phase].lessons?.find(link => link.id === answer.lesson);
+              // Opening a lesson for this exact scene is not a jump to the start of its phase.
+              const samePhase = answer.variant === variant && answer.phase === phase;
+              if (lesson && samePhase && !!keepComparison === compare) {
+                setRequestedLesson({ ...lesson });
+                return;
+              }
               setVariant(answer.variant);
-              setFrame(study.clips[answer.variant].starts[answer.phase]);
+              if (answer.kind !== 'compare' || !samePhase) setFrame(study.clips[answer.variant].starts[answer.phase]);
               setCompare(keepComparison || answer.kind === 'compare');
               setIsolated(false);
               setDisplay(allSolid);
@@ -599,8 +607,6 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
               const keepSelection = clipAt(ready, answer.variant).structures.some(s => s.id === selected);
               setSelected(answer.kind === 'structure' ? answer.structure : keepSelection ? selected : null);
               setJumpId(id => id + 1);
-              const lesson = answer.kind === 'physiology'
-                && study.phases[answer.phase].lessons?.find(link => link.id === answer.lesson);
               if (lesson) setRequestedLesson({ ...lesson });
               else requestAnimationFrame(() => viewers.current?.scrollIntoView({ block: 'center' }));
             })} />
@@ -622,7 +628,8 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
     <footer className="motion-attribution" hidden={expanded}>
       <h2>해부 자산 출처</h2>
       <ul>{study.attributions.map(entry => <li key={entry.source}>
-        <a href={entry.source}>{entry.credit}</a> · <a href={entry.licenseUrl}>{entry.license}</a>
+        <a href={entry.source} target="_blank" rel="noreferrer">{entry.credit}</a>
+        {' · '}<a href={entry.licenseUrl} target="_blank" rel="noreferrer">{entry.license}</a>
         <p>{entry.changes}</p>
       </li>)}</ul>
     </footer>

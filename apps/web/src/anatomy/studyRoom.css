@@ -172,6 +172,23 @@ body:has(.study-room.expanded), body:has(.favorite-list[open]) { overflow:hidden
 .room-stage .anatomy-canvas canvas { cursor:grab; }
 .room-stage .anatomy-canvas canvas:active { cursor:grabbing; }
 .room-transport .motion-scrub input { height:32px; cursor:ew-resize; touch-action:pan-y; }
+@media (any-pointer: coarse) {
+  .room-stage .motion-controls button, .room-heading .room-actions button { min-width:44px; min-height:44px; }
+  .room-transport .motion-scrub input { height:44px; }
+  /* Reserve one line below the actions. Longer errors can wrap without
+     covering the condition buttons or the playback controls. */
+  .room-heading .room-actions { flex-wrap:wrap; row-gap:3px; }
+  .room-heading .favorites > button[aria-haspopup] { min-width:8.5em; }
+  .room-heading .favorites { display:contents; }
+  .room-heading .room-actions:not(:has(.save-result))::after { content:''; }
+  .room-heading .room-actions::after, .room-heading .save-result {
+    order:1; flex-basis:100%; min-height:20px;
+  }
+  .room-heading .save-result {
+    position:static; padding:0; width:0; min-width:0; max-width:100%; line-height:20px;
+    background:transparent; color:var(--ink); box-shadow:none;
+  }
+}
 @media(max-width:480px) {
   .gesture-key { margin-top:7px; gap:4px 10px; font-size:12px; }
   .gesture-key span { gap:3px; }

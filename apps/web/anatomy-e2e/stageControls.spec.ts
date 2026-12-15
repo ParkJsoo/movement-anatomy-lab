@@ -73,3 +73,33 @@ test('전체화면에서 단계 설명으로 이동한 뒤 최저점이 머리�
   expect(stage.y).toBeGreaterThanOrEqual(top.y+top.height-1);
   await expect(page.locator('.motion-viewers')).toBeInViewport({ratio:.99});
 });
+
+test('터치 화면에서 저장 안내가 조건을 가리지 않고 회전해도 조작 영역을 유지한다', async ({ page, isMobile }) => {
+  test.skip(!isMobile || !process.env.ANATOMY_RECOVERY_TEST, '터치 환경과 손목 카탈로그가 필요합니다.');
+  await page.goto('/anatomy/studies?study=wrist-motion');
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  await page.getByRole('button', { name: '두 조건 비교' }).tap();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2, { timeout: 15000 });
+  const save = page.getByRole('button', { name: '장면 저장', exact: true });
+  for (const [width, height, frame] of [[390,844,24], [844,390,48], [820,1100,65], [1100,820,92]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('slider', { name: '재생 위치' }).fill(String(frame));
+    const left = await save.evaluate(el => el.getBoundingClientRect().left);
+    await save.tap();
+    expect.soft(await save.evaluate(el => el.getBoundingClientRect().left)).toBeCloseTo(left, 0);
+    const notice = page.locator('.save-result');
+    await expect(notice).toBeInViewport();
+    const bottom = await notice.evaluate(el => el.getBoundingClientRect().bottom);
+    for (const selector of ['[aria-label="운동 조건"]', '.motion-scrub input']) {
+      const top = await page.locator('.room-stage ' + selector).evaluate(el => el.getBoundingClientRect().top);
+      expect.soft(bottom, width + 'px ' + selector).toBeLessThanOrEqual(top);
+    }
+    const small = await page.locator('.room-actions > button, .favorites > button, .room-stage .motion-controls :is(button, select, input)').evaluateAll(controls =>
+      controls.filter(el => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && (box.width < 44 || box.height < 44);
+      }).map(el => el.getAttribute('aria-label') || el.textContent));
+    expect.soft(small, width + 'px').toEqual([]);
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

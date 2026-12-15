@@ -39,6 +39,8 @@ Search by name or select a surface on the full-body atlas. Teal marks the select
 
 The shallow squat (left) and deep squat (right) descend and rise together. At the [bottom of the squat](public-docs/media/squat.png), the right kneecap marked in both views provides a reference for comparing thigh angle and pelvic height.
 
+At the bottom, open **운동 단계 → 다른 단계의 생리 설명** (Movement phases → Physiology from other phases) to read about the descent or ascent while keeping the pose. Select **운동 장면으로 돌아가기** (Return to exercise) to see both models again.
+
 ## Engineering challenges
 
 ### 1. Returning to the same elbow pose from either direction

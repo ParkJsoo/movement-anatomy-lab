@@ -578,6 +578,9 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
               <p><strong>비교할 점</strong>{study.comparison.lookFor}</p>
             </aside>}
             <PhysiologyLessons request={requestedLesson} links={step.lessons ?? []} demand={guide.demand} onReturn={showStage}
+              otherPhases={step.lessons?.length ? [] : study.phases.flatMap((item, index) => item.lessons?.length
+                ? [{ label: item.label, links: item.lessons, demand: sceneGuide(study, variant, index, compare).demand }]
+                : [])}
               phase={guide.scope + ' · ' + step.label}
               selected={selection && (selection.layer === 'superficial' || selection.layer === 'deep') ? selection.name : undefined}
               pause={() => setPlaying(false)} />

@@ -78,17 +78,21 @@ function ForceDemand() {
   </>;
 }
 
-export function PhysiologyLessons({ links, phase, selected, pause, request, demand, onReturn }: {
+type LessonPhase = { label: string; links: LessonLink[]; demand: SceneGuide['demand'] };
+
+export function PhysiologyLessons({ links, phase, selected, pause, request, demand, onReturn, otherPhases = [] }: {
+  otherPhases?: LessonPhase[];
   onReturn?: () => void;
   demand?: SceneGuide['demand'];
   request?: LessonLink | null;
   links: LessonLink[]; phase: string; selected?: string; pause: () => void;
 }) {
-  const [lesson, setLesson] = useState<LessonLink | null>(null);
+  const [active, setActive] = useState<{ link: LessonLink; source?: LessonPhase } | null>(null);
+  const lesson = active?.link;
   useEffect(() => {
     if (request) {
       trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setLesson(request);
+      setActive({ link: request });
     }
   }, [request]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -98,18 +102,28 @@ export function PhysiologyLessons({ links, phase, selected, pause, request, dema
     if (!lesson || !dialog.current) return;
     if (!dialog.current.open) dialog.current.showModal();
     heading.current?.focus();
-  }, [lesson]);
+  }, [active]);
+  function choices(items: LessonLink[], source?: LessonPhase) {
+    return <div className="motion-controls">{items.map(link => <button key={link.id} onClick={event => {
+      trigger.current = event.currentTarget;
+      pause();
+      setActive({ link, source });
+    }}>{source && source.label + ' · '}{LESSONS[link.id]}</button>)}</div>;
+  }
   return <div className="physiology-entry">
-    {!!links.length && <>
+    {links.length ? <>
       <h3>이 단계에서 살펴볼 생리</h3>
-      <div className="motion-controls">{links.map(link => <button key={link.id} onClick={event => {
-        trigger.current = event.currentTarget;
-        pause(); setLesson(link);
-      }}>{LESSONS[link.id]}</button>)}</div>
-    </>}
+      {choices(links)}
+    </> : otherPhases.length > 0 && <details className="other-lessons" onToggle={event => {
+      if (event.currentTarget.open) pause();
+    }}>
+      <summary>다른 단계의 생리 설명</summary>
+      <p>이 단계에는 연결된 설명이 없습니다. 현재 자세를 유지한 채 다른 단계의 설명을 볼 수 있습니다.</p>
+      {otherPhases.map((source, index) => <div key={index}>{choices(source.links, source)}</div>)}
+    </details>}
     <dialog className="physiology-dialog" ref={dialog} onClose={event => {
       if (event.currentTarget.open) return;
-      setLesson(null);
+      setActive(null);
       if (event.currentTarget.returnValue === 'scene' && onReturn) onReturn();
       else trigger.current?.focus();
       event.currentTarget.returnValue = '';
@@ -117,11 +131,12 @@ export function PhysiologyLessons({ links, phase, selected, pause, request, dema
       aria-labelledby="physiology-title">
       {lesson && <>
         <h2 tabIndex={-1} ref={heading} id="physiology-title">{LESSONS[lesson.id]}</h2>
-        <p className="physiology-context">{phase}{selected ? ` · ${selected}` : ''}</p>
+        <p className="physiology-context">{active.source && '멈춘 장면 · '}{phase}{selected ? ` · ${selected}` : ''}</p>
+        {active.source && <p className="lesson-origin">설명 기준 · {active.source.label} 단계</p>}
         <p>{lesson.prompt}</p>
         {lesson.id === 'action' && <MuscleAction />}
         {lesson.id === 'sarcomere' && <Sarcomere />}
-        {lesson.id === 'demand' && <><DemandText items={demand} /><ForceDemand /></>}
+        {lesson.id === 'demand' && <><DemandText items={active.source?.demand ?? demand} /><ForceDemand /></>}
         <form method="dialog"><button value="scene">운동 장면으로 돌아가기</button></form>
       </>}
     </dialog>

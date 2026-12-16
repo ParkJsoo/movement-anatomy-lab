@@ -11,6 +11,7 @@
 .atlas-canvas canvas { display: block; }
 .atlas h2 { font-size: 19px; }
 .atlas-row { margin-block: 8px; }
+.atlas .atlas-panel > .atlas-row button { min-width: 44px; min-height: 44px; }
 .atlas-row label { min-height: 40px; display: inline-flex; align-items: center; gap: 5px; }
 .atlas-row input { width: 16px; height: 16px; accent-color: #196358; }
 .atlas select { color: inherit; background: #fff; padding: 8px; font: inherit; border: 1px solid #c4d6cd; border-radius: 6px; }
@@ -36,6 +37,16 @@
 .atlas .atlas-heading a { text-decoration: underline; }
 .atlas .atlas-link span { font-weight: 400; }
 .atlas aside h2 + p { margin-top: 8px; }
+.atlas-motions { margin-top: 20px; border-top: 1px solid #dae3db; padding-top: 16px; }
+.atlas-motions > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.atlas-motions a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px;
+  background: #e8f3ef; color: #10594e; font-weight: 650; text-decoration: none; border-radius: 8px;
+}
+.atlas-selection .atlas-motions { margin-top:12px; padding-top:12px; }
+.atlas-selection .atlas-motions a { background:#115e55; color:white; }
+.atlas-selection .atlas-motions a:hover { background:#083f36; }
+.atlas-motions a:hover { background: #d4ebe3; }
 
 .atlas .condition-panel { display: flex; flex-direction: column; word-break: keep-all; }
 

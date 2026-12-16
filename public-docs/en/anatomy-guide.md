@@ -48,7 +48,9 @@ Use **근육 깊이** (Muscle depth) to choose a region or search for a structur
 
 On the atlas or in a movement, select a structure and choose **반투명** (Translucent) to pick a structure underneath it. Choose **이 구조 숨기기** (Hide this structure) to hide it. Select it again from the list or use **개별 표시 복원** (Reset individual visibility) to restore it. Saved movement scenes retain these settings.
 
-With an [indexed catalog](anatomy-authoring.md), select a structure on the map and open an exercise under **이 구조가 보이는 운동** (Exercises showing this structure). In the exercise, select **전신에서 위치 보기** (Locate on the body map) and use the return button to revisit the paused pose. This list reflects which surfaces the model contains. Check the movement notes for muscle roles and phase-specific information.
+Select a structure on the detailed map and open a related full-body exercise to follow it. Use the top-left arrow to return to the map or list you came from.
+
+With an [indexed catalog](anatomy-authoring.md), the detailed map also offers **이 구조가 보이는 비교 장면** (Comparison scenes showing this structure). In the exercise, select **전신에서 위치 보기** (Locate on the body map) and use the return button to revisit the paused pose. This list reflects which surfaces the model contains. Check the movement notes for muscle roles and phase-specific information.
 
 ## Injury examples
 

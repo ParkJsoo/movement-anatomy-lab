@@ -76,7 +76,13 @@ export function previousVisit() {
 export function cameFrom(path: string) {
   if (!document.referrer || history.length < 2) return false;
   const ref = new URL(document.referrer);
-  return ref.origin === location.origin && ref.pathname === path;
+  return ref.origin === location.origin && (ref.pathname === path || ref.pathname === path+'/');
+}
+
+export function cameFromDirectory() {
+  if (!cameFrom('/anatomy/studies')) return false;
+  const params = new URL(document.referrer).searchParams;
+  return !['study','saved','item'].some(key=>params.has(key));
 }
 
 // Only an explicit return requests a jump to the model. Referrers omit

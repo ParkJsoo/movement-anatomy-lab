@@ -7,7 +7,7 @@ import { calfLink, calfStructure, loadCalf, type CalfPair, type Posture } from '
 import { mergeBounds } from './motion';
 import { useStudies } from './useStudies';
 import { CALF_SCENE_KEY, SCENE_KEY, validateScene, type SceneState } from './scene';
-import { previousVisit, rememberVisit } from './structureLinks';
+import { cameFromDirectory, previousVisit, rememberVisit } from './structureLinks';
 import { staticSurface } from './bodyAreas';
 import { studyPath } from './StudyDirectory';
 import { BodyHome } from './BodyHome';
@@ -168,7 +168,9 @@ export default function AnatomyApp() {
   };
   if (!entered) return <BodyHome configured={configured} enter={()=>setEntered(true)} />;
   return <div className="anatomy-app">
-    <header className="anatomy-header explorer-nav"><a href="/anatomy"><ArrowLeft size={18}/>전신으로</a></header>
+    <header className="anatomy-header explorer-nav"><a href="/anatomy"><ArrowLeft size={18}/>전신으로</a>
+      {cameFromDirectory() && <button onClick={()=>history.back()}>목록으로 돌아가기</button>}
+    </header>
     <main className="anatomy-main">
 
         <div className="anatomy-heading"><h1>종아리와 발목의 연결</h1><span className="anatomy-stage">{original && !__DEMO__ ? '이전 원본 · 오른쪽 하지' : '정적 탐색 · 오른쪽 하지'}</span></div>

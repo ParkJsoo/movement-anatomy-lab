@@ -10,7 +10,7 @@ import { depthFocus, depthGroups, depthView, type Depth } from './muscleDepth';
 import { allSolid, showSurface, validDisplay } from './surfaceDisplay';
 import { DisplayControls } from './DisplayControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { returnToStudy, cameFrom, previousVisit, rememberVisit, studiesFor } from './structureLinks';
+import { returnToStudy, cameFrom, cameFromDirectory, previousVisit, rememberVisit, studiesFor } from './structureLinks';
 import { BODY_GROUPS } from './bodyAreas';
 import { atlasPath, areas, displayName, focusFor, initialArea, validCamera, type AtlasCamera, type Area, type Surface } from './atlas';
 import { AtlasView } from './AtlasView';
@@ -18,6 +18,7 @@ import { AtlasSearchInput } from './atlasSearchInput';
 import { alternativeName } from './atlasSearch';
 import { configuredCatalog, useStudies } from './useStudies';
 import { studyPath } from './StudyDirectory';
+import { motions, motionUrl } from './motions';
 import './anatomy.css';
 import './motionStudy.css';
 import './atlas.css';
@@ -29,7 +30,9 @@ const layers = { bone: '뼈', muscle: '근육', band: '힘줄·지지띠', disc:
 export default function BodyAtlas() {
   const [topic, setTopic] = useState(() => conditionAt(new URLSearchParams(location.search).get('condition')));
   const fromMap = cameFrom(atlasPath) && !new URL(document.referrer).searchParams.has('condition');
-  const fromStudy = !topic && cameFrom(studyPath) &&
+  // Phase links use a fragment, which is absent from document.referrer.
+  const fromDirectory = cameFromDirectory() && new URLSearchParams(location.search).get('from')!=='study';
+  const fromStudy = !topic && !fromDirectory && cameFrom(studyPath) &&
     (new URLSearchParams(location.search).has('structure') || new URLSearchParams(location.search).get('from') === 'study');
   const [query, setQuery] = useState('');
   const { catalog, error, retry } = useStudies();
@@ -64,6 +67,7 @@ export default function BodyAtlas() {
     studiesFor(catalog.studies, item.id).length > 0) : undefined;
   const alternative = selected && alternativeName(selected.label);
   const region = areas.find(item => item.id === area)?.label ?? '전신';
+  const fullBody = motions.filter(motion => area === 'all' || motion.areas.includes(area));
   const structures = items.filter(item => area === 'all' || item.area === area);
   const visible = active ? new Set(active.visible.map(s => s.id)) : new Set(items.filter(item => shown.includes(item.layer) && !display.hidden.includes(item.id) && (!solo || selected?.id === item.id)).map(item => item.id));
   const studies = catalog?.studies.filter(study => (area === 'all' || study.bodyAreas?.includes(area)) &&
@@ -191,13 +195,23 @@ export default function BodyAtlas() {
     setSelected(item);
   }
 
+  const motionLinks = fullBody.length>0 && <section className="atlas-motions" aria-labelledby="atlas-motions-title">
+    <h2 id="atlas-motions-title">{area === 'all' ? '전신 운동' : region+' 관련 전신 운동'}</h2>
+    {selected && <p>선택한 구조를 따라가며 운동을 볼 수 있습니다.</p>}
+    <div>{fullBody.map(motion =>
+      <a key={motion.id} aria-label={'전신 '+motion.label} href={motionUrl(motion.id,selected?.id)} onClick={leave}>
+        {motion.label}
+      </a>)}</div>
+  </section>;
+
   return <div className="anatomy-app atlas">
     <header className="anatomy-header explorer-nav">
       <a href="/anatomy"><ArrowLeft size={18}/>전신으로</a>
+      {fromDirectory && <button onClick={()=>history.back()}>목록으로 돌아가기</button>}
       {fromStudy && <button onClick={returnToStudy}>운동으로 돌아가기</button>}
     </header>
     <main>
-      {topic ? <ConditionGuide key={topic.id} topic={topic} returnToMap={fromMap} choose={fromMap ? next => {
+      {topic ? <ConditionGuide key={topic.id} topic={topic} returnToMap={fromMap} choose={fromMap || fromDirectory ? next => {
         history.replaceState(history.state, '', '?condition=' + next.id);
         setTopic(next);
       } : undefined} /> : <>
@@ -265,16 +279,17 @@ export default function BodyAtlas() {
             {wrist && selected.side === 'right' && wristSelection(wrist,[selected.id]) &&
               <JointEntry study={wrist} url={catalog?.url} selected={selected.id}
                 onReturn={()=>document.querySelector('.atlas-canvas:not([hidden]), .atlas-still')?.scrollIntoView({block:'center'})} />}
+            {motionLinks}
             <MuscleAttachment id={selected.id} />
             {catalog && <section className="surface-exercises" aria-label="선택한 구조가 표시되는 운동">
-              <h2>이 구조가 보이는 운동</h2>
+              <h2>이 구조가 보이는 비교 장면</h2>
               {exact.length ? exact.map(({study,params,variants}) =>
                 <a key={study.id} onClick={leave} href={studyPath + '?' + params}>
                   {study.label}{variants.length === 1 && ' · ' + study.clips[variants[0]].label} →</a>)
                 : opposite ? <>
-                  <p>현재 운동에서는 {opposite.side === 'right' ? '오른쪽' : '왼쪽'} {opposite.label}만 볼 수 있습니다.</p>
+                  <p>비교 장면에서는 {opposite.side === 'right' ? '오른쪽' : '왼쪽'} {opposite.label}만 볼 수 있습니다.</p>
                   <button onClick={() => pick(opposite, true)}>{opposite.side === 'right' ? '오른쪽' : '왼쪽'} 구조 선택</button>
-                </> : <p>현재 이 구조로 바로 열 수 있는 운동이 없습니다.</p>}
+                </> : <p>이 구조로 바로 열 수 있는 비교 장면이 없습니다.</p>}
             </section>}
           </div>}
           {!active && <div className="atlas-row">
@@ -307,15 +322,16 @@ export default function BodyAtlas() {
             </select>
           </label>}
           <p>청록색은 선택한 구조입니다. 목록에는 주요 구조만 포함하며, 각 구조는 대표 부위 한 곳에 분류했습니다.</p>
+          {!selected && motionLinks}
           <ConditionLinks area={area} selected={selected?.id ?? null} leave={leave} />
           <hr />
-          <h2>{selected ? '같은 부위의 다른 운동' : '연결된 운동'}</h2>
-          {!configuredCatalog ? <p>이 환경에는 운동 카탈로그가 연결되지 않았습니다.</p> :
+          <h2>{selected ? '같은 부위의 다른 비교 장면' : '운동 비교 장면'}</h2>
+          {!configuredCatalog ? <p>비교 장면에는 별도 운동 자료가 필요합니다.</p> :
             error ? <div role="alert">{error} <button onClick={retry}>다시 불러오기</button></div> :
-            !studies ? <p role="status">운동을 확인하는 중…</p> :
+            !studies ? <p role="status">비교 장면을 확인하는 중…</p> :
             studies.length ? studies.map(study => <a className="atlas-link" key={study.id} onClick={leave}
               href={studyPath+'?study='+encodeURIComponent(study.id)}>{study.label} 비교 →</a>) :
-            <p>{selected ? '같은 부위의 다른 운동이 없습니다.' : '이 부위에 연결된 운동 장면이 없습니다.'}</p>}
+            <p>{selected ? '같은 부위의 다른 비교 장면이 없습니다.' : '이 부위에 연결된 비교 장면이 없습니다.'}</p>}
         </aside>
       </div>
       </>}

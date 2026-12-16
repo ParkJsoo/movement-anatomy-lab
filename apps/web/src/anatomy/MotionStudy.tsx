@@ -8,7 +8,7 @@ import { JointEntry } from './ElbowEntry';
 import { supportsElbow } from './elbowPose';
 import { useStudyClips } from './useStudyClips';
 import { allSolid, showSurface } from './surfaceDisplay';
-import { takeStudyReturn, selectionOnMap, linkedSelection, linkedTarget, rememberVisit, previousVisit, cameFrom } from './structureLinks';
+import { takeStudyReturn, selectionOnMap, linkedSelection, linkedTarget, rememberVisit, previousVisit, cameFrom, cameFromDirectory } from './structureLinks';
 import { atlasPath } from './atlas';
 import { ArrowLeft, Maximize, Minimize, Rotate3D, MousePointer2, MoveHorizontal, Tag } from 'lucide-react';
 import { ExerciseTopics, relatedTopics } from './ExerciseTopics';
@@ -59,7 +59,8 @@ export default function MotionStudy() {
         <ArrowLeft size={18}/>전신으로
       </a>
       {cameFrom(atlasPath) && selected && <button onClick={() => { leave.current?.(); history.back(); }}>상세 지도로 돌아가기</button>}
-      <a onClick={() => leave.current?.()} href={`${studyPath}?view=exercise`}>운동 목록</a>
+      {!local && cameFromDirectory() ? <button onClick={()=>{leave.current?.();history.back();}}>목록으로 돌아가기</button>
+        : <a onClick={() => leave.current?.()} href={`${studyPath}?view=exercise`}>운동 목록</a>}
     </header>}
     <main className="anatomy-main motion-main">
       {!requested && <h1 className="directory-title">운동 탐색</h1>}

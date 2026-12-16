@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
 import { LicenseLink } from '../../LicenseLink';
 import { AtlasView } from '../AtlasView';
-import { displayName, type Surface } from '../atlas';
+import { cameFrom, cameFromDirectory } from '../structureLinks';
+import { atlasPath, displayName, type Surface } from '../atlas';
 import { findSurfaces, indexSurfaces } from '../atlasSearch';
 import { studyUrl } from '../motions';
 import { MotionHandle } from './MotionHandle';
@@ -109,10 +110,13 @@ function Session({motion,definition}:Props) {
     sheet.current?.close();
   }
   const showHints = ready && !explored && !selected;
+  const [returnLabel] = useState(()=>cameFromDirectory() ? '목록' : cameFrom(atlasPath) ? '상세 지도' : null);
   const fallback = configuredCatalog && <CatalogLink id={id} label={label}/>;
   return <main className="body-home full-body">
     <header className="fb-bar">
-      <a href="/" aria-label="전신 탐색으로"><ArrowLeft size={20}/><span>전신 탐색</span></a>
+      {returnLabel ? <button aria-label={returnLabel+(returnLabel==='목록'?'으로':'로')+' 돌아가기'} onClick={()=>history.back()}>
+        <ArrowLeft size={20}/><span>{returnLabel}</span>
+      </button> : <a href="/" aria-label="전신 탐색으로"><ArrowLeft size={20}/><span>전신 탐색</span></a>}
       <h1>{label}</h1>
       <div>
         <button aria-label="구조 찾기" title="구조 찾기" disabled={!ready} onClick={()=>show('구조 찾기')}><Search size={20}/></button>

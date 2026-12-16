@@ -38,7 +38,7 @@ export function StructurePanel({ display, change, atlasId, leave, guide, study, 
       <small>{guide.scope} · {step.label} · {MOTION_LAYERS[selection.layer]}</small>
       <h3>{selection.name}</h3>
       {atlasId && <a className="structure-map" onClick={leave}
-        href={'/anatomy/atlas?' + new URLSearchParams({structure:atlasId})}>전신에서 위치 보기 →</a>}
+        href={'/anatomy/atlas?' + new URLSearchParams({structure:atlasId,from:'study'})}>전신에서 위치 보기 →</a>}
       {note ? <StructureText guide={guide} /> : alternatives.length ? <>
         <p>이 구조의 설명이 있는 구간으로 이동하세요.</p>
         <div className="motion-controls">{alternatives.map(i => <button key={i}

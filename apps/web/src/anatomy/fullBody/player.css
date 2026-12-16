@@ -22,8 +22,9 @@
 .fb-player button:hover { background:#ffffff24; }
 .fb-player button:focus-visible,.fb-track input:focus-visible { outline-color:white; }
 .fb-track { flex:1; margin-inline:10px; position:relative; display:flex; height:54px; }
-.fb-track input { accent-color:#c0f3e4; height:30px; margin:0; cursor:pointer; z-index:1; }
-.fb-track button { position:absolute; padding:0 10px; min-height:25px; font-size:12px; bottom:0; transform:translateX(-50%); }
+.fb-track:has(button) { height:64px; }
+.fb-track input { accent-color:#c0f3e4; height:32px; margin:0; cursor:pointer; z-index:1; }
+.fb-track button { position:absolute; padding:0 10px; min-height:32px; font-size:13px; bottom:0; transform:translateX(-50%); }
 .fb-picked { border-radius:24px; padding-left:16px; background:white; max-width:100%; gap:5px; }
 .fb-picked button { color:var(--pine); flex:none; }
 .fb-picked strong { min-width:0; overflow-wrap:anywhere; }

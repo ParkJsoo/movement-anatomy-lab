@@ -229,7 +229,7 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
     const parent = room.current;
     if (parent?.classList.contains('expanded')) {
       const header = parent.querySelector('.room-heading');
-      if (header) parent.scrollTop -= Math.ceil(header.getBoundingClientRect().height);
+      if (header && getComputedStyle(header).position === 'sticky') parent.scrollTop -= Math.ceil(header.getBoundingClientRect().height);
     }
   }
   useEffect(() => {
@@ -567,11 +567,7 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
             })}
           </div>
           {compare && labels && selection && <p className="comparison-name">선택 · {selection.name}</p>}
-          {reading ? <aside className="comparison-reading" aria-label="비교 질문 해설" role="status">
-            <strong>{reading.prompt}</strong>
-            <p>{reading.observation}</p>
-            <p>{reading.limit}</p>
-          </aside> : <div className="gesture-key">
+          {!reading && <div className="gesture-key">
             <span><MousePointer2/>눌러서 선택</span>
             <span><Rotate3D/>끌어서 회전</span>
             <span><MoveHorizontal/>막대로 자세 조절</span>
@@ -599,6 +595,11 @@ function StudyPlayer({ study, wrist, url, clips: initialClips, initial, current,
               steps={study.phases.map((item,i)=>({label:item.label,frame:starts[i]}))}
               ready={shown.every(index => paneReady[index])}
               comparing={compare} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />
+            {reading && <aside className="comparison-reading" aria-label="비교 질문 해설" role="status">
+              <strong>{reading.prompt}</strong>
+              <p>{reading.observation}</p>
+              <p>{reading.limit}</p>
+            </aside>}
           </div>
           {shown.some(index => clips[index]?.supportReference) && !isolated &&
             <p className="support-reference">갈색 선은 시작할 때 뒤꿈치와 앞발의 바닥 위치를 잇습니다. 발 압력은 표시하지 않습니다.</p>}

@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
 
 interface Props {
@@ -73,8 +74,8 @@ export function MotionPlayback({ frame, frameCount, fps, phase, steps, comparing
         if (!playing && frame === last) setFrame(0);
         setPlaying(!playing);
       }}>{playing ? '정지' : '재생'}</button>
-      <button className="motion-nudge" aria-label="이전 프레임" onClick={() => seek(frame - 1)} disabled={frame === 0}>‹<span> 이전 프레임</span></button>
-      <button className="motion-nudge" aria-label="다음 프레임" onClick={() => seek(frame + 1)} disabled={frame === last}><span>다음 프레임 </span>›</button>
+      <button className="motion-nudge" aria-label="이전 프레임" onClick={() => seek(frame - 1)} disabled={frame === 0}><ChevronLeft size={20} aria-hidden="true"/><span>이전 프레임</span></button>
+      <button className="motion-nudge" aria-label="다음 프레임" onClick={() => seek(frame + 1)} disabled={frame === last}><span>다음 프레임</span><ChevronRight size={20} aria-hidden="true"/></button>
       {steps && <label className="phase-jump">단계 이동
         <select aria-label="단계 이동" value={steps.some(step=>step.frame===frame) ? frame : ''}
           onKeyDown={event => {

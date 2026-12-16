@@ -61,7 +61,7 @@
   .motion-view { scroll-margin-top: 68px; }
   .motion-playback .motion-scrub { flex-basis: 138px; font-size: 12px; }
   .motion-nudge span { display: none; }
-  .motion-controls .motion-nudge { padding: 0; min-width: 44px; font-size: 22px; }
+  .motion-controls .motion-nudge { padding: 0; min-width: 44px; }
   .motion-viewers.comparing, .motion-details { grid-template-columns: 1fr; }
   .motion-view .anatomy-canvas { height: 340px; }
   .motion-controls button { min-height: 44px; }
@@ -71,8 +71,6 @@
 .favorites, .room-actions, .room-actions button, .favorites button, .favorite-list header { display:flex; align-items:center; gap:7px; }
 .favorites { position:relative; }
 .favorites button, .room-actions button { min-height:42px; font-size:14px; white-space:nowrap; }
-.favorites .save-scene { color:white; background:#174c41; border-color:#174c41; }
-.anatomy-app .save-scene:hover:not(:disabled) { color:white; background:#103c33; }
 .save-result { position:absolute; top:calc(100% + 5px); right:0; z-index:4; padding:10px 14px; width:max-content; max-width:min(82vw,300px); background:#163e36; color:white; font-size:14px; border-radius:10px; box-shadow:0 4px 14px #112a2124; }
 .favorite-list { margin:auto; width:min(540px,94vw); padding:0 20px 20px; border:0; border-radius:16px; color:#173f36; max-height:85dvh; overscroll-behavior:contain; overflow-wrap:anywhere; }
 .favorite-list::backdrop { background:#0f252499; }
@@ -124,3 +122,5 @@
 .muscle-attachment dd { margin:0; word-break:keep-all; overflow-wrap:anywhere; }
 .anatomy-app .muscle-attachment p { margin: 6px 0; font-size:13px; line-height:1.55; color:#52655d; }
 .muscle-attachment a { display:inline-block; min-height:44px; padding-block:10px; text-decoration:underline; }
+
+.motion-playback .motion-nudge { display:flex; align-items:center; justify-content:center; gap:3px; min-height:44px; }

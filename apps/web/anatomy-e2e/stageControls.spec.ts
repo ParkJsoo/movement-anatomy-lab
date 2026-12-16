@@ -103,3 +103,45 @@ test('터치 화면에서 저장 안내가 조건을 가리지 않고 회전해�
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+for (const [name, url, canvas] of [
+  ['스쿼트', '/anatomy/studies?study=squat', '.motion-view .anatomy-canvas'],
+  ['테니스엘보', '/anatomy/atlas?condition=tennis', '.guide-surface .atlas-canvas'],
+]) {
+  test(name + ' 가로 화면에서 모형을 보며 비교와 프레임 이동을 할 수 있다', async ({ page }) => {
+    test.skip(name === '스쿼트' && !process.env.ANATOMY_GUIDES_TEST, '스쿼트 자료 필요');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(url);
+    const button = (label: string) => page.getByRole('button', { name: label, exact: true });
+    const slider = page.getByRole('slider', { name: '재생 위치' });
+    const model = page.locator(canvas + '[data-ready=true]');
+    await model.first().waitFor();
+    for (const compare of [false, true]) {
+      if (compare) {
+        await button(name === '스쿼트' ? '두 조건 비교' : '정상과 비교').click();
+        await expect(model).toHaveCount(name === '스쿼트' ? 2 : 1);
+      }
+      await model.first().evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      await expect(model.last()).toBeInViewport({ ratio: 0.99 });
+      await expect(slider).toBeInViewport({ ratio: 1 });
+      const start = Number(await slider.inputValue());
+      const direction = start === 0 ? 1 : -1;
+      await button(direction === 1 ? '다음 프레임' : '이전 프레임').click();
+      await expect(slider).toHaveValue(String(start + direction));
+      await button(direction === 1 ? '이전 프레임' : '다음 프레임').click();
+      await expect(slider).toHaveValue(String(start));
+    }
+  });
+}
+
+test('가로 전체화면에서 비교 질문으로 이동하면 모형과 재생 막대가 함께 보인다', async ({ page }) => {
+  test.skip(!process.env.ANATOMY_GUIDES_TEST, '스쿼트 자료 필요');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/anatomy/studies?study=squat');
+  await page.locator('.motion-view [data-ready=true]').waitFor();
+  for (const name of ['전체화면', '골반 높이']) await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
+  await expect(page.locator('.motion-viewers')).toBeInViewport({ ratio: .99 });
+  await expect(page.getByRole('slider', { name: '재생 위치' })).toBeInViewport({ ratio: 1 });
+});

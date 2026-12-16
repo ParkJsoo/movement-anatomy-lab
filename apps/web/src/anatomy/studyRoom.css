@@ -61,7 +61,6 @@ body:has(.topic-modal[open]) { overflow:hidden; }
   .room-heading p { font-size:12px; }
   .room-stage { padding:8px; }
   .room-stage .motion-controls button { font-size:13px; padding:6px 9px; }
-  .room-stage .motion-nudge { font-size:19px; }
   .room-stage .anatomy-canvas { height:clamp(280px,38svh,430px); }
   .room-stage .comparing { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
   .room-stage .comparing h2 { font-size:14px; padding:8px 4px 0; }
@@ -267,7 +266,7 @@ body:has(.study-room.expanded), body:has(.favorite-list[open]) { overflow:hidden
 .comparison-questions strong { margin-right:4px; }
 .comparison-questions button { padding:6px 12px; background:#f1f7f4; color:var(--ink); border:1px solid var(--edge); border-radius:10px; font:inherit; font-weight:600; }
 .comparison-questions button:hover { background:#dfeee6; }
-.comparison-reading { margin:10px 0 0; padding:10px 14px; background:#eff7f3; border-radius:10px; font-size:14px; line-height:1.5; }
+.comparison-reading { order:4; margin:0; padding:10px 14px; background:#eff7f3; border-radius:10px; font-size:14px; line-height:1.5; }
 .comparison-reading strong { color:var(--ink); font-size:15px; }
 .comparison-reading p { margin:3px 0 0; }
 .comparison-reading p:last-child { color:#50645b; }
@@ -291,4 +290,16 @@ body:has(.study-room.expanded), body:has(.favorite-list[open]) { overflow:hidden
     .gesture-key { order:1; }
     .motion-viewers:not(.comparing) .anatomy-canvas { height:clamp(170px,28svh,190px); }
   }
+}
+
+@media (min-width:560px) and (max-height:530px) {
+  .study-room .room-heading { margin:6px 0; }
+  .expanded .room-heading { position:static; }
+  .study-room .room-stage .anatomy-canvas { height:clamp(160px, 100svh - 175px, 330px); }
+  .room-transport { margin:4px 0; gap:4px; }
+  .room-stage .motion-view > p { padding:4px 8px; }
+  .room-transport .motion-playback { order:5; }
+  .room-transport .motion-nudge span { display:none; }
+  .room-transport .motion-nudge { min-width:44px; padding:0; }
+  .room-transport .motion-scrub { flex-basis:140px; }
 }

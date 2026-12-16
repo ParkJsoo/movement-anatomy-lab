@@ -16,7 +16,8 @@ test('검색한 데드리프트에서 바벨을 들어 올리고 허벅지 뒤�
   await expect(slider).toHaveValue('0',{timeout:15000});
   for (const [width,height] of (isMobile ? [[390,844]] : [[1440,960],[820,1080]])) {
     await page.setViewportSize({width,height});
-    await expect(handle).toBeVisible();
+    // 화면 크기가 바뀐 직후에는 손잡이가 보인 뒤에도 투영 위치가 달라질 수 있다.
+    await handle.click({trial:true});
     await expect.poll(async()=>Math.abs((await handle.boundingBox())!.x+22-width/2)).toBeLessThan(width*.1);
     const box = await dragBar(handle,isMobile,-65);
     await expect.poll(async()=>Math.abs((await handle.boundingBox())!.y-box.y+65)).toBeLessThan(3);
@@ -40,8 +41,11 @@ test('검색한 데드리프트에서 바벨을 들어 올리고 허벅지 뒤�
   await button('주변 복원').click();
   await button('전신').click();
   await expect(handle).toBeVisible();
+  await expect(slider).toHaveValue('1000');
   await button('재생').click();
-  await expect(slider).not.toHaveValue('1000');
+  await expect(button('일시정지')).toBeVisible();
+  // 소프트웨어 렌더링에서는 전신 복귀 후 첫 두 프레임까지 시간이 걸린다.
+  await expect(slider).not.toHaveValue('1000',{timeout:15000});
   await button('일시정지').click();
   await button('처음 자세').click();
   await expect(slider).toHaveValue('0');

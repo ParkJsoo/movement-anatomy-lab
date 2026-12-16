@@ -170,13 +170,16 @@ test('확대해도 골반에서 직접 끌고 화면 밖으로 나간 뒤 다시
 });
 
 test('전신 스쿼트에서 3D 복구 후 컨트롤을 다시 쓸 수 있다',async ({page})=>{
+  test.slow(); // 초기 3D 실패와 복구 후 모델 로딩을 한 테스트에서 검증한다.
   await page.addInitScript(()=>{
     const getContext = HTMLCanvasElement.prototype.getContext;
     window.addEventListener('restore',()=>{ HTMLCanvasElement.prototype.getContext = getContext; });
     HTMLCanvasElement.prototype.getContext = (()=>null) as typeof getContext;
   });
   await page.goto('/?motion=squat');
-  await page.getByText('3D 복구').click();
+  const recovery = page.getByText('3D 복구', {exact:true});
+  await expect(recovery).toBeVisible({timeout:15000});
+  await recovery.click();
   await expect(page.getByLabel('스쿼트 재생 위치')).toHaveCount(0);
   await page.locator('.body-stage').dispatchEvent('wheel',{deltaY:100});
   await page.evaluate(()=>window.dispatchEvent(new Event('restore')));

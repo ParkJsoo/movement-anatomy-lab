@@ -1,4 +1,5 @@
-import { Box3, MathUtils, Matrix4, Mesh, Vector3 } from 'three';
+import { MathUtils, Matrix4, Mesh, Vector3 } from 'three';
+import { bindSurface } from './fullBody/bindSurface';
 import type { Surface } from './atlas';
 
 // Local metres in the two pinned atlas GLBs. Display pivots fitted to their
@@ -75,9 +76,9 @@ const pivots = {foot:ankle,leg:knee,pelvis:hip,upper:shoulder,lower:elbow,chin:n
 
 // Each point is rotated around a *shared* pivot. Blending the angle at the
 // joint instead of averaging endpoint coordinates preserves the bend radius.
-function bindPoint(part:Part, p:Vector3, add:(
+function bindPoint<T>(part:Part, p:Vector3, add:(
   joint:Joint, a:Angle|null, b?:Angle, weight?:number, splay?:number, anchor?:Anchor
-)=>void) {
+)=>T):T {
   const {area,layer,label} = part;
   const {y,z} = p;
   const x = Math.abs(p.x);
@@ -218,28 +219,14 @@ function muscleShape(label:string,side:number,p:Vector3) {
 function bindMesh(mesh:Mesh, palette:Palette) {
   const part = mesh.userData as Part;
   const side = part.side==='right' ? -1 : 1;
-  const geometry = mesh.geometry;
-  const pos = geometry.getAttribute('position');
-  if (!geometry.hasAttribute('normal')) geometry.computeVertexNormals();
-  const normal = geometry.getAttribute('normal');
-  const point = new Vector3();
   const rigid = part.layer==='bone' || part.layer==='disc';
-  if (rigid) geometry.computeBoundingSphere();
-  // Cache a few angular samples per joint. Interpolating adjacent samples
-  // keeps even very short edges continuous without one matrix per vertex.
-  type Blend = {start:Matrix4; end:Matrix4; indices:number[]; amounts:number[]};
-  const groups = new Map<Matrix4,Blend>();
   const lift = part.label.startsWith('어깨세모근');
-  const offsets:Vector3[] = [];
   const steps = 32;
-  for (let i=0; i<(rigid ? 1 : pos.count); i++) {
-    if (rigid) point.copy(geometry.boundingSphere!.center);
-    else point.fromBufferAttribute(pos,i);
-    if (!rigid && (part.area==='hip' || part.area==='thigh')) {
-      const delta = muscleShape(part.label,side,point);
-      if (delta) offsets.push(delta);
-    }
-    bindPoint(part,point,(joint,a,b,w=0,s=0,anchor)=>{
+  const update = bindSurface(mesh,{
+    rigid,
+    offset: part.area==='hip' || part.area==='thigh' ? point=>muscleShape(part.label,side,point) : undefined,
+    sample:point=>bindPoint(part,point,(joint,a,b,w=0,s=0,anchor)=>{
+      // Adjacent angular samples share matrices across meshes and vertices.
       function sample(weight:number) {
         const splay = joint==='foot' && b==='shin' ? weight
           : joint==='pelvis' && b==='trunk' ? 1-weight : s;
@@ -254,51 +241,11 @@ function bindMesh(mesh:Mesh, palette:Palette) {
       const t = w*steps;
       const lower = rigid ? t : Math.floor(t);
       const start = sample(lower/steps);
-      let group = groups.get(start);
-      if (!group) {
-        group = {start,end:rigid ? start : sample(Math.min(1,(lower+1)/steps)),indices:[],amounts:[]};
-        groups.set(start,group);
-      }
-      group.indices.push(i);
-      group.amounts.push(t-lower);
-    });
-  }
-  mesh.matrixAutoUpdate = false;
-  if (groups.size===1) {
-    const [group] = groups.values();
-    if (group.amounts.every(w=>w===0)) return () => {
-      mesh.matrix.copy(group.start);
-      mesh.matrixWorldNeedsUpdate = true;
-    };
-  }
-  // Keep both raycast bounds in the current pose, including while paused.
-  const bounds = geometry.boundingBox = new Box3();
-  geometry.computeBoundingSphere();
-  const rest = pos.clone(), normals = normal.clone(), other = new Vector3();
-  return (depth:number) => {
-    // The gluteal surface starts stretching early during the hip bend.
-    const shape = part.label==='큰볼기근' ? depth*(1+.5*(1-depth)) : depth;
-    bounds.makeEmpty();
-    for (const group of groups.values()) {
-      for (let j=0; j<group.indices.length; j++) {
-        const i = group.indices[j], w = group.amounts[j];
-        point.fromBufferAttribute(rest,i);
-        if (offsets.length) point.addScaledVector(offsets[i],shape);
-        if (w) other.copy(point).applyMatrix4(group.end);
-        point.applyMatrix4(group.start);
-        if (w) point.lerp(other,w);
-        pos.setXYZ(i,point.x,point.y,point.z);
-        bounds.expandByPoint(point);
-        if (!offsets.length) {
-          point.fromBufferAttribute(normals,i).transformDirection(group.start);
-          normal.setXYZ(i,point.x,point.y,point.z);
-        }
-      }
-    }
-    if (offsets.length) geometry.computeVertexNormals();
-    pos.needsUpdate = normal.needsUpdate = true;
-    bounds.expandByScalar(1e-6).getBoundingSphere(geometry.boundingSphere!);
-  };
+      return rigid ? {start} : {start,end:sample(Math.min(1,(lower+1)/steps)),mix:t-lower};
+    }),
+  });
+  // The gluteal surface starts stretching early during the hip bend.
+  return (depth:number)=>update(part.label==='큰볼기근' ? depth*(1+.5*(1-depth)) : depth);
 }
 
 export function bindSquat(meshes:Mesh[]) {

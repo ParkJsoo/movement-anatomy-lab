@@ -14,11 +14,12 @@ const squat = {
   widthRatio:.66,
   cue:{label:'최저점',phase:.5},
   info:[
-    '골반 고리를 위아래로 끌거나 고리에 초점을 두고 위아래 방향키로 자세를 바꾸세요. 골반이 보이지 않을 때는 아래 재생 막대를 끌어 보세요.',
+    '골반 고리를 위아래로 끌거나 고리에 초점을 두고 위아래 방향키로 자세를 바꾸세요. 구조를 따라갈 때는 왼쪽 골반 고리를 끌고, 시점을 돌리려면 빈 곳을 끌어 보세요.',
     '허벅지와 엉덩이 근육을 고르고 ‘선택만 보기’를 누르면 뼈가 돌아가는 만큼 시점을 맞춰 근육 모양을 비교할 수 있습니다.',
   ],
   control:{
     axis:'y',
+    followHandleLabel:'골반',
     label:'골반을 위아래로 끌어 스쿼트 깊이 조절',
     travel:squatTravel,
     drag:(phase,delta)=>phaseAt(dragDepth(squatDepth(phase),delta),phase),

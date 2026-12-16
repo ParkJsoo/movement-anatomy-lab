@@ -76,6 +76,7 @@ function Session({motion,definition}:Props) {
   function pick(item:Surface, closeUp=false) {
     pendingEntry.current = null;
     player.pause();
+    if (!closeUp && follow===item.id) return;
     setSolo(false);
     setReveal(closeUp);
     setChosen(item.id);

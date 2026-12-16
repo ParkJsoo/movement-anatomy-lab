@@ -9,6 +9,13 @@
 .full-body .fb-handle { visibility:hidden; position:absolute; transform:translate(-50%,-50%); border-radius:50%; width:44px; padding:0; cursor:ns-resize; touch-action:none; color:white; }
 .fb-handle svg { background:var(--pine); border:2px solid white; border-radius:50%; width:30px; height:30px; padding:3px; box-shadow:0 0 0 5px #ffffff4a,0 1px 5px #173a3050; }
 .full-body .fb-handle:hover { background:#ffffff40; }
+.fb-handle span { display:none; }
+.full-body .fb-handle[data-docked] {
+  flex-direction:column; gap:4px; height:68px; border-radius:22px;
+  background:white; box-shadow:0 2px 12px #173a3026;
+}
+.fb-handle[data-docked] span { display:block; color:var(--pine); font-size:13px; }
+.fb-handle[data-docked] svg { box-shadow:none; border:none; }
 .fb-console { margin:0 auto; flex-direction:column; width:min(580px,94%); padding:0 0 max(16px,env(safe-area-inset-bottom)); gap:8px; }
 .fb-player { width:100%; background:var(--pine); color:white; border-radius:38px; padding:4px 10px; box-shadow:0 5px 16px #174d4226; }
 .fb-player button { font-size:15px; }

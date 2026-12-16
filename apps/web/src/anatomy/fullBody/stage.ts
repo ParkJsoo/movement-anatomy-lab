@@ -86,22 +86,25 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
       if (!button || !definition.control || !rig.anchor) return;
       const view = camera.position.clone().sub(controls.target).normalize();
       const pixel = model.localToWorld(rig.anchor(view.applyQuaternion(inverse)).clone()).project(camera);
-      // Keep the full touch target on the anchor. The timeline stays available
-      // when the anchor leaves the view or another control covers it.
+      // Keep the same pointer target throughout a close-up, even when the
+      // anatomical anchor crosses the edge of the viewport during playback.
+      const docked = !!(frame.follow && definition.control.followHandleLabel);
+      button.toggleAttribute('data-docked',docked);
       const radius = button.offsetWidth/2;
-      const x = Math.max(radius,Math.min(w-radius,w*(pixel.x+1)*.5));
-      const y = Math.max(radius,Math.min(h-radius,h*(1-pixel.y)*.5));
+      const halfHeight = button.offsetHeight/2;
+      const x = docked ? radius+8 : Math.max(radius,Math.min(w-radius,w*(pixel.x+1)*.5));
+      const y = docked ? h/2 : Math.max(halfHeight,Math.min(h-halfHeight,h*(1-pixel.y)*.5));
       const stage = button.parentElement!.getBoundingClientRect();
       const overlaps = (current:HTMLElement|null)=>{
         if (!current) return false;
         const rect = current.getBoundingClientRect();
         return stage.left+x+radius>rect.left && stage.left+x-radius<rect.right &&
-          stage.top+y+radius>rect.top && stage.top+y-radius<rect.bottom;
+          stage.top+y+halfHeight>rect.top && stage.top+y-halfHeight<rect.bottom;
       };
       const covered = overlaps(notice) || frame.overlays.some(ref=>overlaps(ref.current));
       button.style.left = x+'px';
       button.style.top = y+'px';
-      const outside = Math.abs(pixel.x)>1 || Math.abs(pixel.y)>1;
+      const outside = !docked && (Math.abs(pixel.x)>1 || Math.abs(pixel.y)>1);
       button.style.visibility = frame.solo || decoration?.visible===false || outside || covered ? 'hidden' : 'visible';
       // Bound the gesture length independently of the projected position.
       const travel = definition.control.travel*1000*h*camera.zoom/(camera.top-camera.bottom);

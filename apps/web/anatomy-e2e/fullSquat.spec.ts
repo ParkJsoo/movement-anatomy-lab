@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { dragBar } from './dragBar';
 
 test.use({ reducedMotion:'reduce' });
 
@@ -72,6 +73,37 @@ test('홈 검색에서 전신 스쿼트로 들어가 자세를 끌고 뼈를 따
   await button('처음 자세').click();
   await expect(slider).toHaveValue('0');
   await expect(handle).toBeVisible();
+});
+
+test('무릎뼈를 따라가며 골반을 끌고 선택과 자세를 유지해 전신으로 돌아간다',async ({page,isMobile})=>{
+  test.slow();
+  await page.goto('/?motion=squat');
+  const button = (name:string)=>page.getByRole('button',{name,exact:true});
+  const slider = page.getByLabel('스쿼트 재생 위치');
+  const handle = page.locator('.fb-handle');
+  await button('구조 찾기').click();
+  await page.getByRole('searchbox').fill('무릎뼈');
+  await page.getByRole('button',{name:/오른쪽 무릎뼈/}).click();
+  await expect(handle.getByText('골반')).toBeVisible();
+  const start = await dragBar(handle,isMobile,70);
+  await expect(slider).not.toHaveValue('0');
+  expect(start.x).toBeLessThan(20);
+  expect(await handle.boundingBox()).toEqual(start);
+  await button('자세 되돌리기').click();
+  await expect(slider).toHaveValue('0');
+  await handle.press('ArrowDown');
+  await expect(slider).not.toHaveValue('0');
+  const pose = await slider.inputValue();
+  // The tracked kneecap stays at the center of the canvas.
+  const canvas = page.locator('.atlas-canvas canvas');
+  if (isMobile) await canvas.tap();
+  else await canvas.click();
+  await expect(handle.getByText('골반')).toBeVisible();
+  await button('전신').click();
+  await expect(handle.getByText('골반')).toBeHidden();
+  await expect(handle).toBeVisible();
+  await expect(slider).toHaveValue(pose);
+  await expect(page.locator('.fb-picked')).toContainText('오른쪽 무릎뼈');
 });
 
 test('확대해도 골반에서 직접 끌고 화면 밖으로 나간 뒤 다시 잡는다',async ({page,isMobile},info)=>{

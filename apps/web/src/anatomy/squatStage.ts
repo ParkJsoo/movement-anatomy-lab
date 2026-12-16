@@ -6,6 +6,7 @@ export interface SquatFrame {
   depth:number;
   follow:string|null;
   handle:{current:HTMLButtonElement|null};
+  overlays:{current:HTMLElement|null}[];
   opacity:number;
   reveal:boolean;
   solo:boolean;
@@ -40,7 +41,6 @@ export function squatStage(scene:Scene, model:Group, meshes:Mesh[], camera:Ortho
   let pose = squatPose(0);
   let hip = new Vector3();
   let reference:number|undefined;
-  const top = squatPose(0).pelvis.y*1000;
   let last:string|null = null;
   const tracked = new Vector3();
   return {
@@ -89,26 +89,32 @@ export function squatStage(scene:Scene, model:Group, meshes:Mesh[], camera:Ortho
       }
       last = frame.follow;
     },
-    place(frame:SquatFrame,w:number,h:number) {
+    place(frame:SquatFrame,w:number,h:number,notice:HTMLElement|null=null) {
       const button = frame.handle.current;
       if (!button) return;
       const pixel = hip.clone();
       pixel.x *= Math.tanh((camera.position.x-controls.target.x)/600);
       pixel.project(camera);
-      let x = w*(pixel.x+1)*.5, y = h*(1-pixel.y)*.5;
-      let travel = squatTravel*1000*h*camera.zoom/(camera.top-camera.bottom);
-      // In a close-up or a top view, the projected hip can be outside the
-      // viewport or even travel upwards. Keep a vertical control at the edge.
-      const outside = x<22 || x>w-22 || y<22 || y>h-22;
-      if (outside || frame.follow || camera.zoom>1 || Math.abs(camera.matrixWorld.elements[5])<.96) {
-        travel = Math.min(220,h*.42);
-        x = 32;
-        y = h*.5 + ((top-hip.y)/(1000*squatTravel)-.5)*travel;
-      }
+      // Keep the full touch target on the hip. The timeline stays available
+      // when the hip leaves the view or another control covers it.
+      const radius = button.offsetWidth/2;
+      const x = Math.max(radius,Math.min(w-radius,w*(pixel.x+1)*.5));
+      const y = Math.max(radius,Math.min(h-radius,h*(1-pixel.y)*.5));
+      const stage = button.parentElement!.getBoundingClientRect();
+      const overlaps = (current:HTMLElement|null)=>{
+        if (!current) return false;
+        const rect = current.getBoundingClientRect();
+        return stage.left+x+radius>rect.left && stage.left+x-radius<rect.right &&
+          stage.top+y+radius>rect.top && stage.top+y-radius<rect.bottom;
+      };
+      const covered = overlaps(notice) || frame.overlays.some(ref=>overlaps(ref.current));
       button.style.left = x+'px';
       button.style.top = y+'px';
-      button.style.visibility = x<22 || x>w-22 || y<22 || y>h-22 ? 'hidden':'visible';
-      button.dataset.travel = String(travel);
+      const outside = Math.abs(pixel.x)>1 || Math.abs(pixel.y)>1;
+      button.style.visibility = frame.solo || outside || covered ? 'hidden' : 'visible';
+      // Bound the gesture length independently of the projected position.
+      const travel = squatTravel*1000*h*camera.zoom/(camera.top-camera.bottom);
+      button.dataset.travel = String(Math.min(travel,h*.42));
     },
     dispose() { shadow.geometry.dispose(); shadow.material.dispose(); },
   };

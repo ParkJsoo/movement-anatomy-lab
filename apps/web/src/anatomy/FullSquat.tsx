@@ -47,6 +47,8 @@ export default function FullSquat() {
   const [undo,setUndo] = useState<number>();
   const sheet = useRef<HTMLDialogElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const picked = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag|null>(null);
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const results = useMemo(()=>query.trim()?findSurfaces(index,query):index,[index,query]);
@@ -147,10 +149,15 @@ export default function FullSquat() {
           setChosen(structure.id);
           setFollow(structure.id);
           setReveal(true);
-        } else if (!next.some(s=>s.id===chosen)) { setChosen(null); setFollow(null); setReveal(false); }
+        } else if (!next.some(s=>s.id===chosen)) {
+          setChosen(null);
+          setFollow(null);
+          setReveal(false);
+          setSolo(false);
+        }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        squat={{depth:squatDepth(player.phase),follow,handle,opacity,reveal,solo}}/>
+        squat={{depth:squatDepth(player.phase),follow,handle,overlays:[actions,picked],opacity,reveal,solo}}/>
       {ready && <>
         <button className="squat-handle" aria-label="골반을 위아래로 끌어 스쿼트 깊이 조절" ref={handle}
           title="위아래로 끌거나 방향키로 자세 조절"
@@ -186,7 +193,7 @@ export default function FullSquat() {
           }}>
           <ChevronsUpDown size={19}/>
         </button>
-        <div className="squat-actions">
+        <div className="squat-actions" ref={actions}>
           <button title="표시층" aria-label="표시층" onClick={()=>show('표시층')}><Layers size={20}/></button>
           <button title="확대" aria-label="확대" onClick={()=>setZoom(z=>z+1)}><Plus size={20}/></button>
           <button title="축소" aria-label="축소" onClick={()=>setZoom(z=>z-1)}><Minus size={20}/></button>
@@ -197,7 +204,7 @@ export default function FullSquat() {
     </div>
     {status==='failed' && fallback}
     {ready && <div className="squat-console">
-      {selected && <div className="squat-picked">
+      {selected && <div className="squat-picked" ref={picked}>
         <strong>{displayName(selected)}</strong>
         <button onClick={()=>follow ? resetView():setFollow(selected.id)}>{follow?'전신':'따라가기'}</button>
         <button aria-pressed={solo} onClick={()=>isolate(selected)}>{solo?'주변 복원':'선택만 보기'}</button>
@@ -232,7 +239,7 @@ export default function FullSquat() {
         <p>선택한 근육은 불투명하게 유지됩니다.</p>
       </>}
       {panel==='모형 정보' && <>
-        <p>골반의 고리를 위아래로 끌면 전신이 스쿼트 경로를 따라 움직입니다. 확대하거나 위에서 볼 때는 화면 왼쪽의 고리를 끌어 보세요. 고리에 초점을 두고 위아래 방향키를 사용해도 됩니다.</p>
+        <p>골반 고리를 위아래로 끌거나 고리에 초점을 두고 위아래 방향키로 자세를 바꾸세요. 골반이 보이지 않을 때는 아래 재생 막대를 끌어 보세요.</p>
         <p>허벅지와 엉덩이 근육을 고르고 ‘선택만 보기’를 누르면 뼈가 돌아가는 만큼 시점을 맞춰 근육 모양을 비교할 수 있습니다.</p>
         <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.</p>
         <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 전신 지도의 자세와 표면을 실시간으로 변형했습니다.</p>

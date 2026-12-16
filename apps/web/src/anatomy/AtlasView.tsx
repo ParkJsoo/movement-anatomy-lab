@@ -41,6 +41,7 @@ const tint = { disc: 0x719ebd, muscle: 0xb6665c, bone: 0xe3d4bc, band: 0xe8bf75 
 
 export function AtlasView(props: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const notice = useRef<HTMLParagraphElement>(null);
   const latest = useRef(props);
   latest.current = props;
   const update = useRef<(() => void) | null>(null);
@@ -199,7 +200,7 @@ export function AtlasView(props: Props) {
             renderer.setViewport(0,0,w,h);
             paint(change,'full');
           }
-          if (squat && latest.current.squat) squat.place(latest.current.squat,w,h);
+          if (squat && latest.current.squat) squat.place(latest.current.squat,w,h,notice.current);
         });
       };
       let focus: Focus | undefined;
@@ -372,7 +373,7 @@ export function AtlasView(props: Props) {
   }, [attempt]);
   useEffect(() => { update.current?.(); }, [props.squat,props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust,props.zoomStep,props.paused]);
   return <>
-    {incomplete && status === 'ready' && <p role="alert">추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
+    {incomplete && status === 'ready' && <p role="alert" ref={notice}>추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
       <button onClick={retry}>다시 시도</button></p>}
     <div className="atlas-stage">
       <div ref={host} hidden={!!failure} className="atlas-canvas" data-ready={status === 'ready'} />

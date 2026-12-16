@@ -4,8 +4,11 @@ import { defineConfig, devices } from '@playwright/test';
 // Servers are started explicitly and never replaced by the tests.
 export default defineConfig({
   testDir: './anatomy-e2e', fullyParallel: false,
+  // CI에서는 SwiftShader가 큰 화면 두 개를 동시에 그리며 CPU와 메모리를 다투지 않도록 한다.
+  workers: process.env.CI ? 1 : undefined,
   use: {
-    baseURL: process.env.WEB_URL ?? 'http://127.0.0.1:5173', trace: 'retain-on-failure',
+    baseURL: process.env.WEB_URL ?? 'http://127.0.0.1:5173',
+    trace: { mode: 'retain-on-failure', screenshots: !process.env.CI },
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   outputDir: '.cache/anatomy-results',

@@ -9,7 +9,7 @@ import { bindSurface } from './bindSurface';
 import { motionStage } from './stage';
 import type { MotionDefinition } from './types';
 
-async function atlas() {
+async function atlas(def?:MotionDefinition) {
   const model = new Group(), meshes:Mesh[] = [];
   model.scale.setScalar(1000);
   for (const file of ['body','body-extra']) {
@@ -18,6 +18,8 @@ async function atlas() {
     scene.traverse(m=>{ if (m instanceof Mesh) meshes.push(m); });
     model.add(scene);
   }
+  def?.addSurfaces?.(model);
+  for (const child of model.children) if (child instanceof Mesh) meshes.push(child);
   return {model,meshes};
 }
 
@@ -35,7 +37,7 @@ it.each(motions)('$id 등록 정보, 조작 범위와 실제 모델의 반복 �
   expect([focus.span,def.widthRatio,def.durationMs].every(positive)).toBe(true);
   const unit = (n:number)=>n>=0 && n<=1;
   if (def.cue) expect(unit(def.cue.phase)).toBe(true);
-  const {meshes} = await atlas();
+  const {meshes} = await atlas(def);
   const rig = def.bind(meshes);
   rig.apply(0);
   const start = meshes.map(m=>({matrix:m.matrix.clone(),vertices:m.geometry.getAttribute('position').array.slice()}));

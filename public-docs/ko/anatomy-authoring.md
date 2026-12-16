@@ -127,6 +127,8 @@ python3 scripts/fit-squat-surface.py deep /path/to/deep deep.npy
 
 [벤치프레스](../../apps/web/src/anatomy/fullBody/benchPress.ts)는 같은 재생기, 다리 리그와 데드리프트의 손가락 정렬·바벨·높이 조작을 사용합니다. 누운 자세는 `placement`에 장면 원점(mm)과 회전 쿼터니언을 지정합니다. 관절·근육 변형과 `anchor`는 모형 좌표를 유지하고, 기구는 장면 좌표로 배치합니다. `followDirection(mesh)`은 구조를 처음 따라갈 때 모형에서 카메라를 향하는 방향을 정합니다. 기구가 근접 시야를 가리면 `hideEquipmentOnFollow`로 기구와 고리를 함께 숨길 수 있습니다.
 
+[철봉 동작](../../apps/web/src/anatomy/fullBody/hanging.ts)은 양손 중점을 고정하고 매 프레임 `placement.origin`을 갱신합니다. `addSurfaces`에서 해당 운동에만 쓰는 표면을 추가하면 지도와 함께 선택·추적·해제됩니다. 기본 지도 파일은 그대로 유지합니다.
+
 1. [MotionDefinition](../../apps/web/src/anatomy/fullBody/types.ts)을 구현한 모듈을 만듭니다. 한 주기의 길이 `durationMs`, 초기 카메라 `initialFocus`, 화면 폭에 따른 구도 `widthRatio`, 조작법과 모형의 한계 `info`를 지정합니다. 대표 자세 `cue`는 생략할 수 있습니다.
 2. `bind(meshes)`에서 장면별 상태를 한 번 준비합니다. `apply(phase)`는 0부터 1 사이의 어느 시점으로 이동해도 같은 자세를 재현해야 합니다. 0과 1은 동일한 자세입니다. [bindSurface](../../apps/web/src/anatomy/fullBody/bindSurface.ts)를 쓰면 뼈에 강체 변환을 적용하고, 근육의 정점마다 두 변환을 섞거나 모양을 바꿀 수 있습니다. 행렬은 같은 객체를 갱신합니다. 모형 내부 좌표와 고리 이동 거리는 m, 카메라와 장면 좌표는 mm 단위입니다.
 3. 직접 조작하려면 `control`과 `anchor(view)`를 함께 제공합니다. 가로 또는 세로로 끈 거리와 방향키 입력을 재생 위치로 바꿉니다. 선택한 구조의 회전을 상쇄하려면 `orientation(mesh)`에서 기준 뼈의 현재 회전을 쿼터니언으로 반환합니다. 추가한 장면 자원은 `dispose()`에서 해제합니다.

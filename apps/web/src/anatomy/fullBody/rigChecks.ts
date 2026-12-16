@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { Mesh, Vector3 } from 'three';
+import { Box3, Mesh, Ray, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect } from 'vitest';
+import type { ArmPose } from './armChain';
 
 export async function atlasMeshes() {
   const meshes:Mesh[] = [];
@@ -84,5 +85,49 @@ export function checkAttachments(meshes:Mesh[],side:number,t:number) {
   for (const [a,b,r1,r2,l1,l2] of links) {
     const gap = vertex(a,side<0?r1:l1).distanceTo(vertex(b,side<0?r2:l2));
     expect(gap,a+'–'+b+' at '+t).toBeLessThan(.003);
+  }
+}
+
+// A shared anatomical pivot alone cannot rule out a bone cutting through
+// its neighbour. Cast each edge in the other mesh's local coordinates.
+function crosses(source:Mesh,target:Mesh) {
+  const relative = target.matrix.clone().invert().multiply(source.matrix);
+  const vertices = source.geometry.getAttribute('position');
+  const points = Array.from({length:vertices.count},(_,i)=>new Vector3().fromBufferAttribute(vertices,i).applyMatrix4(relative));
+  const indices = source.geometry.index!.array;
+  const positions = target.geometry.getAttribute('position'), faces = target.geometry.index!.array;
+  const other = Array.from({length:positions.count},(_,i)=>new Vector3().fromBufferAttribute(positions,i));
+  const box = new Box3(), ray = new Ray(), hit = new Vector3();
+  for (let i=0;i<indices.length;i+=3) for (let j=0;j<3;j++) {
+    const from = indices[i+j], to = indices[i+(j+1)%3];
+    if (from>=to) continue;
+    const a = points[from], b = points[to];
+    if (!box.set(a,a).expandByPoint(b).intersectsBox(target.geometry.boundingBox!)) continue;
+    ray.origin.copy(a);
+    ray.direction.subVectors(b,a).normalize();
+    for (let k=0;k<faces.length;k+=3) {
+      if (ray.intersectTriangle(other[faces[k]],other[faces[k+1]],other[faces[k+2]],false,hit) &&
+        hit.distanceToSquared(a)<=b.distanceToSquared(a)) return true;
+    }
+  }
+  return false;
+}
+
+export function checkArmClearance(meshes:Mesh[],solve:(depth:number)=>{left:ArmPose;right:ArmPose}) {
+  for (const side of ['left','right'] as const) {
+    const bone = (label:string)=>meshes.find(m=>m.userData.side===side && m.userData.label===label)!;
+    const arm = bone('위팔뼈'), ulna = bone('자뼈'), radius = bone('노뼈');
+    const lunate = bone('반달뼈'), scaphoid = bone('손배뼈');
+    for (const depth of [0,.25,.5,.75,1]) {
+      const pose = solve(depth)[side];
+      arm.matrix.copy(pose.upper);
+      ulna.matrix.copy(pose.ulna);
+      radius.matrix.copy(pose.radius);
+      lunate.matrix.copy(pose.hand);
+      scaphoid.matrix.copy(pose.hand);
+      for (const [a,b] of [[arm,ulna],[arm,radius],[ulna,radius],[ulna,lunate],[radius,scaphoid]]) {
+        expect(crosses(a,b)||crosses(b,a),side+' '+a.userData.label+'–'+b.userData.label+' '+depth).toBe(false);
+      }
+    }
   }
 }

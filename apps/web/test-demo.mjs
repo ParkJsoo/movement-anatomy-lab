@@ -24,8 +24,8 @@ for (const entry of readdirSync(site, { recursive: true, withFileTypes: true }))
 }
 assert.equal(files.size, inventory.length);
 for (const [name,data] of files) {
-  assert(!/^\/assets\/(FullBodyPlayer|squat|deadlift|benchPress)-/.test(name), 'Full-body movement chunk in restricted build');
-  if (name.endsWith('.js')) assert(!['스쿼트 깊이 조절','데드리프트','벤치프레스'].some(text=>data.includes(text)), 'Full-body rig in restricted build');
+  assert(!/^\/assets\/(FullBodyPlayer|squat|deadlift|benchPress|pullUp|scapularPullUp)-/.test(name), 'Full-body movement chunk in restricted build');
+  if (name.endsWith('.js')) assert(!['스쿼트 깊이 조절','데드리프트','벤치프레스','풀업'].some(text=>data.includes(text)), 'Full-body rig in restricted build');
 }
 const catalog = '/movement/catalog.json';
 const wrist = files.has(catalog);
@@ -78,7 +78,7 @@ const origin = 'http://' + serverHost;
 let browser;
 try {
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const [width, height, motion] of [[1280,900,'bench-press'], [820,1100,'squat'], [390,844,'deadlift']]) {
+  for (const [width, height, motions] of [[1280,900,['pull-up','bench-press']], [820,1100,['scapular-pull-up','squat']], [390,844,['deadlift']]]) {
     const context = await browser.newContext({ viewport:{ width, height }, hasTouch:width < 1000, serviceWorkers:'block' });
     await context.exposeBinding('reportViolation', () => invalid++);
     await context.addInitScript(() => addEventListener('securitypolicyviolation', () => window.reportViolation()));
@@ -88,7 +88,7 @@ try {
       const url = new URL(req.url());
       if (url.origin !== origin || req.method() !== 'GET' || req.postData() || req.headers().cookie ||
           (!pages.has(url.pathname) && !files.has(url.pathname)) ||
-          !['', '?motion='+motion, '?view=search', '?study=wrist-motion', '?area=calf'].includes(url.search) ||
+          !['', ...motions.map(id=>'?motion='+id), '?view=search', '?study=wrist-motion', '?area=calf'].includes(url.search) ||
           /demo-probe|item=/.test(req.headers().referer ?? '')) {
         invalid++;
         return route.abort();
@@ -102,9 +102,11 @@ try {
     const hit = name => width < 1000 ? button(name).tap() : button(name).click();
     const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const ready = page.locator('[data-testid="anatomy-viewer"][data-ready="true"]');
-    await page.goto(origin + '/?motion='+motion);
-    await expect(page.getByRole('heading',{level:1})).toHaveText('운동해부학 랩');
-    await page.locator('.atlas-canvas[data-ready=true]').waitFor();
+    for (const motion of motions) {
+      await page.goto(origin + '/?motion='+motion);
+      await expect(page.getByRole('heading',{level:1})).toHaveText('운동해부학 랩');
+      await page.locator('.atlas-canvas[data-ready=true]').waitFor();
+    }
     await fits();
     await page.screenshot({ path: join(root, 'home-' + width + '.png') });
     await hit('더 보기');

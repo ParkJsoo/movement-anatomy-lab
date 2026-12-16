@@ -108,7 +108,7 @@ test('목록 오류 때는 직접 조작을 표시하지 않고 유효한 판본
   await expect(retry).toHaveCount(0);
 });
 
-test('분류와 부위에서 16개 운동과 전신 구조를 탐색한다', async ({page},info)=>{
+test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', async ({page},info)=>{
   test.skip(!process.env.ANATOMY_DIRECTORY_TEST,'전체 14개 운동 카탈로그');
   test.setTimeout(90000);
   for (const width of (info.project.name==='anatomy-mobile' ? [390] : [1280,820])) {
@@ -122,17 +122,22 @@ test('분류와 부위에서 16개 운동과 전신 구조를 탐색한다', asy
     await capture('home');
     await page.getByRole('link',{name:'운동 찾기'}).click();
     const entries=page.locator('.motion-directory li');
-    await expect(entries).toHaveCount(16);
+    const groups = [['골반·다리',6],['어깨·팔',6],['몸통',2],['손목·손',2],['발목·발',2]] as const;
+    const total = groups.reduce((sum,[,count])=>sum+count,0);
+    await expect(entries).toHaveCount(total);
     await expect(entries.getByRole('link',{name:'전신 데드리프트'})).toHaveCount(1);
     await expect(entries.getByRole('link',{name:'전신 벤치프레스'})).toHaveCount(1);
+    await expect(entries.getByRole('link',{name:'전신 풀업',exact:true})).toHaveCount(1);
     await page.locator('.exercise-preview img').first().waitFor();
     await capture('exercises');
     const categories=page.getByRole('navigation',{name:'운동 분류'});
-    for(const [name,count] of [['골반·다리',6],['어깨·팔',4],['몸통',2],['손목·손',2],['발목·발',2],['전체',16]] as const){
+    for(const [name,count] of [...groups,['전체',total]] as const){
       if (width<=600) await categories.getByRole('combobox').selectOption(name==='전체'?'':name);
       else await categories.getByRole('button',{name:new RegExp(name)}).click();
       await expect(entries).toHaveCount(count);
-      if (name==='어깨·팔') await expect(entries.getByRole('link',{name:'전신 벤치프레스'})).toBeVisible();
+      if (name==='어깨·팔') {
+        for (const label of ['벤치프레스','풀업','견갑 풀업']) await expect(entries.getByRole('link',{name:'전신 '+label,exact:true})).toBeVisible();
+      }
     }
     await page.getByRole('button',{name:'부위로 보기'}).click();
     const canvas=page.locator('.atlas-canvas');
@@ -145,6 +150,9 @@ test('분류와 부위에서 16개 운동과 전신 구조를 탐색한다', asy
     await search.fill('오른쪽 큰가슴근 빗장부분');
     await expect(page.getByRole('link',{name:'전신 벤치프레스'})).toHaveAttribute('href','/?motion=bench-press&structure=FJ1447');
     await capture('chest');
+    await search.fill('오른쪽 큰마름근');
+    await expect(page.getByRole('link',{name:'전신 풀업',exact:true})).toHaveAttribute('href','/?motion=pull-up&structure=FJ1536');
+    await expect(page.getByRole('link',{name:'전신 견갑 풀업',exact:true})).toHaveAttribute('href','/?motion=scapular-pull-up&structure=FJ1536');
     await search.fill('손목');
     await expect(page.getByRole('region',{name:'손목·손 3D'})).toBeVisible();
     await expect(entries).toHaveCount(2);

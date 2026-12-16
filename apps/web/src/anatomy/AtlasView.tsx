@@ -122,6 +122,7 @@ export function AtlasView(props: Props) {
         }
       }
       if (!signal.aborted) setIncomplete(!complete);
+      latest.current.motion?.definition.addSurfaces?.(data.scene);
       const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
       data.scene.traverse(item => { if (item instanceof THREE.Mesh) meshes.push(item); });
       const release = () => meshes.forEach(item => { item.geometry.dispose(); item.material.dispose(); });

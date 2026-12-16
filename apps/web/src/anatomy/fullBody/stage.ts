@@ -22,6 +22,7 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
   const rotation = placement?.rotation ?? model.quaternion.clone();
   const inverse = rotation.clone().invert();
   function restorePlacement() {
+    inverse.copy(rotation).invert();
     model.position.copy(origin);
     model.quaternion.copy(rotation);
   }
@@ -35,12 +36,16 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
   return {
     update(frame:MotionFrame) {
       if (decoration) decoration.visible = !frame.solo && !(rig.hideEquipmentOnFollow && frame.follow);
-      if (reference) restorePlacement();
-      if (frame.phase!==phase) {
+
+      const changed = frame.phase!==phase;
+      if (changed) {
         rig.apply(frame.phase);
         phase = frame.phase;
-        scene.updateMatrixWorld();
       }
+      // A fixed support can move the whole model on each sample. Restore
+      // its current placement before tracking or isolating a structure.
+      if (placement || reference) restorePlacement();
+      if (changed) scene.updateMatrixWorld();
       const target = frame.follow && targets.get(frame.follow);
       if (!frame.solo || !target || last!==frame.follow) reference = undefined;
       if (target) {

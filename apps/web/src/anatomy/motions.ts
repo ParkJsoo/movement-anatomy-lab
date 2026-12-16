@@ -1,5 +1,6 @@
 import { BenchPressIcon } from './fullBody/BenchPressIcon';
 import { DeadliftIcon } from './fullBody/DeadliftIcon';
+import { PullUpIcon, ScapularPullUpIcon } from './fullBody/PullUpIcon';
 import { SquatIcon } from './fullBody/SquatIcon';
 import type { MotionEntry } from './fullBody/types';
 import { aliases, exerciseList } from './exerciseGroups';
@@ -18,6 +19,12 @@ export const motions:readonly MotionEntry[] = __DEMO__ ? [] : [
     terms:['벤치','벤프','플랫 벤치프레스','바벨 벤치프레스','플랫 바벨 벤치프레스','바벨 플랫 벤치프레스',
       'bench','flat bench press','barbell bench press','flat barbell bench press','barbell flat bench press'],
     Icon:BenchPressIcon, load:()=>import('./fullBody/benchPress') },
+  { id:'pull-up', label:'풀업', areas:['upper-back','shoulder','upper-arm','elbow','forearm'] as const,
+    terms:['턱걸이','오버핸드 풀업','오버그립 풀업','철봉 턱걸이','pull-ups','overhand pull-up','pronated pull-up'],
+    Icon:PullUpIcon, load:()=>import('./fullBody/pullUp') },
+  { id:'scapular-pull-up', label:'견갑 풀업', areas:['upper-back','shoulder'] as const,
+    terms:['견갑 턱걸이','견갑골 풀업','스캐풀라 풀업','스캐퓰라 풀업','스카풀라 풀업','scapular pull-ups','scapula pull-up','scap pull-up'],
+    Icon:ScapularPullUpIcon, load:()=>import('./fullBody/scapularPullUp') },
 ];
 
 const key = (text:string) => text.normalize('NFKC').toLowerCase().replace(/[\s·-]/g,'');

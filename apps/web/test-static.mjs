@@ -8,6 +8,7 @@ import { chromium } from '@playwright/test';
 
 const root = new URL('./dist/', import.meta.url);
 const reference = JSON.parse(readFileSync(new URL('./static-files.json', import.meta.url)));
+const additionalRigs = new Map([['deadlift','데드리프트'],['benchPress','벤치프레스'],['pullUp','풀업'],['scapularPullUp','견갑 풀업']]);
 const allowed = new Set();
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
   assert(!entry.isSymbolicLink(), 'Symbolic link in build');
@@ -58,8 +59,8 @@ try {
     const page = await context.newPage();
     const loadedRigs = new Set();
     page.on('request', request => {
-      const match = new URL(request.url()).pathname.match(/^\/assets\/(squat|deadlift|benchPress)-[\w-]{8}\.js$/);
-      if (match) loadedRigs.add(match[1]);
+      const match = new URL(request.url()).pathname.match(/^\/assets\/([\w-]+)-[\w-]{8}\.js$/);
+      if (match && (match[1]==='squat' || additionalRigs.has(match[1]))) loadedRigs.add(match[1]);
     });
     page.on('pageerror', () => blocked++);
     const button = name => page.getByRole('button', { name });
@@ -82,15 +83,15 @@ try {
     await button('정적 장면 저장').click();
     await button('저장 장면 다시 열기').click();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    for (const [rig,label] of [['deadlift','데드리프트'],['benchPress','벤치프레스']]) {
+    for (const [rig,label] of additionalRigs) {
       await page.goto(origin + '/anatomy/studies');
       await page.getByRole('link',{name:'전신 스쿼트'}).waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert(!loadedRigs.has(rig), 'Unexpected early load of ' + rig);
-      const entry = page.getByRole('link',{name:'전신 '+label});
+      const entry = page.getByRole('link',{name:'전신 '+label,exact:true});
       if (width < 1000) await entry.tap();
       else await entry.click();
-      const slider = page.getByLabel(label+' 재생 위치');
+      const slider = page.getByLabel(label+' 재생 위치',{exact:true});
       await slider.press('End');
       assert.equal(await slider.inputValue(),'1000');
       assert(loadedRigs.has(rig));

@@ -75,6 +75,8 @@ describe('부위와 운동 탐색', () => {
     expect(screen.getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat');
     expect(screen.getByRole('link',{name:'전신 데드리프트'})).toHaveAttribute('href','/?motion=deadlift');
     expect(screen.getByRole('link',{name:'전신 벤치프레스'})).toHaveAttribute('href','/?motion=bench-press');
+    expect(screen.getByRole('link',{name:'전신 풀업'})).toHaveAttribute('href','/?motion=pull-up');
+    expect(screen.getByRole('link',{name:'전신 견갑 풀업'})).toHaveAttribute('href','/?motion=scapular-pull-up');
     fireEvent.click(screen.getByRole('button',{name:'부위로 보기'}));
     fireEvent.click(screen.getByRole('button',{name:'팔꿈치'}));
     expect(screen.getByRole('link',{name:'상세 지도'})).toHaveAttribute('href','/anatomy/atlas?area=elbow');
@@ -145,33 +147,40 @@ it('운동 이름이나 ID가 같아도 판본이 다르면 부하 비교와 직
 it.each([
   {id:'squat',label:'스쿼트',terms:['전신 스퀏','전신 스쾃','전신 Squats','스쿼트']},
   {id:'deadlift',label:'데드리프트',terms:['전신 데드리프트','컨벤셔널 데드리프트','양손 바벨 데드리프트','데드 리프트','DEAD LIFT','conventional barbell deadlift']},
+  {id:'scapular-pull-up',label:'견갑 풀업',terms:['견갑풀업','견갑 턱걸이','전신 스캐풀라 풀업','scapular pull-up','scap pullup']},
+  {id:'pull-up',label:'풀업',terms:['턱걸이','전신 오버핸드 풀업','PULL UP','pullups','pronated pull-up']},
   {id:'bench-press',label:'벤치프레스',terms:['벤치 프레스','전신 벤치프레스','플랫 바벨 벤치프레스','벤프','BENCH PRESS','flat barbell bench press']},
 ])('$label 한 항목에서 전신 재생과 기존 비교 클립에 각각 접근한다', ({id,label,terms}) => {
   const catalog = [study(id,label)];
   render(<StudyDirectory studies={catalog} />);
   for (const value of terms) {
-    expect(searchExercises(value,catalog)).toMatchObject([{exact:true,href:'/?motion='+id}]);
+    expect(searchExercises(value,catalog).filter(row=>row.exact)).toMatchObject([{href:'/?motion='+id}]);
     fireEvent.change(screen.getByRole('searchbox'),{target:{value}});
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    // Variations can share a term, but each ID still has one row.
+    const entry = screen.getByRole('link',{name:'전신 '+label});
+    expect(entry).toHaveAttribute('href','/?motion='+id);
+    const row = within(entry.closest('li')!);
+    expect(row.getByText('전신 3D')).toBeVisible();
+    expect(row.getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study='+id);
   }
-  const row = screen.getByRole('listitem');
-  expect(within(row).getByText('전신 3D')).toBeVisible();
-  expect(within(row).getByRole('link',{name:'전신 '+label})).toHaveAttribute('href','/?motion='+id);
-  expect(within(row).getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study='+id);
 });
 
-it('벤치프레스는 가슴·어깨·위팔·팔꿈치에서만 열리고 고른 큰가슴근을 이어받는다',()=>{
+it.each([
+  {id:'bench-press',label:'벤치프레스',regions:['가슴·흉곽','어깨·견갑대','위팔','팔꿈치'],muscle:'오른쪽 큰가슴근 빗장부분',structure:'FJ1447'},
+  {id:'scapular-pull-up',label:'견갑 풀업',regions:['등·흉추','어깨·견갑대'],muscle:'오른쪽 큰마름근',structure:'FJ1536'},
+  {id:'pull-up',label:'풀업',regions:['등·흉추','어깨·견갑대','위팔','팔꿈치','아래팔'],muscle:'오른쪽 큰마름근',structure:'FJ1536'},
+])('$label 관련 부위에서 운동을 열고 선택한 근육을 이어받는다',({id,label,regions,muscle,structure})=>{
   render(<StudyDirectory studies={[]} startWithExercises={false}/>);
   const map = within(screen.getByRole('navigation',{name:'전신 부위'}));
-  const link = {name:'전신 벤치프레스'};
-  for (const name of ['가슴·흉곽','어깨·견갑대','위팔','팔꿈치']) {
+  const link = {name:'전신 '+label,exact:true};
+  for (const name of regions) {
     fireEvent.click(map.getByRole('button',{name}));
-    expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion=bench-press');
+    expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion='+id);
   }
   fireEvent.click(map.getByRole('button',{name:'무릎'}));
   expect(screen.queryByRole('link',link)).toBeNull();
-  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'오른쪽 큰가슴근 빗장부분'}});
-  expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion=bench-press&structure=FJ1447');
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:muscle}});
+  expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion='+id+'&structure='+structure);
 });
 
 it('같은 부위의 다른 전신 운동은 개별 항목으로 두고 카탈로그는 ID별로 결합한다',()=>{

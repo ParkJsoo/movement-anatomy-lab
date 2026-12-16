@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+import { dragBar } from './dragBar';
+
+test.use({reducedMotion:'reduce'});
+
+for (const [query,id,label,cue] of [
+  ['턱걸이','pull-up','풀업','턱이 봉 위로'],
+  ['scapular pull-up','scapular-pull-up','견갑 풀업','어깨 내리기'],
+]) {
+  test(label+'에서 골반을 올리고 광배근을 따라간 뒤 복원한다',async({page,isMobile},info)=>{
+    test.slow();
+    const button = (name:string)=>page.getByRole('button',{name,exact:true});
+    await page.goto('/');
+    const input = page.getByRole('searchbox');
+    await input.fill(query);
+    await input.press('Enter');
+    await expect(page).toHaveURL('/?motion='+id);
+    const slider = page.getByLabel(label+' 재생 위치',{exact:true});
+    const handle = button('골반을 위아래로 끌어 풀업 높이 조절');
+    await expect(slider).toHaveValue('0',{timeout:20000});
+    for (const [width,height] of (isMobile ? [[390,844]] : [[1440,960],[820,1080]])) {
+      await page.setViewportSize({width,height});
+      await expect(handle).toBeVisible();
+      await handle.click({trial:true});
+      await expect.poll(async()=>Math.abs((await handle.boundingBox())!.x+22-width/2)).toBeLessThan(width*.1);
+      const box = await dragBar(handle,isMobile,-64);
+      await expect.poll(async()=>box.y-(await handle.boundingBox())!.y).toBeGreaterThan(2);
+      await expect(slider).not.toHaveValue('0');
+      await button('자세 되돌리기').click();
+      await expect(slider).toHaveValue('0');
+      await page.screenshot({path:info.outputPath(id+width+'.jpg'),scale:'css'});
+    }
+    await button(cue).click();
+    await expect(slider).toHaveValue('500');
+    await button('구조 찾기').click();
+    await page.getByRole('searchbox').fill('광배근');
+    await page.getByRole('button',{name:/오른쪽 넓은등근/}).click();
+    await button('선택만 보기').click();
+    await expect(handle).toBeHidden();
+    await slider.press('End');
+    await expect(slider).toHaveValue('1000');
+    await expect(page.locator('.fb-picked')).toContainText('오른쪽 넓은등근');
+    await button('주변 복원').click();
+    await button('전신').click();
+    await expect(handle).toBeVisible();
+    await button('재생').click();
+    await expect(slider).not.toHaveValue('1000');
+    await button('일시정지').click();
+  });
+}

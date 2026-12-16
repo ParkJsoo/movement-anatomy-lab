@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { Mesh, Object3D, Quaternion, Vector3 } from 'three';
+import type { Group, Mesh, Object3D, Quaternion, Vector3 } from 'three';
 import type { Focus } from '../atlas';
 import type { BodyAreaId } from '../bodyAreas';
 
@@ -46,6 +46,8 @@ export interface ControlledRig extends BaseRig {
 }
 
 export type MotionDefinition = {
+  // Optional motion-specific surfaces join picking and disposal with the atlas.
+  addSurfaces?:(model:Group)=>void;
   durationMs:number;
   initialFocus:()=>Focus;
   widthRatio:number;

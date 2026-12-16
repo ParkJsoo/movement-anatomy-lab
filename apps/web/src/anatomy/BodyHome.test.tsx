@@ -14,6 +14,7 @@ vi.mock('./AtlasView', () => ({
       fit:{center:[0,0,0], span:1},
     };
     return <>
+      <button onClick={()=>onSelect({...radius,area:'upper-back',layer:'muscle',label:'큰마름근',id:'FJ1536'})}>등 선택</button>
       <button onClick={()=>onSelect(radius,[-210,1054,77])}>팔꿈치 쪽 선택</button>
       <button onClick={()=>onSelect(radius,[-257,810,127])}>손목 쪽 선택</button>
       <button onClick={()=>onSelect({...radius,area:'knee',label:'무릎뼈',id:'FJ3381'})}>무릎 선택</button>
@@ -53,6 +54,11 @@ it.each([true,false])('빈 검색에는 탐색 경로만 표시하고 부분 검
   expect(results.getByRole('link',{name:/데드리프트/})).toHaveAttribute('href','/?motion=deadlift');
   fireEvent.change(search,{target:{value:'벤치프'}});
   expect(results.getByRole('link',{name:/벤치프레스/})).toHaveAttribute('href','/?motion=bench-press');
+  fireEvent.change(search,{target:{value:'턱걸이'}});
+  expect(results.getByRole('link',{name:'풀업 전신 3D'})).toHaveAttribute('href','/?motion=pull-up');
+  fireEvent.change(search,{target:{value:'풀업'}});
+  expect(results.getByRole('link',{name:'풀업 전신 3D'})).toHaveAttribute('href','/?motion=pull-up');
+  expect(results.getByRole('link',{name:'견갑 풀업 전신 3D'})).toHaveAttribute('href','/?motion=scapular-pull-up');
   fireEvent.change(search,{target:{value:'팔꿈치'}});
   expect(results.getByRole('link',{name:/팔꿈치 부위/})).toHaveAttribute('href','/anatomy/studies?view=area&region=elbow');
   expect(results.queryAllByRole('link',{name:/굽힘|폄/})).toHaveLength(configured ? 2 : 0);
@@ -76,6 +82,12 @@ it('큰가슴근을 고르면 카탈로그 없이도 해당 구조를 벤치프�
   home(false);
   fireEvent.click(screen.getByText('가슴 선택'));
   expect(screen.getByRole('link',{name:'전신 벤치프레스 열기'})).toHaveAttribute('href','/?motion=bench-press&structure=FJ1447');
+});
+
+it('등에서 고른 근육을 카탈로그 없이도 풀업으로 전달한다',()=>{
+  home(false);
+  fireEvent.click(screen.getByText('등 선택'));
+  expect(screen.getByRole('link',{name:'전신 풀업 열기'})).toHaveAttribute('href','/?motion=pull-up&structure=FJ1536');
 });
 
 it('연결 목록이 없어도 무릎에서 다른 운동을 찾고 허리에서 데드리프트를 바로 연다',()=>{

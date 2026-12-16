@@ -1,1 +1,1 @@
-"""HTTP adapter for the shared engine."""
+"""Local API for movement anatomy."""

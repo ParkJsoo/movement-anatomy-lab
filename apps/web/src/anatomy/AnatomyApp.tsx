@@ -168,7 +168,7 @@ export default function AnatomyApp() {
   };
   if (!entered) return <BodyHome configured={configured} enter={()=>setEntered(true)} />;
   return <div className="anatomy-app">
-    <header className="anatomy-header explorer-nav"><a href="/anatomy"><ArrowLeft size={18}/>전신으로</a>{__LOCAL_LAB__ && <a href="/">VO₂ 실험실 ↗</a>}</header>
+    <header className="anatomy-header explorer-nav"><a href="/anatomy"><ArrowLeft size={18}/>전신으로</a></header>
     <main className="anatomy-main">
 
         <div className="anatomy-heading"><h1>종아리와 발목의 연결</h1><span className="anatomy-stage">{original && !__DEMO__ ? '이전 원본 · 오른쪽 하지' : '정적 탐색 · 오른쪽 하지'}</span></div>

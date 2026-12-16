@@ -1,4 +1,4 @@
-"""In-process loopback client with an isolated request budget per evaluation."""
+"""In-process loopback client with an isolated request budget per test client."""
 
 from fastapi.testclient import TestClient
 

@@ -38,8 +38,6 @@ jobs:
       - run: .venv/bin/python -m pip install --no-deps -r requirements.lock
       - run: .venv/bin/python -m pip check
       - run: .venv/bin/python -m pytest
-      - name: 조수 계약과 자연어 표현 전체 평가
-        run: .venv/bin/python -m evals --fail-on all --output results/reports/assistant-evaluation/ci
       - run: npm ci --ignore-scripts --no-audit
         working-directory: apps/web
       - run: npm test
@@ -65,9 +63,9 @@ jobs:
         shell: bash
         run: |
           umask 077
-          .venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers > /tmp/physiology-api.log 2>&1 &
+          .venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers > /tmp/anatomy-api.log 2>&1 &
           api_pid=$!
-          npm --prefix apps/web run dev > /tmp/physiology-web.log 2>&1 &
+          npm --prefix apps/web run dev > /tmp/anatomy-web.log 2>&1 &
           web_pid=$!
           trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do

@@ -5,7 +5,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from evals.client import local_client
+from .client import local_client
 from services.api import local_http
 from services.api.app import create_app
 
@@ -13,13 +13,13 @@ from services.api.app import create_app
 @pytest.mark.parametrize(("authority", "peer"), [
     ("127.0.0.1:5173", "127.0.0.1"), ("localhost:5375", "127.0.0.1"), ("[::1]:8001", "::1"),
 ])
-def test_local_proxy_and_direct_clients(authority, peer, payload):
+def test_local_proxy_and_direct_clients(authority, peer):
     base = "http://" + authority
     # Starlette's in-memory transport splits base URLs at the first colon.
     with TestClient(create_app(), base_url="http://localhost", client=(peer, 50000),
                     headers={"host": authority}) as client:
         headers = {"origin": base, "sec-fetch-site": "same-origin"}
-        assert client.post("/v1/simulations", headers=headers, json=payload).status_code == 200
+        assert client.post("/v1/anatomy/questions", headers=headers, json={}).status_code == 422
         assert client.get("/health").status_code == 200
         contract = client.get("/api-docs")
         assert contract.json() == client.get("/openapi.json").json()
@@ -42,7 +42,7 @@ def test_local_proxy_and_direct_clients(authority, peer, payload):
 ])
 def test_reject_nonlocal_or_mismatched_headers(headers):
     with local_client() as client:
-        response = client.post("/v1/simulations", json={}, headers=headers)
+        response = client.post("/v1/anatomy/questions", json={}, headers=headers)
         assert response.status_code == 403
         assert response.headers["cache-control"] == "no-store"
 
@@ -52,12 +52,12 @@ def test_nonlocal_peer_is_denied_even_with_loopback_host():
         assert client.get("/health").status_code == 403
 
 
-def test_body_requires_json_and_error_report_does_not_echo_unknown_keys(payload):
+def test_body_requires_json_and_error_report_does_not_echo_unknown_keys():
     with local_client() as client:
-        assert client.post("/v1/simulations", content=b"{}").status_code == 415
-        assert client.post("/v1/simulations", data={"one": "two"}).status_code == 415
-        payload["scenarios"][0].update({f"unknown{i}": "unused" for i in range(20)})
-        result = client.post("/v1/simulations", json=payload)
+        assert client.post("/v1/anatomy/questions", content=b"{}").status_code == 415
+        assert client.post("/v1/anatomy/questions", data={"one": "two"}).status_code == 415
+        payload = {f"unknown{i}": "unused" for i in range(20)}
+        result = client.post("/v1/anatomy/questions", json=payload)
         assert result.status_code == 422
         assert "unknown" not in result.text and "unused" not in result.text
         assert len(result.json()["detail"]) == 16
@@ -72,7 +72,7 @@ def test_rate_window_is_shared_and_recovers(monkeypatch):
         assert client.post("/v1/anatomy/questions", json={}).status_code == 422
         assert client.post("/v1/anatomy/questions", json={}).status_code == 429
         assert client.get("/health").status_code == 200
-        assert client.post("/v1/simulations", json={}).status_code == 429
+        assert client.get("/health").status_code == 429
         now = 60
         assert client.post("/v1/anatomy/questions", json={}).status_code == 422
 
@@ -83,7 +83,7 @@ def test_body_deadline_and_disconnect_release_capacity(monkeypatch):
 
     async def exercise():
         app = create_app()
-        scope = {"type": "http", "method": "POST", "path": "/v1/simulations", "query_string": b"",
+        scope = {"type": "http", "method": "POST", "path": "/v1/anatomy/questions", "query_string": b"",
                  "headers": [(b"host", b"127.0.0.1"), (b"content-type", b"application/json")],
                  "client": ("127.0.0.1", 50000)}
         statuses = []

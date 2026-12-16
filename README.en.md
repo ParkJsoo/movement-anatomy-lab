@@ -77,7 +77,7 @@ flowchart LR
 ```
 
 - **Authoring** · The [Python converter](scripts/build-body-atlas.py) maps structure IDs and names to atlas surfaces. The [Blender tools](public-docs/en/anatomy-authoring.md) let authors edit attachment regions, joint frames and contact surfaces on the right leg and export poses. Each exercise requires its own deformation work.
-- **Runtime** · The web app uses Vite for builds and renders 3D scenes in the browser. A Python and FastAPI service handles VO₂ calculations and optional [scene questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model).
+- **Runtime** · The web app uses Vite for builds and renders 3D scenes in the browser. A Python and FastAPI service handles optional [scene questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model).
 
 ## Quick start
 
@@ -88,11 +88,11 @@ npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 
-The [full-body explorer](http://127.0.0.1:5173/anatomy) and [detailed atlas](http://127.0.0.1:5173/anatomy/atlas) run without the Python API. The root route `/` opens the [VO₂ lab](public-docs/en/vo2.md).
+The [full-body explorer](http://127.0.0.1:5173/) opens at the root URL. The existing `/anatomy` link opens the same map. Both the map and the [detailed atlas](http://127.0.0.1:5173/anatomy/atlas) work without the Python API.
 
 If you have compatible exercise data, set `VITE_ANATOMY_STUDIES_URL` to the [catalog URL](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) when starting the server.
 
-`npm --prefix apps/web run build` creates a static anatomy viewer. In `npm --prefix apps/web run preview`, the root route `/` opens the full-body explorer. The static build verifies the [bundled files](apps/web/static-files.json). Separate exercise catalogs, the VO₂ lab, typed questions and API forwarding are available only on the development server above. With Playwright Chromium installed, run `npm --prefix apps/web run test:static` to check the static viewer.
+`npm --prefix apps/web run build` creates a static anatomy viewer. In `npm --prefix apps/web run preview`, the root route `/` opens the full-body explorer. The static build verifies the [bundled files](apps/web/static-files.json). Separate exercise catalogs, typed questions and API forwarding are available only on the development server above. With Playwright Chromium installed, run `npm --prefix apps/web run test:static` to check the static viewer.
 
 ### Preview a filtered demo
 
@@ -121,7 +121,7 @@ Attachments and deformation are illustrative approximations. Some surfaces may o
 
 ## Documentation and credits
 
-[Anatomy guide](public-docs/en/anatomy-guide.md) · [Asset conversion](public-docs/en/anatomy-assets.md) · [Blender authoring](public-docs/en/anatomy-authoring.md) · [VO₂ lab and API](public-docs/en/vo2.md)
+[Anatomy guide](public-docs/en/anatomy-guide.md) · [Asset conversion](public-docs/en/anatomy-assets.md) · [Blender authoring](public-docs/en/anatomy-authoring.md)
 
 Run `npm --prefix apps/web test` for web unit tests and `npm --prefix apps/web run build` for a production build. Some [browser tests](public-docs/en/anatomy-guide.md#browser-tests) require separate exercise data.
 

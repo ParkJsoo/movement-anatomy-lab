@@ -3,16 +3,17 @@ requires = ["setuptools==84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "physiology-lab"
+name = "movement-anatomy-lab"
 version = "0.1.0"
-description = "Educational first-order oxygen uptake simulation"
+description = "3D movement anatomy authoring and local scene questions"
 requires-python = ">=3.11"
 dependencies = ["pydantic==2.12.5", "fastapi==0.136.3", "uvicorn==0.38.0"]
 
 [tool.setuptools.packages.find]
-where = ["packages"]
+include = ["authoring", "services", "services.api"]
+namespaces = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["packages", "."]
+pythonpath = ["."]
 addopts = "-ra"

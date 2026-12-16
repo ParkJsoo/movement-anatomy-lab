@@ -4,7 +4,7 @@ import json
 import pytest
 
 from services.api import scene_questions as qa
-from evals.client import local_client
+from .client import local_client
 
 
 def write(path, obj):

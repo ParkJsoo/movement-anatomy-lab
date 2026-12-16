@@ -7,6 +7,7 @@ export default defineConfig({
   outputDir: '.cache/playwright-results',
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'tablet', use: { ...devices['iPad (gen 7)'], defaultBrowserType: 'chromium' } },
     { name: 'mobile', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
     { name: 'webkit-mobile', use: { ...devices['iPhone 13'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },

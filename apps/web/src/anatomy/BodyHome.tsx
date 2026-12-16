@@ -241,7 +241,6 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         {configured && <a href={studyPath+'?view=area'}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
         <button onClick={enter} aria-label={configured || __DEMO__ ? '골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
         {!configured && <p>운동 자료가 연결되지 않아 직접 조작과 운동 재생을 사용할 수 없습니다.</p>}
-        {__LOCAL_LAB__ && <a href="/">VO₂ 실험실 <ArrowRight size={16}/></a>}
         <LicenseLink />
         <h3>자료 정보</h3>
         <p>청록색은 고른 구조를 표시합니다. 이 모형은 주요 구조의 위치를 보여주며 일부 표면은 겹치거나 떨어져 있습니다.</p>

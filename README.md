@@ -77,7 +77,7 @@ flowchart LR
 ```
 
 - **제작** · [Python 변환 도구](scripts/build-body-atlas.py)가 전신 표면에 구조 ID와 이름을 연결합니다. [Blender 제작 도구](public-docs/ko/anatomy-authoring.md)는 오른쪽 하지의 부착 영역·관절 좌표계·접촉면 편집과 자세별 표면 추출을 지원합니다. 운동별 변형은 별도로 제작합니다.
-- **실행** · Vite로 빌드한 웹 앱이 브라우저에서 3D 장면을 그립니다. Python·FastAPI 서비스는 VO₂ 계산과 선택 기능인 [장면 질문](public-docs/ko/anatomy-guide.md#장면-질문과-로컬-모델)을 담당합니다.
+- **실행** · Vite로 빌드한 웹 앱이 브라우저에서 3D 장면을 그립니다. Python·FastAPI 서비스는 선택 기능인 [장면 질문](public-docs/ko/anatomy-guide.md#장면-질문과-로컬-모델)을 담당합니다.
 
 ## 빠른 시작
 
@@ -88,11 +88,11 @@ npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 
-[전신 탐색](http://127.0.0.1:5173/anatomy)과 [상세 지도](http://127.0.0.1:5173/anatomy/atlas)는 Python API 없이 열립니다. 기본 주소 `/`는 [VO₂ 실험실](public-docs/ko/vo2.md)입니다.
+기본 주소 [전신 탐색](http://127.0.0.1:5173/)과 [상세 지도](http://127.0.0.1:5173/anatomy/atlas)는 Python API 없이 열립니다. 기존 경로 `/anatomy`에서도 같은 전신 지도를 볼 수 있습니다.
 
 호환 운동 자료가 있다면 서버를 시작할 때 `VITE_ANATOMY_STUDIES_URL`에 [카탈로그 주소](public-docs/ko/anatomy-guide.md#운동-카탈로그-연결)를 지정하세요.
 
-`npm --prefix apps/web run build`는 정적 해부 뷰어를 만듭니다. `npm --prefix apps/web run preview`로 확인할 때 `/`는 전신 탐색을 엽니다. 정적 빌드는 [기본 파일 목록](apps/web/static-files.json)의 판본을 확인하며 별도 운동 카탈로그, VO₂ 실험실, 직접 질문과 API 프록시를 포함하지 않습니다. 이 기능은 위 개발 서버에서 사용하세요. 설치한 Chromium으로 정적 화면을 검사하려면 `npm --prefix apps/web run test:static`을 실행하세요.
+`npm --prefix apps/web run build`는 정적 해부 뷰어를 만듭니다. `npm --prefix apps/web run preview`로 확인할 때 `/`는 전신 탐색을 엽니다. 정적 빌드는 [기본 파일 목록](apps/web/static-files.json)의 판본을 확인하며 별도 운동 카탈로그, 직접 질문과 API 프록시를 포함하지 않습니다. 이 기능은 위 개발 서버에서 사용하세요. 설치한 Chromium으로 정적 화면을 검사하려면 `npm --prefix apps/web run test:static`을 실행하세요.
 
 ### 선별한 파일로 데모 확인하기
 
@@ -121,7 +121,7 @@ npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
 
 ## 문서와 출처
 
-[해부학 사용 가이드](public-docs/ko/anatomy-guide.md) · [자산 변환](public-docs/ko/anatomy-assets.md) · [Blender 제작](public-docs/ko/anatomy-authoring.md) · [VO₂ 실험실과 API](public-docs/ko/vo2.md)
+[해부학 사용 가이드](public-docs/ko/anatomy-guide.md) · [자산 변환](public-docs/ko/anatomy-assets.md) · [Blender 제작](public-docs/ko/anatomy-authoring.md)
 
 웹 단위 테스트는 `npm --prefix apps/web test`, 빌드는 `npm --prefix apps/web run build`로 실행합니다. [브라우저 검사](public-docs/ko/anatomy-guide.md#브라우저-검증) 중 일부는 별도 운동 자료가 필요합니다.
 

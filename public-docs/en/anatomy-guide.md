@@ -15,7 +15,7 @@ npm --prefix apps/web run dev
 
 If WebGL 2 is unavailable, direct joint manipulation renders the same 3D surfaces on the CPU. Lighting and transparency are simplified and interaction may be slower. Other views offer reference images and structure lists where available. If the problem persists in Chrome, check graphics acceleration in Settings → System. Save your work before changing settings and restarting the browser.
 
-Drag the body to rotate it in the [anatomy explorer](http://127.0.0.1:5173/anatomy) or select a structure to zoom in. Use **구조 목록** (Structures) to search by name or area and **표시층** (Layers) to hide muscles or bones. The information button opens links to the detailed map and the calf and ankle explorer. The interface is in Korean.
+Drag the body to rotate it in the [anatomy explorer](http://127.0.0.1:5173/) or select a structure to zoom in. Use **구조 목록** (Structures) to search by name or area and **표시층** (Layers) to hide muscles or bones. The information button opens links to the detailed map and the calf and ankle explorer. The interface is in Korean.
 
 With compatible exercise data, **오른쪽 팔꿈치 움직이기** (Move right elbow) and **오른쪽 손목 움직이기** (Move right wrist) appear beside or below the body. The default side view of the elbow marks the midpoint (37.5°) and endpoint (75°) along the dotted path. These angles describe the model’s range of motion. Drag the wrist handle and release it, then tap the back of the upper arm or choose a muscle from the list. If you opened the joint from a selected region, use **선택 부위로** to return to it.
 
@@ -114,11 +114,28 @@ The catalog is a [Study-format](../../apps/web/src/anatomy/motion.ts) `{ "versio
 
 SHA-256 checks cover each clip manifest and the surface and frame files listed in it. Host the catalog and clips on the same server, and allow the web app via CORS if it is on another origin. Access the app over HTTPS or localhost. Use relative clip paths under the catalog directory. Redirects and paths outside it are rejected. The catalog limit is 2 MiB and the clip manifest limit is 1 MiB. Each transfer has a 60-second deadline by default, 180 seconds for individual clip files and 20 seconds for the supplemental atlas. On failure, check connectivity and file versions before retrying.
 
+## Python
+
+Install Python 3.11 or newer for authoring tools or typed questions. Run these commands from the repository root.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock
+.venv/bin/python -m pytest
+```
+
 ## Scene questions and the local model
 
-See the [setup guide](vo2.md#python) for the Python environment and API commands.
-
 The optional `POST /v1/anatomy/questions` endpoint looks up explanations for the current study. Start the API with `ANATOMY_CATALOG` set to the absolute path of a local copy of the same catalog served to the web app. Install Ollama and [Qwen3 4B](https://ollama.com/library/qwen3:4b) on the same machine. The model digest must match the one in the [server code](../../services/api/scene_questions.py). `ANATOMY_OLLAMA_PORT` defaults to 11434. The endpoint returns 503 when unconfigured or unable to verify the model. The question and scene context are used for local inference. Bind the server to localhost and omit personal information.
+
+Replace the file path and URL with the local and served copies of the same catalog. Run the two commands in separate terminals from the repository root.
+
+```sh
+ANATOMY_CATALOG=/path/to/catalog.json .venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers
+VITE_ANATOMY_STUDIES_URL=https://example.org/catalog.json VITE_SCENE_MODEL=1 npm --prefix apps/web run dev
+```
+
+By default the development server forwards only scene questions to `http://127.0.0.1:8001`. Set `API_TARGET` to a loopback HTTP origin for another port. Check `/health` for API availability and `/api-docs` for the request format. The API accepts up to 12 questions per minute and runs one inference at a time.
 
 Expand **이 장면에 질문하기** (Ask about this scene) to pause playback and explore the current phase, selected structure, comparison and linked physiology. For typed questions, configure the API above and set `VITE_SCENE_MODEL=1` when starting the web app. The development server uses `API_TARGET`. This experimental feature combines a local model with Korean language rules to select existing material. Wording can affect the selection. Check the condition and phase before pressing **장면 열기** (Open scene). Answers cannot establish training effects or assess individual health.
 

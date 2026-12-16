@@ -60,8 +60,9 @@ try {
     const button = name => page.getByRole('button', { name });
     await page.goto(origin + '/');
     await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
+    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '운동해부학 랩');
     await button('더 보기').click();
-    assert.equal(await page.getByText(/VO₂ 실험실/).count(), 0);
+    assert.equal(await page.getByRole('dialog').locator('a[href="/"]').count(), 0);
     await button(/골반·하지 종아리/).click();
     await button('자산 다시 시도').click();
     await page.locator('[data-testid="anatomy-viewer"][data-ready="true"]').waitFor();

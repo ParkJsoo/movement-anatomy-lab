@@ -48,7 +48,6 @@ export default defineConfig(({ command, mode, isPreview }) => {
     envPrefix: [],
     define: {
       __ATLAS_NAMES__: JSON.stringify(surfaceNames),
-      __LOCAL_LAB__: local,
       __DEMO__: demo,
       __CATALOG_SHA__: JSON.stringify(wrist ? wristPin : ''),
       ...(mode === 'test' && local ? {} : {
@@ -119,7 +118,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
     }],
     server: {
       host: '127.0.0.1', port: 5173, strictPort: true,
-      proxy: target ? { '^/v1/(?:simulations|assistant/plan|anatomy/questions)$': { target, changeOrigin: false } } : undefined,
+      proxy: target ? { '^/v1/anatomy/questions$': { target, changeOrigin: false } } : undefined,
     },
     preview: {
       host: '127.0.0.1', proxy: {}, cors: false,

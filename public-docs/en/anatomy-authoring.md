@@ -6,7 +6,7 @@ This development tool records attachment regions, joint frames, and contact prox
 
 ## Start
 
-Use Python 3.11 or newer and a separately installed Blender 4.5 LTS from the repository root. `blender` below denotes that executable. See the [Python setup guide](vo2.md#python) for dependency installation and [anatomy assets](anatomy-assets.md) for source rights, structure, and conversion.
+Use Python 3.11 or newer and a separately installed Blender 4.5 LTS from the repository root. `blender` below denotes that executable. See the [Python setup guide](anatomy-guide.md#python) for dependency installation and [anatomy assets](anatomy-assets.md) for source rights, structure, and conversion.
 
 ```sh
 .venv/bin/python -m authoring init .local/authoring/draft.json

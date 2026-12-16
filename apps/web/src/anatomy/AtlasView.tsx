@@ -15,13 +15,11 @@ import { stages, type Condition } from './conditions';
 import { supplementIntegrity, type AtlasCamera, type Focus, type Surface } from './atlas';
 import { squatStage, type SquatFrame } from './squatStage';
 import { bindTap } from './bindTap';
-import { projectJoints, type AtlasAnchors } from './atlasAnchors';
 
 interface Props {
   squat?: SquatFrame;
   focus: Focus;
   onCamera?: (view: AtlasCamera) => void;
-  onAnchors?: (anchors: AtlasAnchors | null) => void;
   onStatus?: (status: 'loading' | 'ready' | 'failed') => void;
   zoomStep?: number;
   paused?: boolean;
@@ -53,7 +51,6 @@ export function AtlasView(props: Props) {
   const retry = () => { setStatus('loading'); setAttempt(n => n+1); };
 
   useEffect(() => {
-    if (status !== 'ready') latest.current.onAnchors?.(null);
     latest.current.onStatus?.(status === 'loading' || status === 'ready' ? status : 'failed');
   }, [status]);
 
@@ -166,7 +163,6 @@ export function AtlasView(props: Props) {
       let anchorPoint: ReturnType<typeof changePoint> | undefined;
       let previousAdjust = latest.current.adjust;
       let previousZoom = latest.current.zoomStep ?? 0;
-      let lastAnchors: AtlasAnchors | null = null;
       let split = !!latest.current.split;
       let change = 0;
       const fingertip = meshes.find(mesh => mesh.name === 'FJ3196')!;
@@ -204,15 +200,6 @@ export function AtlasView(props: Props) {
             paint(change,'full');
           }
           if (squat && latest.current.squat) squat.place(latest.current.squat,w,h);
-          const { onAnchors, visible } = latest.current;
-          if (onAnchors && !signal.aborted) {
-            const next = split || topic ? null : projectJoints(camera, w, h, visible);
-            if (next?.elbow[0] !== lastAnchors?.elbow[0] || next?.elbow[1] !== lastAnchors?.elbow[1]
-              || next?.wrist[0] !== lastAnchors?.wrist[0] || next?.wrist[1] !== lastAnchors?.wrist[1]) {
-              lastAnchors = next;
-              onAnchors(next);
-            }
-          }
         });
       };
       let focus: Focus | undefined;

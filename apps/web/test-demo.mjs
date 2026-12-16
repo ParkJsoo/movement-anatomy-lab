@@ -118,7 +118,13 @@ try {
     await fits();
     if (wrist) {
       await page.goto(origin);
+      await page.locator('.atlas-canvas[data-ready=true]').waitFor();
+      assert.equal(await button('오른쪽 손목 움직이기').count(),0);
+      await hit('구조 목록');
+      await page.getByRole('searchbox',{name:'구조 이름 검색'}).fill('오른쪽 손배뼈');
+      await page.locator('.body-list button').first().click();
       await button('오른쪽 손목 움직이기').waitFor();
+      await hit('전신으로');
       const search = page.getByRole('searchbox', { name:'운동·부위 검색' });
       await search.fill('demo-probe');
       fail = catalog;

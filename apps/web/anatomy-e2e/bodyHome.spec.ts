@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { selectHomeJoint, selectHomeStructure } from './selectHomeJoint';
 
 const button = (page:Page,name:string)=>page.getByRole('button',{name,exact:true});
 const elbow = '오른쪽 팔꿈치 움직이기';
@@ -13,11 +14,14 @@ async function home(page:Page) {
 test('손목 쪽 노뼈는 손목을 열고, 다른 부위 선택 후에도 앞으로 이동한 팔꿈치가 열린다',async ({page})=>{
   test.skip(!process.env.ANATOMY_ELBOW_TEST || !process.env.ANATOMY_INDEX_TEST);
   const canvas=await home(page);
-  await button(page,elbow).click();
+  const open=await selectHomeJoint(page,'팔꿈치');
+  await open.click();
   const slider=page.getByRole('slider');
   await expect(slider).toBeVisible({timeout:20000});
   await slider.press('Shift+ArrowUp');
   await page.goBack();
+  await expect(open).toBeFocused();
+  await button(page,'전신으로').click();
   await button(page,'표시층').click();
   await page.getByLabel('근육',{exact:true}).uncheck();
   await page.getByLabel('힘줄·지지띠').uncheck();
@@ -57,7 +61,8 @@ test('보조 자료가 없을 때 비어 있는 층만 남기지 않는다',asyn
 test('관절을 확대하다 고리를 놓치면 각도를 유지한 채 다시 찾을 수 있다',async ({page})=>{
   test.skip(!process.env.ANATOMY_ELBOW_TEST);
   await page.goto('/anatomy');
-  await button(page,elbow).click();
+  const open=await selectHomeJoint(page,'팔꿈치');
+  await open.click();
   const dialog=page.getByRole('dialog');
   const slider=dialog.getByRole('slider');
   await expect(slider).toBeVisible({timeout:20000});
@@ -85,12 +90,12 @@ test('전신을 회전해도 구조가 열리지 않고 무릎을 짧게 누르�
   await page.mouse.move(x+55,y-16,{steps:6});
   await page.mouse.up();
   await expect(page.locator('.body-picked')).toHaveCount(0);
-  await expect(page.locator('.body-joints.anchored')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/오른쪽 (팔꿈치|손목) 움직이기/})).toHaveCount(0);
   await button(page,'시점 복원').click();
   await page.mouse.click(x,y);
   await expect(page.locator('.body-picked')).toContainText('무릎');
   await expect(page.getByRole('link',{name:/스쿼트 열기/})).toBeVisible();
-  await expect(page.locator('.body-joints button')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/오른쪽 (팔꿈치|손목) 움직이기/})).toHaveCount(0);
 });
 
 test('가로로 좁은 화면에서 WebGL 없이도 구조 안내와 조작 버튼이 겹치지 않는다',async ({page,isMobile})=>{
@@ -103,15 +108,16 @@ test('가로로 좁은 화면에서 WebGL 없이도 구조 안내와 조작 버�
     } as typeof get;
   });
   await page.goto('/anatomy');
-  await button(page,'구조 목록').click();
-  const query=page.getByRole('searchbox',{name:'구조 이름 검색'});
-  await query.fill('오른쪽 위팔두갈래근 긴갈래');
-  await page.locator('.body-list button').first().click({timeout:20000});
-  const control=button(page,elbow);
-  await expect(control).toBeInViewport({ratio:1});
+  const panel=await selectHomeStructure(page,'오른쪽 위팔두갈래근 긴갈래');
+  const control=panel.getByRole('button',{name:elbow});
   async function checkClearance() {
-    const panel=(await page.locator('.body-picked').boundingBox())!;
-    expect(panel.y+panel.height).toBeLessThan((await control.boundingBox())!.y);
+    await expect(control).toBeInViewport({ratio:1});
+    const heading=panel.getByRole('heading');
+    await expect(heading).toBeInViewport({ratio:1});
+    const title=(await heading.boundingBox())!;
+    const action=(await control.boundingBox())!;
+    expect(title.y+title.height<=action.y || action.y+action.height<=title.y ||
+      title.x+title.width<=action.x || action.x+action.width<=title.x).toBe(true);
   }
   await checkClearance();
   if (!isMobile) {
@@ -132,15 +138,10 @@ test('무릎뼈에서 스쿼트를 열고 전신 첫 화면의 즐겨찾기로 �
   const link=(name:string)=>page.getByRole('link',{name,exact:true});
   const select=page.getByLabel('구조 찾기',{exact:true});
   const ready=page.locator('.motion-view [data-ready=true]');
-  async function knee(side:string) {
-    await button(page,'구조 목록').click();
-    await page.getByRole('searchbox',{name:'구조 이름 검색'}).fill(side+' 무릎뼈');
-    await page.locator('.body-list button').first().click();
-  }
-  await knee('왼쪽');
+  await selectHomeStructure(page,'왼쪽 무릎뼈');
   await expect(link('스쿼트 열기')).toHaveAttribute('href','/anatomy/studies?study=squat');
   await button(page,'전신으로').click();
-  await knee('오른쪽');
+  await selectHomeStructure(page,'오른쪽 무릎뼈');
   await expect(link('스쿼트 열기')).toHaveAttribute('href',/study=squat&structure=FJ\d+&variant=[0-9a-f]{64}$/);
   await link('스쿼트 열기').click();
   await expect(ready).toHaveCount(1,{timeout:20000});
@@ -154,7 +155,7 @@ test('무릎뼈에서 스쿼트를 열고 전신 첫 화면의 즐겨찾기로 �
   await button(page,'장면 저장').click();
   await link('전신으로').click();
   await expect(page.locator('.body-home')).toBeVisible();
-  await expect(button(page,elbow)).toBeVisible();
+  await expect(button(page,elbow)).toHaveCount(0);
   await button(page,'즐겨찾기 1').click();
   await page.getByRole('dialog').getByRole('link',{name:/스쿼트.*두 조건 비교.*최저점.*무릎뼈/}).click();
   await expect(ready).toHaveCount(2,{timeout:20000});

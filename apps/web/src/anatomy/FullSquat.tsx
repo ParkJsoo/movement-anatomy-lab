@@ -32,6 +32,11 @@ export default function FullSquat() {
   const [focus,setFocus] = useState(initial);
   const [zoom,setZoom] = useState(0);
   const [items,setItems] = useState<Surface[]>([]);
+  const [entry] = useState(()=>{
+    const ids = new URLSearchParams(location.search).getAll('structure');
+    return ids.length===1 ? ids[0] : null;
+  });
+  const pendingEntry = useRef(entry);
   const [chosen,setChosen] = useState<string|null>(null);
   const [follow,setFollow] = useState<string|null>(null);
   const [opacity,setOpacity] = useState(1);
@@ -63,6 +68,7 @@ export default function FullSquat() {
     sheet.current?.showModal();
   }
   function pick(item:Surface, closeUp=false) {
+    pendingEntry.current = null;
     player.pause();
     setSolo(false);
     setReveal(closeUp);
@@ -71,6 +77,7 @@ export default function FullSquat() {
     sheet.current?.close();
   }
   function resetView() {
+    pendingEntry.current = null;
     setSolo(false);
     setReveal(false);
     setFollow(null);
@@ -82,6 +89,7 @@ export default function FullSquat() {
     setSolo(!solo);
   }
   function hideMuscles() {
+    pendingEntry.current = null;
     setReveal(false);
     setOpacity(0);
     setSolo(false);
@@ -132,7 +140,14 @@ export default function FullSquat() {
     <div className="body-stage" data-state={status}>
       <AtlasView focus={focus} zoomStep={zoom} selected={chosen} onLoad={next=>{
         setItems(next);
-        if (!next.some(s=>s.id===chosen)) { setChosen(null); setFollow(null); setReveal(false); }
+        // A retry can add a structure missing from the base atlas.
+        const structure = pendingEntry.current && next.find(s=>s.id===pendingEntry.current);
+        if (structure) {
+          pendingEntry.current = null;
+          setChosen(structure.id);
+          setFollow(structure.id);
+          setReveal(true);
+        } else if (!next.some(s=>s.id===chosen)) { setChosen(null); setFollow(null); setReveal(false); }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
         squat={{depth:squatDepth(player.phase),follow,handle,opacity,reveal,solo}}/>

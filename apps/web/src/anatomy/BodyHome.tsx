@@ -2,7 +2,6 @@ import { LicenseLink } from '../LicenseLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, ChevronRight, Expand, Info, Layers, ListFilter, Minus, Plus, Search, X } from 'lucide-react';
 import { AtlasView } from './AtlasView';
-import type { AtlasAnchors } from './atlasAnchors';
 import { areas, atlasPath, displayName, focusFor, validCamera, type AtlasCamera, type Focus, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
 import { JointEntry, elbowSelection, type ExplorePose } from './ElbowEntry';
@@ -10,7 +9,7 @@ import { wristSelection } from './wristParts';
 import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
 import { searchKey, studyPath } from './StudyDirectory';
-import { searchExercises } from './motions';
+import { motions, motionUrl, searchExercises } from './motions';
 import { Favorites } from './Favorites';
 import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
 import './atlas.css';
@@ -20,6 +19,13 @@ import './bodyHome.css';
 const layers = { muscle:'근육', bone:'뼈', band:'힘줄·지지띠', disc:'척추사이원반' };
 const all = Object.keys(layers);
 const front = () => ({...focusFor('all',false), span:1820});
+const exerciseUrl = studyPath+'?view=exercise';
+const areaUrl = studyPath+'?view=area';
+const browse = [
+  {label:'운동별 보기', href:exerciseUrl, detail:''},
+  {label:'부위별 보기', href:areaUrl, detail:''},
+];
+const byArea = (id:Surface['area']) => areaUrl+'&region='+encodeURIComponent(id);
 type Panel = '구조 목록'|'표시층'|'더 보기';
 type Point = [number,number,number];
 
@@ -41,7 +47,6 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   const visit = useJointVisit(catalog?.studies);
   const [items,setItems] = useState<Surface[]>([]);
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
-  const [anchors,setAnchors] = useState<AtlasAnchors|null>(null);
   const [focus,setFocus] = useState<Focus>(front);
   const [zoom,setZoom] = useState(0);
   const [selected,setSelected] = useState<Surface>();
@@ -62,7 +67,10 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   const search = useRef<HTMLInputElement>(null);
   const [suggest,setSuggest] = useState(false);
   const [term,setTerm] = useState('');
-  const suggestions = suggest ? searchExercises(term,catalog?.studies) : [];
+  const suggestions = !suggest ? [] : !term.trim() ? browse : [
+    ...searchExercises(term,catalog?.studies),
+    ...areas.filter(a=>a.label.includes(term.trim())).map(a=>({label:a.label,href:byArea(a.id),detail:'부위'})),
+  ];
   const ready = status==='ready';
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const matches = useMemo(()=> (query.trim()?findSurfaces(index,query):index)
@@ -73,17 +81,23 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   const elbowPart = right && visit.elbow && elbowSelection(visit.elbow,[right.id]);
   const wristPart = right && visit.wrist && wristSelection(visit.wrist,[right.id]);
   // Radius and ulna also occur in the elbow clip. A wrist hit takes priority.
-  const direct = region==='wrist-hand' ? visit.wrist : region==='elbow' ? visit.elbow :
-    elbowPart ? visit.elbow : wristPart ? visit.wrist : undefined;
+  const direct = region==='wrist-hand' ? 'wrist' : region==='elbow' ? 'elbow' :
+    elbowPart ? 'elbow' : wristPart ? 'wrist' : undefined;
   const nearby = catalog?.studies.filter(s=>region && s.bodyAreas?.includes(region));
 
   const match = selected && nearby && studiesFor(nearby, selected.id)[0];
   const exercise = match?.study ?? nearby?.[0];
+  const bundled = !exercise && motions.find(m=>m.areas.some(id=>id===region));
   const fromStudy = cameFrom(studyPath) && new URLSearchParams(location.search).get('from')==='study';
 
   const pose = arm.current && arm.current.id===visit.active?.id ? arm.current.pose : undefined;
-  const placed = !selected && ready && anchors && anchors.wrist[1]-anchors.elbow[1]>51 &&
-    anchors.elbow[1]>68 && anchors.elbow[0]>=246 && anchors.wrist[0]>=233 ? anchors : null;
+  // Forward navigation can reopen a joint after the user picked a different surface.
+  const joint = visit.active?.joint ?? direct;
+  const study = joint && visit[joint];
+  const action = catalog && joint && study && <JointEntry key={joint} explore fromRegion={!!selected}
+    study={study} url={catalog.url} visit={visit.entry(joint)}
+    selected={joint===direct && selected?.side==='right' ? (joint==='elbow'?elbowPart:wristPart) : undefined}
+    resume={pose} onPose={value=>{if (visit.active) arm.current={id:visit.active.id,pose:value};}}/>;
 
   function reset() {
     setSelected(undefined);
@@ -132,7 +146,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
     if (item) { setSelected(item); setRegion(local); }
     if (Array.isArray(saved.shown) && saved.shown.length && saved.shown.every((s:string)=>all.includes(s)) &&
       (!item || saved.shown.includes(item.layer))) setShown(saved.shown);
-    if (search.current && !search.current.value && typeof saved.query==='string') search.current.value=saved.query;
+    if (search.current && !search.current.value && typeof saved.query==='string') setTerm(saved.query);
     if (item && validCamera(saved.overview)) overview.current=saved.overview;
     if (validCamera(saved.camera)) setFocus({...(local?focusFor(local,item?.side==='left'):front()),camera:saved.camera});
   }
@@ -147,7 +161,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   },[]);
   useEffect(()=>{
     const escape = (e:KeyboardEvent)=>{
-      if (e.key==='Escape' && selected && !document.querySelector('dialog[open]')) reset();
+      if (!e.isComposing && e.key==='Escape' && selected && !document.querySelector('dialog[open]')) reset();
     };
     window.addEventListener('keydown',escape);
     return ()=>window.removeEventListener('keydown',escape);
@@ -185,10 +199,16 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
           leave();
           setSuggest(false);
           const value = search.current?.value ?? '';
-          const exact = !__DEMO__ && searchExercises(value,catalog?.studies).find(row=>row.exact);
-          if (exact) {
+          const results = __DEMO__ ? [] : searchExercises(value,catalog?.studies);
+          const exact = results.find(row=>row.exact);
+          if (!__DEMO__ && !value.trim()) {
             event.preventDefault();
-            location.assign(exact.href);
+            location.assign(exerciseUrl);
+            return;
+          }
+          if (exact || (!configured && results.length===1 && /[가-힣a-z]/i.test(value) && !findSurfaces(index,value).length)) {
+            event.preventDefault();
+            location.assign((exact ?? results[0]).href);
             return;
           }
           if (!configured) {
@@ -207,8 +227,8 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         }}>
         <Search aria-hidden size={19}/>
         <input ref={search} name={__DEMO__ || !configured ? undefined : 'q'} type="search"
-          autoComplete="off"
-          onFocus={e=>{setTerm(e.currentTarget.value);setSuggest(!__DEMO__);}}
+          autoComplete="off" value={term}
+          onFocus={()=>setSuggest(!__DEMO__)}
           onClick={()=>setSuggest(!__DEMO__)}
           onChange={e=>{setTerm(e.currentTarget.value);setSuggest(!__DEMO__);}}
           aria-label={!configured ? '운동·구조 검색' : __DEMO__ ? '운동·부위 검색' : '운동·부위·부상 검색'}
@@ -217,20 +237,20 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         {suggestions.length>0 && <ul className="exercise-suggestions" aria-label="운동 검색 결과">
           {suggestions.map(row=><li key={row.href}>
             <a href={row.href} onMouseDown={e=>e.preventDefault()}>
-              {row.label}<small>{row.detail}</small><ChevronRight size={16}/>
+              {row.label} {row.detail && <small>{row.detail}</small>}<ChevronRight size={16}/>
             </a>
           </li>)}
         </ul>}
       </form>}
       <nav aria-label="탐색">
-        {configured && <><a aria-label="운동 찾기" href={studyPath+'?view=exercise'}>운동 찾기 <ChevronRight size={16}/></a>
-          <Favorites/></>}
+        {(configured || !__DEMO__) && <a aria-label="운동 찾기" href={exerciseUrl}>운동 찾기 <ChevronRight size={16}/></a>}
+        {configured && <Favorites/>}
         <button aria-label="더 보기" title="더 보기" onClick={()=>show('더 보기')}><Info size={20}/></button>
       </nav>
     </header>
     <div className="body-stage" data-state={status}>
       <AtlasView focus={focus} visible={visible} onLoad={load} onCamera={v=>camera.current=v}
-        selected={selected?.id ?? null} onSelect={pick} onStatus={setStatus} onAnchors={setAnchors}
+        selected={selected?.id ?? null} onSelect={pick} onStatus={setStatus}
         paused={!!visit.active} zoomStep={zoom}/>
       {ready && <div className="body-zoom">
         <button title="확대" aria-label="확대" onClick={()=>setZoom(n=>n+1)}><Plus/></button>
@@ -242,25 +262,19 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         <p>{areas.find(a=>a.id===region)?.label} · {layers[selected.layer]}</p>
         <h2>{displayName(selected)}</h2>
         <a href={atlasPath+'?structure='+encodeURIComponent(selected.id)}>구조 자세히 보기 <ChevronRight size={15}/></a>
+        {action}
+        {bundled && <div className="body-related">
+          <span>같은 부위 운동</span>
+          <a href={motionUrl(bundled.id)}>전신 {bundled.label} 열기 <ChevronRight size={15}/></a>
+        </div>}
         {exercise && nearby && <div className="body-related">
           <span>{match ? '이 구조가 보이는 운동' : '같은 부위 운동'}</span>
           <a href={studyPath+'?'+(match?.params ?? new URLSearchParams({study:exercise.id}))}>
             {exercise.label} 열기 <ChevronRight size={15}/></a>
-          {nearby.length>1 && <a href={studyPath+'?q='+encodeURIComponent(areas.find(a=>a.id===region)!.label)}>더 보기</a>}
+          {region && nearby.length>1 && <a href={byArea(region)}>더 보기</a>}
         </div>}
       </section>}
-      {catalog && <section className={'body-joints'+(placed?' anchored':'')} aria-label="관절 직접 움직이기">
-        {(['elbow','wrist'] as const).map(joint=>{
-          const study=visit[joint];
-          if (!study || (selected && direct!==study && visit.active?.joint!==joint)) return null;
-          const pos=placed?.[joint];
-          return <div key={joint} style={pos?{left:pos[0],top:pos[1]}:undefined}>
-            <JointEntry explore fromRegion={!!selected} study={study} url={catalog.url} visit={visit.entry(joint)}
-              selected={selected?.side==='right' ? (joint==='elbow'?elbowPart:wristPart) : undefined}
-              resume={pose} onPose={value=>{if (visit.active) arm.current={id:visit.active.id,pose:value};}}/>
-          </div>;
-        })}
-      </section>}
+      {!selected && visit.active && <div hidden>{action}</div>}
       {error && <p className="body-alert" role="alert">운동을 불러오지 못했어요. <button onClick={retry}>다시 시도</button></p>}
     </div>
     <footer className="body-tools">
@@ -290,7 +304,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         <button onClick={()=>setShown(all)}>모두 표시</button></>}
       {panel==='더 보기' && <>
         <a href={atlasPath}>상세 지도 열기 <ArrowRight size={16}/></a>
-        {configured && <a href={studyPath+'?view=area'}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
+        {(configured || !__DEMO__) && <a href={areaUrl}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
         <button onClick={enter} aria-label={configured || __DEMO__ ? '골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
         {!configured && <p>다른 운동과 관절 직접 조작에는 별도 운동 자료가 필요합니다.</p>}
         <LicenseLink />

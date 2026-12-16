@@ -62,7 +62,7 @@ try {
     await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '운동해부학 랩');
     assert.equal(await page.locator('footer a[href*="motion="]').count(),0);
-    await page.getByRole('searchbox').click();
+    await page.getByRole('searchbox').fill('스쿼');
     await page.getByRole('list',{name:'운동 검색 결과'}).getByRole('link',{name:/스쿼트/}).click();
     await button('최저점').click();
     assert.equal(await page.getByLabel('스쿼트 재생 위치').inputValue(), '500');
@@ -77,7 +77,7 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     for (const path of ['/anatomy/atlas', '/anatomy/studies', '/unknown']) {
       await page.goto(origin + path);
-      if (path === '/anatomy/studies') await page.getByText('이 환경에 연결된 운동 장면이 없습니다.').waitFor();
+      if (path === '/anatomy/studies') await page.getByRole('link',{name:'전신 스쿼트'}).waitFor();
       else await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }

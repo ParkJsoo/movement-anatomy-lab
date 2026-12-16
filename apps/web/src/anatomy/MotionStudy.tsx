@@ -54,18 +54,18 @@ export default function MotionStudy() {
   const saved = params.has('item') || params.has('saved');
   const requested = study?.id ?? (!hash && saved ? selected : null);
   return <div className={requested ? "anatomy-app" : "anatomy-app discovery-shell"}>
-    <header className="anatomy-header explorer-nav">
-      <a href={requested ? '/anatomy?from=study' : '/anatomy'} onClick={() => leave.current?.()}>
+    {requested && <header className="anatomy-header explorer-nav">
+      <a href="/anatomy?from=study" onClick={() => leave.current?.()}>
         <ArrowLeft size={18}/>전신으로
       </a>
       {cameFrom(atlasPath) && selected && <button onClick={() => { leave.current?.(); history.back(); }}>상세 지도로 돌아가기</button>}
-      {requested && <a onClick={() => leave.current?.()} href={`${studyPath}?view=exercise`}>운동 목록</a>}
-    </header>
+      <a onClick={() => leave.current?.()} href={`${studyPath}?view=exercise`}>운동 목록</a>
+    </header>}
     <main className="anatomy-main motion-main">
-      {!(catalog && requested) && <div className="anatomy-heading"><div><h1>운동 탐색</h1></div><Favorites /></div>}
-      {!configuredCatalog && <p>이 환경에 연결된 운동 장면이 없습니다.</p>}
+      {!requested && <h1 className="directory-title">운동 탐색</h1>}
+      {!requested && !catalog && configuredCatalog && (!error || __DEMO__) && <a href="/anatomy">전신으로</a>}
       {error && <div role="alert"><p>{error}</p><button onClick={retry}>목록 다시 불러오기</button></div>}
-      {!catalog && (!configuredCatalog || (error && !__DEMO__)) && <StudyDirectory studies={[]} />}
+      {!catalog && (!configuredCatalog || (error && !__DEMO__)) && <StudyDirectory studies={[]} startWithExercises={params.get('view') !== 'area'} />}
       {configuredCatalog && !catalog && !error && <p role="status">운동 목록을 불러오는 중…</p>}
       {catalog && !requested && <>
         {hash && <p role="alert">운동 연결을 열 수 없습니다. 운동과 단계, 콘텐츠 버전을 확인하세요. 아래에서 다른 운동을 선택할 수 있습니다.</p>}

@@ -77,3 +77,20 @@ test('전신 스쿼트에서 3D 복구 후 컨트롤을 다시 쓸 수 있다',a
   await page.getByRole('button',{name:'3D 다시 시도'}).click();
   await expect(page.getByLabel('스쿼트 재생 위치')).toHaveValue('0',{timeout:15000});
 });
+
+test('추가 모델 복구 시 진입 구조를 따라가되 사용자가 복원한 전신 시점은 유지한다',async ({page})=>{
+  test.setTimeout(60000);
+  for (const reset of [false,true]) {
+    await page.route('**/body-extra.glb',route=>route.abort());
+    await page.goto('/?motion=squat&structure=FJ1430');
+    const retry=page.getByRole('alert').getByRole('button',{name:'다시 시도'});
+    await expect(retry).toBeVisible({timeout:15000});
+    if (reset) await page.getByRole('button',{name:'전신 맞춤'}).click();
+    await page.unroute('**/body-extra.glb');
+    await retry.click();
+    await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:15000});
+    await expect(retry).toHaveCount(0);
+    if (reset) await expect(page.locator('.squat-picked')).toHaveCount(0);
+    else await expect(page.locator('.squat-picked strong')).toHaveText('오른쪽 오금근');
+  }
+});

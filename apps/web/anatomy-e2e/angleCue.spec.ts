@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { selectHomeJoint } from './selectHomeJoint';
 
 test.beforeEach(async ({page})=>{
   test.skip(!process.env.ANATOMY_ELBOW_TEST,'호환 팔꿈치와 손목 자료 필요');
   await page.goto('/anatomy');
 });
 
-test('전신 진입 직후 팔꿈치의 모형 범위와 절반을 보고 고리를 맞춘다',async({page})=>{
-  await page.getByRole('button',{name:'오른쪽 팔꿈치 움직이기'}).click();
+test('전신에서 위팔근을 골라 팔꿈치의 모형 범위와 절반을 보고 고리를 맞춘다',async({page})=>{
+  const open=await selectHomeJoint(page,'팔꿈치');
+  await open.click();
   const dialog=page.getByRole('dialog');
   const handle=dialog.getByRole('slider');
   await expect(handle).toHaveAccessibleDescription('모형 범위 0~75°',{timeout:20000});
@@ -34,7 +36,8 @@ test('전신 진입 직후 팔꿈치의 모형 범위와 절반을 보고 고리
 });
 
 test('손목 좌우 기울기에 맞춰 양쪽의 다른 한도를 알린다',async({page})=>{
-  await page.getByRole('button',{name:'오른쪽 손목 움직이기'}).click();
+  const open=await selectHomeJoint(page,'손목');
+  await open.click();
   const dialog=page.getByRole('dialog');
   const handle=dialog.getByRole('slider');
   await expect(handle).toHaveAccessibleDescription('모형 범위 양쪽 26°',{timeout:20000});

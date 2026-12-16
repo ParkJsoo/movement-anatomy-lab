@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { selectHomeJoint } from './selectHomeJoint';
 
 test('지도에서 부상 주제를 바꿔도 선택과 표시, 좌우와 검색어를 복원한다', async ({page}) => {
   test.setTimeout(60_000);
@@ -68,8 +69,9 @@ test('관절 화면을 새로고침해도 원래 운동으로 한 번에 돌아�
   await position.fill('39');
   await page.getByRole('link',{name:'전신으로'}).click();
   for (let i=0;i<2;i++) {
-    await page.getByRole('button',{name:'오른쪽 팔꿈치 움직이기'}).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    const open=await selectHomeJoint(page,'팔꿈치');
+    await open.click();
+    await expect(page.getByRole('dialog',{name:'팔꿈치 직접 움직이기'})).toBeVisible();
     await page.reload();
   }
   await page.getByRole('button',{name:'운동으로 돌아가기'}).click();

@@ -4,7 +4,7 @@
 
 **Rotate a moving 3D body, zoom in on a muscle or bone and change the pose yourself.**
 
-Open the search field on the home screen to choose an exercise, or type “squat” and press Enter. Drag the hip handle to set the depth or search for the kneecap to follow it. [Controls and model limitations](public-docs/en/anatomy-guide.md#full-body-squat)
+Choose **운동 찾기** (Find exercises) on the home screen, or type “squat” and press Enter. Drag the hip handle to set the depth or search for the kneecap to follow it. [Controls and model limitations](public-docs/en/anatomy-guide.md#full-body-squat)
 
 ## Demo
 
@@ -21,7 +21,7 @@ Open the search field on the home screen to choose an exercise, or type “squat
 
 [Watch the GIF · 705 KB](public-docs/media/wrist.gif) · [Still at 16°](public-docs/media/wrist.png) · [Visual credits and licenses](#visual-credits-and-licenses)
 
-1. In the full-body explorer, open **오른쪽 손목 움직이기** (Move the right wrist) and select **노쪽손목굽힘근** (flexor carpi radialis).
+1. In the full-body explorer, select 오른쪽 손배뼈 (right scaphoid) in **구조 목록** (Structures). Open **오른쪽 손목 움직이기** (Move the right wrist) and select **노쪽손목굽힘근** (flexor carpi radialis).
 2. Drag the ring on the hand to **16° 굽힘** (16° of flexion). For 1° steps, focus the ring and press the Up arrow.
 3. Under **같은 자세에서 구조 바꾸기** (Switch structures in the same pose), select **긴노쪽손목폄근** (extensor carpi radialis longus). The bold arrow shows the direction the muscle assists. Neither color nor arrow size measures muscle activity or force.
 

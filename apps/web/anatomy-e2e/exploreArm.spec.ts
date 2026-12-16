@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { selectHomeJoint } from './selectHomeJoint';
 
 test('전신에서 고리를 직접 끌고 위팔 뒤쪽을 선택해도 그 각도와 이전 장면을 보존한다', async ({page,isMobile})=>{
   test.skip(!process.env.ANATOMY_ELBOW_TEST,'호환 팔꿈치 자료 필요');
   if (!isMobile) await page.setViewportSize({width:1280,height:720});
   await page.goto('/anatomy');
-  const open=page.getByRole('button',{name:'오른쪽 팔꿈치 움직이기'});
+  const open=await selectHomeJoint(page,'팔꿈치','왼쪽');
   await open.click();
   const arm=page.getByRole('dialog',{name:'팔꿈치 직접 움직이기'});
   const handle=arm.getByRole('slider',{name:'손목을 끌어 팔꿈치 굽힘 조절'});
@@ -48,14 +49,16 @@ test('전신에서 고리를 직접 끌고 위팔 뒤쪽을 선택해도 그 각
   await select.selectOption('FJ1478');
   await expect(arm.locator('.elbow-role')).toHaveText('굽히기를 도와요');
   await expect(handle).toHaveAttribute('aria-valuenow',angle!);
-  await arm.getByRole('button',{name:'전신으로'}).click();
+  await arm.getByRole('button',{name:'선택 부위로'}).click();
   await expect(open).toBeFocused();
+  await expect(page.locator('.body-picked')).toContainText('왼쪽 위팔근');
 });
 
 test('미선택과 뼈 선택은 부하 비교에서도 다르게 표시한다',async ({page})=>{
   test.skip(!process.env.ANATOMY_ELBOW_TEST,'호환 팔꿈치 자료 필요');
   await page.goto('/anatomy');
-  await page.getByRole('button',{name:'오른쪽 팔꿈치 움직이기'}).click();
+  const open=await selectHomeJoint(page,'팔꿈치','왼쪽');
+  await open.click();
   const arm=page.getByRole('dialog',{name:'팔꿈치 직접 움직이기'});
   await arm.getByRole('button',{name:'부하 비교'}).click({timeout:20000});
   const panel=arm.getByRole('region',{name:'같은 자세에서 부하 비교'});

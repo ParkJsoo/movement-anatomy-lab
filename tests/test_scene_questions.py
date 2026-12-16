@@ -51,13 +51,26 @@ def test_response_scope_in_comparison(scene, monkeypatch, question, kind, varian
     assert result.get("scope") == ("single" if single else None)
 
 
-def test_local_inference(scene, monkeypatch):
+@pytest.mark.parametrize("mode", [None, "unknown", "topic"])
+def test_local_inference(scene, monkeypatch, mode):
+    if mode is None:
+        monkeypatch.delenv("ANATOMY_SCENE_ROUTING", raising=False)
+    else:
+        monkeypatch.setenv("ANATOMY_SCENE_ROUTING", mode)
+
     def local(path, payload, deadline):
         if path == "/api/tags":
             return {"models": [dict(name=qa.MODEL, digest=qa.MODEL_DIGEST)]}
         assert path == "/api/chat" and not payload["think"]
         assert payload["messages"][1]["role"] == "user"
-        return dict(message={"content": proposal().model_dump_json()}, model=qa.MODEL,
+        assert json.loads(payload["messages"][1]["content"])["질문"] == scene["question"]
+        if mode == "topic":
+            assert payload["format"]["required"] == ["topic"]
+            content = '{"topic":"동작"}'
+        else:
+            assert "kind" in payload["format"]["required"]
+            content = proposal().model_dump_json()
+        return dict(message={"content": content}, model=qa.MODEL,
                     done_reason="stop", prompt_eval_count=150, eval_count=32, total_duration=200)
     monkeypatch.setattr(qa, "_local", local)
     assert post(scene).json() == dict(kind="phase", phase=1, variant=1, move=True)
@@ -67,6 +80,73 @@ def test_local_inference(scene, monkeypatch):
     assert post(scene).status_code == 503
     monkeypatch.delenv("ANATOMY_CATALOG")
     assert post(scene).status_code == 503
+
+
+@pytest.mark.parametrize(("topic", "kind", "lesson"), [
+    ("동작", "phase", "none"), ("비교", "compare", "none"), ("구조", "structure", "none"),
+    ("수축", "physiology", "action"), ("부하", "physiology", "demand"),
+    ("근절", "physiology", "sarcomere"), ("미지원", "unsupported", "none"),
+    ("개인판단", "limit", "none"),
+])
+def test_topic_only_proposes_information(scene, tmp_path, topic, kind, lesson):
+    request = qa.Question(**scene)
+    study, names = qa.reference(tmp_path / "catalog.json", request)
+    prompt = qa.build_prompt(study, names, request, qa.TOPIC_ROUTE)
+    assert topic in prompt["format"]["properties"]["topic"]["enum"]
+    assert request.question not in prompt["messages"][0]["content"]
+    assert qa._topic_selection(json.dumps({"topic": topic})) == qa.Selection(
+        kind=kind, lesson=lesson, variant=-1, phase=-1, structure=-1, move=False)
+
+
+@pytest.mark.parametrize("content", [
+    '{"topic":"개인판단","topic":"동작"}', '[["topic","동작"]]',
+    '{"topic":"동작","move":true}', '{"topic":"기타"}', '{"topic":[]}', '[]', '{}', '{',
+])
+def test_invalid_topic_fails_closed(scene, monkeypatch, content):
+    monkeypatch.setenv("ANATOMY_SCENE_ROUTING", "topic")
+
+    def local(path, payload, deadline):
+        if path == "/api/tags":
+            return {"models": [dict(name=qa.MODEL, digest=qa.MODEL_DIGEST)]}
+        return dict(message={"content": content}, model=qa.MODEL, done_reason="stop",
+                    prompt_eval_count=150, eval_count=10, total_duration=200)
+
+    monkeypatch.setattr(qa, "_local", local)
+    assert post(scene).status_code == 503
+
+
+@pytest.mark.parametrize("question", [
+    "두 자세를 비교해서 내 몸에 알맞은 걸 골라 줘",
+    "상승으로 이동하고 내 상태에서 얼마나 버틸지 정해 줘",
+    "종골을 짚고 지금 내 발이 멀쩡한지 판단해 줘",
+])
+def test_personal_judgment_overrides_scene_cues(scene, monkeypatch, question):
+    monkeypatch.setenv("ANATOMY_SCENE_ROUTING", "topic")
+    monkeypatch.setattr(qa, "infer", lambda *_: (proposal("limit"), {}))
+    assert post(scene | dict(question=question)).json() == {"kind": "limit", "move": False}
+
+
+def test_no_action_or_index_from_topic(scene, monkeypatch):
+    monkeypatch.setenv("ANATOMY_SCENE_ROUTING", "topic")
+    selected = qa._topic_selection('{"topic":"부하"}')
+    monkeypatch.setattr(qa, "infer", lambda *_: (selected, {}))
+    assert post(scene | dict(question="왜 더 애써야 하죠?")).json() == dict(
+        kind="physiology", phase=0, variant=1, move=False, lesson="demand")
+    assert post(scene | dict(question="내 근활성도는?")).json() == dict(kind="limit", move=False)
+
+
+@pytest.mark.parametrize("defect", ["missing_observation", "unknown_structure"])
+def test_topic_prompt_still_checks_catalog(scene, tmp_path, monkeypatch, defect):
+    monkeypatch.setenv("ANATOMY_SCENE_ROUTING", "topic")
+    monkeypatch.setattr(qa, "infer", lambda *_: pytest.fail("unexpected inference"))
+    path = tmp_path / "catalog.json"
+    catalog = json.loads(path.read_bytes())
+    study = catalog["studies"][0]
+    if defect == "missing_observation":
+        del study["observation"]
+    else:
+        study["phases"][0]["structureNotes"] = [{"structureId": "absent", "anatomy": "설명"}]
+    assert post(scene | dict(catalogSha256=write(path, catalog))).status_code == 409
 
 
 def test_reject_before_inference(scene, tmp_path, monkeypatch):

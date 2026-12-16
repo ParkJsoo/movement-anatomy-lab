@@ -271,43 +271,58 @@ test('운동에서 부상 모형을 열고 닫을 때 멈춘 비교 장면이 �
   expect(await save()).toEqual(before);
 });
 
+async function saveCameraOffset(page: Page) {
+  await page.getByRole('button', { name: '장면 저장', exact: true }).click();
+  return page.evaluate(() => {
+    const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene.camera;
+    return position.map((v: number, i: number) => v - target[i]) as number[];
+  });
+}
+
+function expectSameOffset(actual: number[], expected: number[]) {
+  expected.forEach((v, i) => expect(actual[i]).toBeCloseTo(v, 6));
+}
+
 test('좁은 화면에서 비교를 켜면 기본 시점을 다시 맞추고 두 화면의 높이를 정렬한다', async ({ page }) => {
   test.skip(!process.env.ANATOMY_STUDY_TEST, '어깨 올리기 카탈로그를 연결한 환경에서 실행');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/anatomy/studies?study=shoulder-elevation');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const distance = async () => {
-    await button('장면 저장').click();
-    return page.evaluate(() => {
-      const { camera } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene;
-      return Math.hypot(...camera.position.map((v:number,i:number) => v-camera.target[i]));
-    });
-  };
-  await page.locator('.motion-view [data-ready=true]').waitFor();
-  const start = await distance();
+  const ready = page.locator('.motion-view [data-ready=true]');
+  await ready.waitFor();
+  const start = await saveCameraOffset(page);
   await button('두 조건 비교').click();
+  await expect(ready).toHaveCount(2);
   const canvases = page.locator('.motion-view canvas');
   await expect(canvases).toHaveCount(2);
-  const split = await distance();
-  expect(split).toBeGreaterThan(start);
+  const split = await saveCameraOffset(page);
+  expect(Math.hypot(...split)).toBeGreaterThan(Math.hypot(...start));
+  expect(split[2]).toBeGreaterThan(0);
+  expect(split[0] / split[2]).toBeCloseTo(-1);
+  expect(split[1] / split[2]).toBeCloseTo(0);
+  // The recommended right-front fit and the rear fit use different bounds.
   await button('뒤').click();
-  expect(await distance()).toBeCloseTo(split, 6);
-  const widths = await canvases.evaluateAll(items => items.map(item => item.clientWidth));
-  expect(widths[0]).toBe(widths[1]);
-  const tops = await canvases.evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
-  expect(tops[0]).toBe(tops[1]);
+  const rear = await saveCameraOffset(page);
+  expect(rear[2]).toBeLessThan(0);
+  expect(rear[0] / rear[2]).toBeCloseTo(.25);
+  expect(rear[1] / rear[2]).toBeCloseTo(-.12);
+  await button('추천 시점').click();
+  expectSameOffset(await saveCameraOffset(page), split);
+  await button('뒤').click();
+  expectSameOffset(await saveCameraOffset(page), rear);
+  const [left, right] = await canvases.evaluateAll(items => items.map(item => {
+    const { width, height, top } = item.getBoundingClientRect();
+    return { width, height, top };
+  }));
+  expect(left.width).toBeGreaterThan(0);
+  expect(left.height).toBeGreaterThan(0);
+  expect(left).toEqual(right);
 });
 
 test('두 운동의 전체 이동 범위로 손을 맞추고 위에서 본 회전 장면을 복원한다', async ({ page }) => {
   test.skip(!process.env.ANATOMY_FRAMING_TEST, '손목 기울이기와 몸통 회전 카탈로그를 연결한 환경에서 실행');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const camera = async () => {
-    await button('장면 저장').click();
-    return page.evaluate(() => {
-      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene.camera;
-      return position.map((v: number, i: number) => v-target[i]) as number[];
-    });
-  };
+  const camera = () => saveCameraOffset(page);
   await page.goto('/anatomy/studies?study=wrist-deviation');
   await button('두 조건 비교').click();
   await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
@@ -341,13 +356,19 @@ test('두 운동의 전체 이동 범위로 손을 맞추고 위에서 본 회�
   await openFavorite(page);
   await expect(page.getByLabel('구조 찾기')).toHaveValue('');
   const restored = await camera();
-  top.forEach((v,i) => expect(restored[i]).toBeCloseTo(v,6));
+  expectSameOffset(restored, top);
 });
 
 test('두 조건의 관찰 안내와 비스듬한 시점을 저장하고 복원한다', async ({ page }) => {
   test.skip(!process.env.ANATOMY_GUIDES_TEST, '옆으로 누워 다리 들기가 있는 카탈로그에서 실행');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  await page.goto('/anatomy/studies?study=side-hip-abduction');
+  const [catalog] = await Promise.all([
+    page.waitForResponse(async response => {
+      if (response.request().resourceType() !== 'fetch' || !response.url().endsWith('.json')) return false;
+      return Array.isArray((await response.json()).studies);
+    }),
+    page.goto('/anatomy/studies?study=side-hip-abduction'),
+  ]);
   await page.locator('.motion-view [data-ready=true]').waitFor();
   const guide = page.getByLabel('운동 관찰 안내');
   await expect(page.getByLabel('이 장면의 구조')).toContainText('중간볼기근');
@@ -355,24 +376,30 @@ test('두 조건의 관찰 안내와 비스듬한 시점을 저장하고 복원�
   await button('두 조건 비교').click();
   await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
   await expect(guide).toContainText('비교할 점');
-  const inclination = async () => {
-    await button('장면 저장').click();
-    return page.evaluate(() => {
-      const { position, target } = JSON.parse(localStorage.getItem('movement-anatomy.classes.v1')!).entries[0].scene.camera;
-      return (position[1]-target[1])/(position[2]-target[2]);
-    });
+  const { studies } = await catalog.json();
+  const study = studies.find((item: { id: string }) => item.id === 'side-hip-abduction');
+  // Earlier catalogs start oblique. Newer catalogs compare the legs head-on.
+  expect(['front', 'oblique']).toContain(study.initialView);
+  const checkView = async (slope: number) => {
+    const offset = await saveCameraOffset(page);
+    const [x, y, z] = offset;
+    expect(z).toBeGreaterThan(0);
+    expect(x / z).toBeCloseTo(0);
+    expect(y / z).toBeCloseTo(slope);
+    return offset;
   };
-  expect(await inclination()).toBeCloseTo(.85);
+  await checkView(study.initialView === 'front' ? 0 : .85);
   await button('앞').click();
-  expect(await inclination()).toBeCloseTo(0);
+  await checkView(0);
   await button('비스듬히').click();
-  expect(await inclination()).toBeCloseTo(.85);
+  const oblique = await checkView(.85);
   await button('두 조건 비교').click();
   await expect(guide).toHaveCount(0);
   await button('옆').click();
   await openFavorite(page);
   await expect(guide).toContainText('비교할 점');
-  expect(await inclination()).toBeCloseTo(.85);
+  await expect(page.locator('.motion-view [data-ready=true]')).toHaveCount(2);
+  expectSameOffset(await checkView(.85), oblique);
 });
 
 test('운동명 검색, 무릎뼈 선택, 전체화면 복귀와 즐겨찾기 재열기', async ({page}) => {

@@ -15,7 +15,7 @@ import { ArrowLeft, Search, ChevronRight, Play, Scale, Layers, PersonStanding, X
 
 import { AreaExplorer } from './AreaExplorer';
 import { Favorites } from './Favorites';
-import { categories, category, exerciseList, type Exercise } from './exerciseGroups';
+import { aliases, categories, category, exerciseList, type Exercise } from './exerciseGroups';
 import './discovery.css';
 
 export const studyPath = '/anatomy/studies';
@@ -36,13 +36,6 @@ function initialQuery() {
 declare const __ATLAS_NAMES__: Omit<Surface, 'fit'>[];
 const surfaceIndex = indexSurfaces(__ATLAS_NAMES__);
 
-const aliases = new Map([
-  ['heel-raise', '카프레이즈 카프레이스 calf raise'], ['elbow-flexion', '암컬 바이셉스컬 이두컬 biceps curl'],
-  ['squat', '스쿼팅 스쾃 스쿼트 squat'], ['knee-curl', '레그컬 leg curl'],
-  ['seated-knee-extension', '레그익스텐션 leg extension'], ['side-hip-abduction', '힙어브덕션 hip abduction'],
-  ['shoulder-elevation', '프론트레이즈 사이드레터럴레이즈 lateral raise front raise'],
-  ['supine-elbow-extension', '라잉트라이셉스익스텐션 lying triceps extension'],
-]);
 const topicAliases = new Map([
   ['slap','슬랩'], ['carpal','수근관증후군'], ['mallet','망치손가락'],
   ['tennis','테니스엘보우'], ['golf','골프엘보우'], ['disc','허리디스크'],
@@ -88,25 +81,6 @@ export function PreviewCredits({studies}:{studies:Study[]}) {
 
 const loadComparisonPath=studyPath+'?joint=elbow&load=compare';
 
-function SquatIcon() {
-  return <span className="exercise-preview" aria-hidden>
-    <svg viewBox="0 0 100 100" width="100%" fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <ellipse cx="49" cy="90" rx="32" ry="2.6" fill="#ccdcd5"/>
-      <g stroke="#75a396" strokeWidth="8">
-        <path d="M42 31L76 29M37 54L64 59L54 83L64 84"/>
-      </g>
-      <circle cx="50" cy="17" r="8" fill="#1b665d"/>
-      <g stroke="#185c53">
-        <path d="M43 32L28 57" strokeWidth="15"/>
-        <path d="M28 58L53 65" strokeWidth="12"/>
-        <path d="M54 65L43 86H55M43 34L82 35" strokeWidth="8"/>
-      </g>
-      <path d="M28 58L53 65L43 85" stroke="#8ce0c8" strokeWidth="1.6"/>
-      {[ [28,58],[53,65],[43,85] ].map(([x,y])=><circle key={x} cx={x} cy={y} r="2.5" fill="white"/>)}
-    </svg>
-  </span>;
-}
-
 type DirectoryProps = {studies:Study[]; catalogUrl?:URL; startWithExercises?:boolean};
 
 export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:DirectoryProps) {
@@ -128,12 +102,12 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
     (term==='상체' && (a.group==='상지' || a.group==='몸통·척추')));
   const surfaces = term ? findSurfaces(surfaceIndex,query).map(({item})=>item) : [];
   const linked = new Set(surfaces.flatMap(item=>studiesFor(studies,item.id).map(match=>match.study)));
-  const all = exerciseList(studies);
-  const exercises = all.filter(({id,label,study,areas})=>jointQuery
+  const all = exerciseList(studies,motions);
+  const exercises = all.filter(({id,label,study,areas,full})=>jointQuery
     ? study && ((jointQuery[1]!=='손목' && supportsElbow(study)) || (jointQuery[1]!=='팔꿈치' && supportsWrist(study)))
     : !term || matches(label,id,aliases.get(id) ?? '') ||
       (study && (linked.has(study) || matches(study.label,study.region,...study.clips.map(c=>c.label)))) ||
-      motions.some(m=>m.id===id && matches(...motionTerms(m))) || regions.some(a=>areas.includes(a.id)));
+      (full && matches(...motionTerms(full))) || regions.some(a=>areas.includes(a.id)));
   const injuries = term ? conditions.filter(c=>matches(c.title,c.location,c.overlay,topicAliases.get(c.id) ?? '') ||
     regions.some(a=>a.id===c.area)) : [];
 
@@ -175,6 +149,7 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
   function list(entries:Exercise[]) {
     return <ul className="motion-directory">
       {entries.map(({id,label,full,study})=>{
+        const Icon = full?.Icon;
         const match = selected && study && studiesFor([study],selected.id)[0];
         const playback = match ? studyPath+'?'+match.params : studyUrl(id);
         const clips = study?.clips.map(c=>c.label).join(' · ');
@@ -182,10 +157,10 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
         const showWrist = !left && study && study===wrist && (!byExercise || !term || namedJoint || jointQuery || handPart || matches(label,'손목 폄','wrist'));
         return <li key={id}>
           <a className="exercise-open" href={full ? motionUrl(id,selected?.id) : playback} aria-label={full?'전신 '+label:undefined}>
-            {full && id==='squat' ? <SquatIcon/> : study && catalogUrl ? <Preview study={study} url={catalogUrl}/> :
+            {Icon ? <Icon/> : !full && study && catalogUrl ? <Preview study={study} url={catalogUrl}/> :
               <span className="exercise-preview"><PersonStanding size={44} aria-hidden/></span>}
             <span className="exercise-copy"><strong>{label}</strong>
-              <span>{full ? '전신 · 직접 조작' : study?.region}</span>
+              <span>{full ? '전신 3D' : study?.region}</span>
             </span>
             <Play aria-hidden size={16} fill="currentColor"/>
           </a>

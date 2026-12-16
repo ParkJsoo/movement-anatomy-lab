@@ -23,6 +23,10 @@ for (const entry of readdirSync(site, { recursive: true, withFileTypes: true }))
   files.set('/' + name, data);
 }
 assert.equal(files.size, inventory.length);
+for (const [name,data] of files) {
+  assert(!/^\/assets\/(FullBodyPlayer|squat)-/.test(name), 'Full-body movement chunk in restricted build');
+  if (name.endsWith('.js')) assert(!data.includes('스쿼트 깊이 조절'), 'Full-body rig in restricted build');
+}
 const catalog = '/movement/catalog.json';
 const wrist = files.has(catalog);
 const reference = JSON.parse(readFileSync(new URL('static-files.json', import.meta.url)));
@@ -84,7 +88,7 @@ try {
       const url = new URL(req.url());
       if (url.origin !== origin || req.method() !== 'GET' || req.postData() || req.headers().cookie ||
           (!pages.has(url.pathname) && !files.has(url.pathname)) ||
-          !['', '?view=search', '?study=wrist-motion', '?area=calf'].includes(url.search) ||
+          !['', '?motion=squat', '?view=search', '?study=wrist-motion', '?area=calf'].includes(url.search) ||
           /demo-probe|item=/.test(req.headers().referer ?? '')) {
         invalid++;
         return route.abort();
@@ -98,7 +102,8 @@ try {
     const hit = name => width < 1000 ? button(name).tap() : button(name).click();
     const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const ready = page.locator('[data-testid="anatomy-viewer"][data-ready="true"]');
-    await page.goto(origin);
+    await page.goto(origin + (width===820 ? '/?motion=squat' : ''));
+    await expect(page.getByRole('heading',{level:1})).toHaveText('운동해부학 랩');
     await page.locator('.atlas-canvas[data-ready=true]').waitFor();
     await fits();
     await page.screenshot({ path: join(root, 'home-' + width + '.png') });

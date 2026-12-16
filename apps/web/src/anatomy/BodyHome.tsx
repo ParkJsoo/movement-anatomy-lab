@@ -10,6 +10,7 @@ import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
 import { searchKey, studyPath } from './StudyDirectory';
 import { motions, motionUrl, searchExercises } from './motions';
+import { exerciseList } from './exerciseGroups';
 import { Favorites } from './Favorites';
 import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
 import './atlas.css';
@@ -83,11 +84,12 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   // Radius and ulna also occur in the elbow clip. A wrist hit takes priority.
   const direct = region==='wrist-hand' ? 'wrist' : region==='elbow' ? 'elbow' :
     elbowPart ? 'elbow' : wristPart ? 'wrist' : undefined;
-  const nearby = catalog?.studies.filter(s=>region && s.bodyAreas?.includes(region));
-
-  const match = selected && nearby && studiesFor(nearby, selected.id)[0];
-  const exercise = match?.study ?? nearby?.[0];
-  const bundled = !exercise && motions.find(m=>m.areas.some(id=>id===region));
+  const nearby = region ? exerciseList(catalog?.studies ?? [],motions).filter(row=>row.areas.includes(region)) : [];
+  // Preserve catalog order and the verified comparison variant for the selected side.
+  const comparisons = catalog?.studies.filter(study=>nearby.some(row=>row.study===study)) ?? [];
+  const match = selected && studiesFor(comparisons,selected.id)[0];
+  const exercise = match?.study ?? comparisons[0];
+  const bundled = nearby.find(row=>row.full && row.study===exercise)?.full ?? nearby.find(row=>row.full)?.full;
   const fromStudy = cameFrom(studyPath) && new URLSearchParams(location.search).get('from')==='study';
 
   const pose = arm.current && arm.current.id===visit.active?.id ? arm.current.pose : undefined;
@@ -196,11 +198,20 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
           }
         }}
         onSubmit={event => {
-          leave();
-          setSuggest(false);
           const value = search.current?.value ?? '';
           const results = __DEMO__ ? [] : searchExercises(value,catalog?.studies);
           const exact = results.find(row=>row.exact);
+          if (!configured && value.trim() && !exact && results.length>1) {
+            event.preventDefault();
+            setSuggest(true);
+            const form = event.currentTarget;
+            requestAnimationFrame(()=>{
+              if (form.contains(document.activeElement)) form.querySelector('a')?.focus();
+            });
+            return;
+          }
+          leave();
+          setSuggest(false);
           if (!__DEMO__ && !value.trim()) {
             event.preventDefault();
             location.assign(exerciseUrl);
@@ -263,14 +274,11 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
         <h2>{displayName(selected)}</h2>
         <a href={atlasPath+'?structure='+encodeURIComponent(selected.id)}>구조 자세히 보기 <ChevronRight size={15}/></a>
         {action}
-        {bundled && <div className="body-related">
-          <span>같은 부위 운동</span>
-          <a href={motionUrl(bundled.id)}>전신 {bundled.label} 열기 <ChevronRight size={15}/></a>
-        </div>}
-        {exercise && nearby && <div className="body-related">
-          <span>{match ? '이 구조가 보이는 운동' : '같은 부위 운동'}</span>
-          <a href={studyPath+'?'+(match?.params ?? new URLSearchParams({study:exercise.id}))}>
-            {exercise.label} 열기 <ChevronRight size={15}/></a>
+        {(bundled || exercise) && <div className="body-related">
+          {!(bundled && exercise) && <span>{match ? '이 구조가 보이는 운동' : '같은 부위 운동'}</span>}
+          {bundled && <a href={motionUrl(bundled.id,selected.id)}>전신 {bundled.label} 열기 <ChevronRight size={15}/></a>}
+          {exercise && <a href={studyPath+'?'+(match?.params ?? new URLSearchParams({study:exercise.id}))}>
+            {exercise.label}{bundled ? ' 비교' : ''} 열기 <ChevronRight size={15}/></a>}
           {region && nearby.length>1 && <a href={byArea(region)}>더 보기</a>}
         </div>}
       </section>}

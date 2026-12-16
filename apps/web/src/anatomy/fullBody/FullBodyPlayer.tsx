@@ -1,35 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronsUpDown, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
-import { LicenseLink } from '../LicenseLink';
-import { AtlasView } from './AtlasView';
-import { displayName, type Focus, type Surface } from './atlas';
-import { findSurfaces, indexSurfaces } from './atlasSearch';
-import { dragDepth, squatDepth } from './squatRig';
-import { configuredCatalog, useStudies } from './useStudies';
-import { useSquatPlayback } from './useSquatPlayback';
-import './atlas.css';
-import './bodyHome.css';
-import './fullSquat.css';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
+import { LicenseLink } from '../../LicenseLink';
+import { AtlasView } from '../AtlasView';
+import { displayName, type Surface } from '../atlas';
+import { findSurfaces, indexSurfaces } from '../atlasSearch';
+import { studyUrl } from '../motions';
+import { MotionHandle } from './MotionHandle';
+import type { MotionDefinition, MotionEntry } from './types';
+import { configuredCatalog, useStudies } from '../useStudies';
+import { useMotionPlayback } from './useMotionPlayback';
+import '../atlas.css';
+import '../bodyHome.css';
+import './player.css';
 
-const initial = ():Focus => ({
-  center:[0,765,299], span:1860,
-  camera:{position:[2860,1140,2136],target:[0,765,299],zoom:1},
-});
-type Drag = {id:number; y:number; phase:number; travel:number; playing:boolean};
 type Panel = '구조 찾기'|'표시층'|'모형 정보';
 
-function CatalogLink() {
+function CatalogLink({id,label}:Pick<MotionEntry,'id'|'label'>) {
   const {catalog} = useStudies();
-  return catalog?.studies.some(study=>study.id==='squat')
-    ? <a href="/anatomy/studies?study=squat">별도 스쿼트 장면 열기</a>
+  return catalog?.studies.some(study=>study.id===id)
+    ? <a href={studyUrl(id)}>별도 {label} 장면 열기</a>
     : <a href="/anatomy/studies">연결된 운동 목록</a>;
 }
 
-export default function FullSquat() {
+type Props = {motion:MotionEntry;definition:MotionDefinition};
+
+export default function FullBodyPlayer(props:Props) {
+  return <Session key={props.motion.id} {...props}/>;
+}
+
+function Session({motion,definition}:Props) {
+  const {label,id} = motion;
+  const {initialFocus,control,cue} = definition;
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
   const ready = status==='ready';
-  const player = useSquatPlayback(ready);
-  const [focus,setFocus] = useState(initial);
+  const player = useMotionPlayback(ready,definition.durationMs);
+  const [focus,setFocus] = useState(initialFocus);
   const [zoom,setZoom] = useState(0);
   const [items,setItems] = useState<Surface[]>([]);
   const [entry] = useState(()=>{
@@ -49,7 +54,6 @@ export default function FullSquat() {
   const handle = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const picked = useRef<HTMLDivElement>(null);
-  const drag = useRef<Drag|null>(null);
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const results = useMemo(()=>query.trim()?findSurfaces(index,query):index,[index,query]);
   const selected = items.find(s=>s.id===chosen);
@@ -83,7 +87,7 @@ export default function FullSquat() {
     setSolo(false);
     setReveal(false);
     setFollow(null);
-    setFocus(initial());
+    setFocus(initialFocus());
   }
   function isolate(item:Surface) {
     if (!solo) setFollow(item.id);
@@ -101,39 +105,11 @@ export default function FullSquat() {
     }
     sheet.current?.close();
   }
-  function setDepth(depth:number, phase=player.phase) {
-    // Invert the easing without changing descent into ascent or vice versa.
-    const t = Math.acos(1-2*Math.max(0,Math.min(depth,1)))/(2*Math.PI);
-    player.seek(phase>.5 ? 1-t : t);
-  }
-
-  const {seek,toggle} = player;
-  useEffect(()=>{
-    function abort() {
-      const start = drag.current;
-      if (!start) return;
-      drag.current = null;
-      seek(start.phase);
-      if (start.playing && !document.hidden) toggle();
-    }
-    const interrupt = (e:PointerEvent) => { if (drag.current?.id!==e.pointerId) abort(); };
-    const escape = (e:KeyboardEvent) => { if (e.key==='Escape') abort(); };
-    if (!ready) abort();
-    document.addEventListener('pointerdown',interrupt,true);
-    document.addEventListener('keydown',escape);
-    window.addEventListener('blur',abort);
-    return ()=>{
-      document.removeEventListener('pointerdown',interrupt,true);
-      document.removeEventListener('keydown',escape);
-      window.removeEventListener('blur',abort);
-    };
-  },[ready,seek,toggle]);
-
-  const fallback = configuredCatalog && <CatalogLink/>;
-  return <main className="body-home full-squat">
-    <header className="squat-bar">
+  const fallback = configuredCatalog && <CatalogLink id={id} label={label}/>;
+  return <main className="body-home full-body">
+    <header className="fb-bar">
       <a href="/" aria-label="전신 탐색으로"><ArrowLeft size={20}/><span>전신 탐색</span></a>
-      <h1>스쿼트</h1>
+      <h1>{label}</h1>
       <div>
         <button aria-label="구조 찾기" title="구조 찾기" disabled={!ready} onClick={()=>show('구조 찾기')}><Search size={20}/></button>
         <button aria-label="모형 정보" title="모형 정보" onClick={()=>show('모형 정보')}><Info size={20}/></button>
@@ -157,43 +133,10 @@ export default function FullSquat() {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        squat={{depth:squatDepth(player.phase),follow,handle,overlays:[actions,picked],opacity,reveal,solo}}/>
+        motion={{definition,label,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal,solo}}/>
       {ready && <>
-        <button className="squat-handle" aria-label="골반을 위아래로 끌어 스쿼트 깊이 조절" ref={handle}
-          title="위아래로 끌거나 방향키로 자세 조절"
-          onClick={e=>{
-            if (e.detail===0) {
-              setUndo(player.phase);
-              player.seek(squatDepth(player.phase)>.5 ? 0 : .5);
-            }
-          }}
-          onPointerDown={e=>{
-            if (!e.isPrimary || e.button!==0) return;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = {id:e.pointerId,y:e.clientY,phase:player.phase,travel:Math.max(80,Number(e.currentTarget.dataset.travel)||160),playing:player.playing};
-            player.pause();
-          }}
-          onPointerMove={e=>{
-            const start = drag.current;
-            if (start && start.id===e.pointerId) setDepth(dragDepth(squatDepth(start.phase),(e.clientY-start.y)/start.travel),start.phase);
-          }}
-          onPointerUp={e=>{
-            const start = drag.current;
-            if (start?.id===e.pointerId) { setUndo(start.phase); drag.current=null; }
-          }}
-          onLostPointerCapture={()=>{
-            if (drag.current) { player.seek(drag.current.phase); drag.current=null; }
-          }}
-          onKeyDown={e=>{
-            if (e.key==='ArrowDown'||e.key==='ArrowUp') {
-              e.preventDefault();
-              if (!e.repeat) setUndo(player.phase);
-              setDepth(squatDepth(player.phase)+(e.key==='ArrowDown'?.05:-.05));
-            }
-          }}>
-          <ChevronsUpDown size={19}/>
-        </button>
-        <div className="squat-actions" ref={actions}>
+        {control && <MotionHandle control={control} handle={handle} player={player} onUndo={setUndo}/>}
+        <div className="fb-actions" ref={actions}>
           <button title="표시층" aria-label="표시층" onClick={()=>show('표시층')}><Layers size={20}/></button>
           <button title="확대" aria-label="확대" onClick={()=>setZoom(z=>z+1)}><Plus size={20}/></button>
           <button title="축소" aria-label="축소" onClick={()=>setZoom(z=>z-1)}><Minus size={20}/></button>
@@ -203,21 +146,21 @@ export default function FullSquat() {
       </>}
     </div>
     {status==='failed' && fallback}
-    {ready && <div className="squat-console">
-      {selected && <div className="squat-picked" ref={picked}>
+    {ready && <div className="fb-console">
+      {selected && <div className="fb-picked" ref={picked}>
         <strong>{displayName(selected)}</strong>
         <button onClick={()=>follow ? resetView():setFollow(selected.id)}>{follow?'전신':'따라가기'}</button>
         <button aria-pressed={solo} onClick={()=>isolate(selected)}>{solo?'주변 복원':'선택만 보기'}</button>
         <button aria-label="선택 해제" onClick={()=>{setChosen(null);setSolo(false); if (follow) resetView();}}><X size={17}/></button>
       </div>}
-      <div role="group" aria-label="스쿼트 재생" className="squat-player">
+      <div role="group" aria-label={label+' 재생'} className="fb-player">
         <button aria-label={player.playing?'일시정지':'재생'} onClick={player.toggle}>
           {player.playing?<Pause size={19} fill="currentColor"/>:<Play size={19} fill="currentColor"/>}
         </button>
-        <div className="squat-track">
-          <input type="range" aria-label="스쿼트 재생 위치" min={0} max={1000} value={Math.round(player.phase*1000)}
+        <div className="fb-track">
+          <input type="range" aria-label={label+' 재생 위치'} min={0} max={1000} value={Math.round(player.phase*1000)}
             onChange={e=>player.seek(e.currentTarget.valueAsNumber/1000)}/>
-          <button onClick={()=>player.seek(.5)}>최저점</button>
+          {cue && <button style={{left:cue.phase*100+'%'}} onClick={()=>player.seek(cue.phase)}>{cue.label}</button>}
         </div>
         <button aria-label="재생 속도 변경" onClick={player.toggleSpeed}>{player.speed}×</button>
         <button aria-label="처음 자세" title="처음 자세" onClick={()=>player.seek(0)}><RotateCcw size={18}/></button>
@@ -226,7 +169,7 @@ export default function FullSquat() {
     <dialog className="body-sheet" ref={sheet} aria-label={panel} onClose={()=>setPanel(undefined)}>
       <header><h2>{panel}</h2><button aria-label="닫기" onClick={()=>sheet.current?.close()}><X size={20}/></button></header>
       {panel==='구조 찾기' && <>
-        <input type="search" aria-label="근육·뼈 검색" placeholder="무릎뼈, 대둔근…" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <input type="search" aria-label="근육·뼈 검색" placeholder="근육이나 뼈의 이름" value={query} onChange={e=>setQuery(e.target.value)}/>
         <div className="body-list">{results.map(({item,alternative})=>
           <button key={item.id} onClick={()=>pick(item,true)}>{displayName(item)}<small>{alternative}</small></button>)}
           {!results.length && <p>일치하는 구조가 없습니다.</p>}</div>
@@ -239,8 +182,7 @@ export default function FullSquat() {
         <p>선택한 근육은 불투명하게 유지됩니다.</p>
       </>}
       {panel==='모형 정보' && <>
-        <p>골반 고리를 위아래로 끌거나 고리에 초점을 두고 위아래 방향키로 자세를 바꾸세요. 골반이 보이지 않을 때는 아래 재생 막대를 끌어 보세요.</p>
-        <p>허벅지와 엉덩이 근육을 고르고 ‘선택만 보기’를 누르면 뼈가 돌아가는 만큼 시점을 맞춰 근육 모양을 비교할 수 있습니다.</p>
+        {definition.info.map(text=><p key={text}>{text}</p>)}
         <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.</p>
         <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 전신 지도의 자세와 표면을 실시간으로 변형했습니다.</p>
         {fallback}

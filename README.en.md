@@ -79,6 +79,7 @@ flowchart LR
     B <--> F["Browser favorites"]
 ```
 
+- **Full-body movements** · The [registration and implementation guide](public-docs/en/anatomy-authoring.md#adding-a-full-body-3d-movement) explains how to connect joint and muscle motion to the shared player. The squat is currently the only full-body 3D movement.
 - **Authoring** · The [Python converter](scripts/build-body-atlas.py) maps structure IDs and names to atlas surfaces. The [Blender tools](public-docs/en/anatomy-authoring.md) let authors edit attachment regions, joint frames and contact surfaces on the right leg and export poses. Each exercise requires its own deformation work.
 - **Runtime** · The web app uses Vite for builds and renders 3D scenes in the browser. A Python and FastAPI service handles optional [scene questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model).
 

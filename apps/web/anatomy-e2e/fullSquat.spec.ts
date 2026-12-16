@@ -21,7 +21,7 @@ test('홈 검색에서 전신 스쿼트로 들어가 자세를 끌고 뼈를 따
   await expect(page).toHaveURL(/\/\?motion=squat$/);
   const slider = page.getByLabel('스쿼트 재생 위치');
   await expect(slider).toHaveValue('0',{timeout:15000});
-  const handle = page.locator('.squat-handle');
+  const handle = page.locator('.fb-handle');
   await expect(handle).toBeVisible();
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
@@ -29,6 +29,11 @@ test('홈 검색에서 전신 스쿼트로 들어가 자세를 끌고 뼈를 따
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2+55,{steps:4});
   await page.mouse.up();
   await expect(slider).not.toHaveValue('0');
+  await button('자세 되돌리기').click();
+  await expect(slider).toHaveValue('0');
+  await handle.press('Enter');
+  await expect(slider).toHaveValue('500');
+  await handle.press('ArrowDown');
   await button('자세 되돌리기').click();
   await expect(slider).toHaveValue('0');
   await handle.press('ArrowDown');
@@ -54,7 +59,7 @@ test('홈 검색에서 전신 스쿼트로 들어가 자세를 끌고 뼈를 따
   await slider.press('Home');
   await button('표시층').click();
   await button('근육 숨기기').click();
-  await expect(page.locator('.squat-picked')).toContainText('오른쪽 무릎뼈');
+  await expect(page.locator('.fb-picked')).toContainText('오른쪽 무릎뼈');
   await expect(button('전신')).toBeVisible();
   await button('재생 속도 변경').click();
   await expect(button('재생 속도 변경')).toHaveText('0.5×');
@@ -72,7 +77,7 @@ test('홈 검색에서 전신 스쿼트로 들어가 자세를 끌고 뼈를 따
 test('확대해도 골반에서 직접 끌고 화면 밖으로 나간 뒤 다시 잡는다',async ({page,isMobile},info)=>{
   test.slow();
   const button = (name:string)=>page.getByRole('button',{name,exact:true});
-  const handle = page.locator('.squat-handle');
+  const handle = page.locator('.fb-handle');
   const slider = page.getByLabel('스쿼트 재생 위치');
   for (const [width,height] of (isMobile ? [[390,844]] : [[2560,1267],[820,1080]])) {
     await page.setViewportSize({width,height});
@@ -130,14 +135,14 @@ test('전신 스쿼트에서 3D 복구 후 컨트롤을 다시 쓸 수 있다',a
 test('스쿼트에서 선택한 근육을 복구하지 못하면 전신 조작으로 돌아간다',async ({page})=>{
   await page.goto('/?motion=squat&structure=FJ1430');
   await page.getByRole('button',{name:'선택만 보기'}).click();
-  const handle = page.locator('.squat-handle');
+  const handle = page.locator('.fb-handle');
   await expect(handle).toBeHidden();
   await page.route('**/body-extra.glb',route=>route.abort());
   await page.locator('.atlas-canvas canvas').dispatchEvent('webglcontextlost');
   await page.getByText('3D 복구').click();
   await page.getByRole('button',{name:'3D 다시 시도'}).click();
   await expect(page.getByRole('alert')).toContainText('기본 지도',{timeout:15000});
-  await expect(page.locator('.squat-picked')).toHaveCount(0);
+  await expect(page.locator('.fb-picked')).toHaveCount(0);
   await expect(handle).toBeVisible();
   await handle.press('ArrowDown');
   await expect(page.getByLabel('스쿼트 재생 위치')).not.toHaveValue('0');
@@ -155,7 +160,7 @@ test('추가 모델 복구 시 진입 구조를 따라가되 사용자가 복원
     await retry.click();
     await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:15000});
     await expect(retry).toHaveCount(0);
-    if (reset) await expect(page.locator('.squat-picked')).toHaveCount(0);
-    else await expect(page.locator('.squat-picked strong')).toHaveText('오른쪽 오금근');
+    if (reset) await expect(page.locator('.fb-picked')).toHaveCount(0);
+    else await expect(page.locator('.fb-picked strong')).toHaveText('오른쪽 오금근');
   }
 });

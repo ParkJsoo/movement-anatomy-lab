@@ -120,3 +120,14 @@ python3 scripts/fit-squat-surface.py deep /path/to/deep deep.npy
 
 - `refine_attachment_patch(track, faces, markers, radii)`에 프레임 수 × 정점 수 × 3 좌표 배열, 삼각형, 표지 정점 번호, 표지별 반경(mm)을 전달합니다. 각 모서리에서 한 주기 동안 같은 비율로 나눕니다. 인접한 면은 새 정점을 공유합니다. 반환값은 확장한 좌표 배열, 새 삼각형, 각 삼각형의 원래 면 번호입니다. 기존 정점 번호는 유지됩니다. 이 단계는 표면을 그대로 세분화합니다. 이후에 표지의 궤적을 조정하고 부착부 양쪽의 거리와 교차를 다시 확인하세요.
 - `principal_stretches(rest, pose, faces)`는 대응하는 삼각형마다 시작 자세에 대한 최소·최대 길이 비율을 순서대로 반환합니다. 두 자세의 정점 대응과 면 목록이 같아야 합니다. 세분화한 면을 비교할 때는 원래 면 번호로 묶어 작은 면이 검사에서 빠지지 않게 하세요. 방향 반전은 별도로 확인해야 합니다.
+
+## 전신 3D 운동 추가
+
+기본 뷰어에서 전신으로 지원하는 운동은 스쿼트입니다. [스쿼트 정의](../../apps/web/src/anatomy/fullBody/squat.ts)와 [관절 및 근육 변형](../../apps/web/src/anatomy/squatRig.ts)이 한 운동을 구성합니다. 별도 카탈로그의 클립에는 전신 관절 경로와 근육 변형을 직접 작성해야 합니다.
+
+1. [MotionDefinition](../../apps/web/src/anatomy/fullBody/types.ts)을 구현한 모듈을 만듭니다. 한 주기의 길이 `durationMs`, 초기 카메라 `initialFocus`, 화면 폭에 따른 구도 `widthRatio`, 조작법과 모형의 한계 `info`를 지정합니다. 대표 자세 `cue`는 생략할 수 있습니다.
+2. `bind(meshes)`에서 장면별 상태를 한 번 준비합니다. `apply(phase)`는 0부터 1 사이의 어느 시점으로 이동해도 같은 자세를 재현해야 합니다. 0과 1은 동일한 자세입니다. [bindSurface](../../apps/web/src/anatomy/fullBody/bindSurface.ts)를 쓰면 뼈에 강체 변환을 적용하고, 근육의 정점마다 두 변환을 섞거나 모양을 바꿀 수 있습니다. 행렬은 같은 객체를 갱신합니다. 모형 내부 좌표와 고리 이동 거리는 m, 카메라와 장면 좌표는 mm 단위입니다.
+3. 직접 조작하려면 `control`과 `anchor(view)`를 함께 제공합니다. 가로 또는 세로로 끈 거리와 방향키 입력을 재생 위치로 바꿉니다. 선택한 구조의 회전을 상쇄하려면 `orientation(mesh)`에서 기준 뼈의 현재 회전을 쿼터니언으로 반환합니다. 추가한 장면 자원은 `dispose()`에서 해제합니다.
+4. [운동 목록](../../apps/web/src/anatomy/motions.ts)에 고유 ID, 이름, 관련 부위, 검색어와 로컬 모듈을 불러오는 `load`를 등록합니다. `/?motion=squat&structure=FJ3381`처럼 선택한 구조를 전달할 수 있습니다. 같은 ID의 비교 자료는 기존 판본과 링크를 유지합니다. 제한 데모는 전신 운동을 포함하지 않습니다.
+
+저장소 루트에서 `npm --prefix apps/web test -- fullBody`를 실행합니다. 등록별 검사는 모델 좌표와 반복 경계, 조작 범위를 확인합니다. 운동별 관절 연결, 지지면, 근육 변형은 따로 검사하고 실제 속도와 근접 시점에서도 확인하세요.

@@ -55,7 +55,15 @@ export default defineConfig(({ command, mode, isPreview }) => {
         'import.meta.env.VITE_SCENE_MODEL': JSON.stringify(local && process.env.VITE_SCENE_MODEL === '1' ? '1' : ''),
       }),
     },
-    build: { ...(output ? { outDir: output + '/site', emptyOutDir: false } : {}), copyPublicDir: false, license: { fileName: noticeFile } },
+    build: {
+      ...(output ? { outDir: output + '/site', emptyOutDir: false } : {}),
+      copyPublicDir: false, license: { fileName: noticeFile },
+      // Lazy rigs can split out dotted dependency names such as three.module.
+      // Keep the same restricted filename alphabet for both static builds.
+      rollupOptions: { output: {
+        chunkFileNames: chunk => 'assets/' + chunk.name.replace(/[^\w-]/g, '-') + '-[hash].js',
+      } },
+    },
     plugins: [react(), {
       name: 'static-viewer',
       apply: 'build',

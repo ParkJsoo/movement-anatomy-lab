@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import * as registry from './motions';
 import { BodyHome } from './BodyHome';
 import { type Surface } from './atlas';
 import { commonPalm, commonThumb } from './elbowEditions';
@@ -31,8 +32,7 @@ const elbow:Study = {
   observation:'', phases:[], attributions:[],
   clips:[clip(commonPalm),clip(commonThumb)],
 };
-function home(configured:boolean) {
-  const studies = [elbow, {...elbow,id:'other',label:'팔꿈치 폄'}];
+function home(configured:boolean, studies:Study[] = [elbow, {...elbow,id:'other',label:'팔꿈치 폄'}]) {
   const catalog = configured ? {studies,url:new URL('https://example.org/catalog.json')} : null;
   vi.mocked(useStudies).mockReturnValue({catalog,error:'',retry:vi.fn()});
   render(<BodyHome configured={configured} enter={vi.fn()}/>);
@@ -68,5 +68,35 @@ it('같은 노뼈라도 팔꿈치 쪽을 고를 때만 연결된 팔꿈치 조�
 it('연결 목록이 없어도 무릎에서 내장 스쿼트를 연다',()=>{
   home(false);
   fireEvent.click(screen.getByText('무릎 선택'));
-  expect(screen.getByRole('link',{name:'전신 스쿼트 열기'})).toHaveAttribute('href','/?motion=squat');
+  expect(screen.getByRole('link',{name:'전신 스쿼트 열기'})).toHaveAttribute('href','/?motion=squat&structure=FJ3381');
+  expect(screen.queryByRole('link',{name:'스쿼트 비교 열기'})).toBeNull();
+});
+
+it.each([true,false])('같은 운동의 전신 링크는 구조를, 비교 링크는 검증된 판본까지 전달한다 (부위 정보 %s)',hasArea=>{
+  const squat:Study={...elbow,id:'squat',label:'스쿼트',bodyAreas:hasArea ? ['knee'] : undefined,clips:[clip(commonPalm),clip(commonThumb)]};
+  const hash=squat.clips[1].manifestSha256;
+  squat.clips[1].atlasIndex={manifestSha256:hash,links:{FJ3381:'FJ3381'}};
+  home(true,[{...squat,bodyAreas:['knee'],id:'other',label:'무릎 굽히기',clips:elbow.clips},squat]);
+  fireEvent.click(screen.getByText('무릎 선택'));
+  const panel=within(screen.getByRole('region',{name:'선택한 구조'}));
+  expect(panel.getByRole('link',{name:'전신 스쿼트 열기'})).toHaveAttribute('href','/?motion=squat&structure=FJ3381');
+  expect(panel.getByRole('link',{name:'스쿼트 비교 열기'})).toHaveAttribute('href',
+    '/anatomy/studies?study=squat&structure=FJ3381&variant='+hash);
+  expect(panel.getByRole('link',{name:'더 보기'})).toHaveAttribute('href','/anatomy/studies?view=area&region=knee');
+});
+
+it('별도 카탈로그 없이 여러 전신 운동이 검색되면 첫 항목에서 선택을 이어간다',async()=>{
+  const results = ['a','b'].map(id=>({label:'운동 '+id,href:'/?motion='+id,detail:'전신 3D',exact:false}));
+  const lookup = vi.spyOn(registry,'searchExercises').mockReturnValue(results);
+  try {
+    home(false);
+    const search = screen.getByRole('searchbox');
+    search.focus();
+    fireEvent.change(search,{target:{value:'전신'}});
+    fireEvent.submit(screen.getByRole('search'));
+    await waitFor(()=>expect(screen.getByRole('link',{name:/운동 a/})).toHaveFocus());
+    expect(screen.getByRole('link',{name:/운동 b/})).toBeVisible();
+  } finally {
+    lookup.mockRestore();
+  }
 });

@@ -13,11 +13,11 @@ import { attachCalf } from './footTopics';
 import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
 import { supplementIntegrity, type AtlasCamera, type Focus, type Surface } from './atlas';
-import { squatStage, type SquatFrame } from './squatStage';
+import { motionStage, type MotionFrame } from './fullBody/stage';
 import { bindTap } from './bindTap';
 
 interface Props {
-  squat?: SquatFrame;
+  motion?: MotionFrame;
   focus: Focus;
   onCamera?: (view: AtlasCamera) => void;
   onStatus?: (status: 'loading' | 'ready' | 'failed') => void;
@@ -92,7 +92,7 @@ export function AtlasView(props: Props) {
         canvas.addEventListener('webglcontextlost', () => fail('lost'), { signal });
         renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
         renderer.setClearColor(0xedf1ed);
-        canvas.setAttribute('aria-label', latest.current.squat ? '전신 스쿼트 · 끌어서 회전, 눌러서 구조 선택' :
+        canvas.setAttribute('aria-label', latest.current.motion ? '전신 '+latest.current.motion.label+' · 끌어서 회전, 눌러서 구조 선택' :
           latest.current.condition?.title ?? '전신 해부 지도. 목록에서도 구조를 선택할 수 있습니다.');
         canvas.setAttribute('role', 'img');
         container.appendChild(canvas);
@@ -157,8 +157,8 @@ export function AtlasView(props: Props) {
       rim.position.set(4,1,-3);
       data.scene.scale.setScalar(1000);
       world.add(data.scene, light, rim, new THREE.HemisphereLight(0xffffff,0x777e80,1.65));
-      const squat = latest.current.squat ? squatStage(world,data.scene,meshes,camera,controls) : null;
-      if (squat) cleanup.push(squat.dispose);
+      const stage = latest.current.motion ? motionStage(latest.current.motion.definition,world,data.scene,meshes,camera,controls) : null;
+      if (stage) cleanup.push(stage.dispose);
       const pins = [meshPin(container), meshPin(container)];
       cleanup.push(() => pins.forEach(pin => pin.dispose()));
       let anchorPoint: ReturnType<typeof changePoint> | undefined;
@@ -200,7 +200,7 @@ export function AtlasView(props: Props) {
             renderer.setViewport(0,0,w,h);
             paint(change,'full');
           }
-          if (squat && latest.current.squat) squat.place(latest.current.squat,w,h,notice.current);
+          if (stage && latest.current.motion) stage.place(latest.current.motion,w,h,notice.current);
         });
       };
       let focus: Focus | undefined;
@@ -229,7 +229,7 @@ export function AtlasView(props: Props) {
       const size = () => {
         const w = container.clientWidth / (split ? 2 : 1), h = container.clientHeight;
         if (!w || !h || !focus) return;
-        const widthRatio = squat ? .66 : focus.span > 1500 ? .39 : 1;
+        const widthRatio = latest.current.motion?.definition.widthRatio ?? (focus.span > 1500 ? .39 : 1);
         const height = focus.span * Math.max(1, widthRatio * h / w);
         camera.right = height * w / h / 2; camera.left = -camera.right;
         camera.top = height / 2; camera.bottom = -camera.top;
@@ -318,7 +318,7 @@ export function AtlasView(props: Props) {
             camera.updateProjectionMatrix();
           }
         }
-        if (squat && latest.current.squat) squat.update(latest.current.squat);
+        if (stage && latest.current.motion) stage.update(latest.current.motion);
         // Cross-fade the original supraspinatus with its authored tendon detail.
         if (guide && topic?.id === 'cuff') {
           guide.group.visible = zoom > 0;
@@ -339,7 +339,7 @@ export function AtlasView(props: Props) {
             && !(topic?.id === 'achilles' && item.id === 'FJ1405');
           const fade = hide ? 1 : topic?.id === 'carpal' ? (item.id === 'FJ1471' ? .8 : .76)
             : topic?.fade?.includes(item.id) ? .82 : 0;
-          const motion = latest.current.squat;
+          const motion = latest.current.motion;
           const opacity = motion && item.layer==='muscle' ? motion.opacity : 1;
           const faded = !topic && latest.current.display?.faded.includes(item.id);
           const alpha = motion ? Math.min(opacity,motion.reveal ? .12 : 1) : .25;
@@ -353,7 +353,7 @@ export function AtlasView(props: Props) {
         const box = canvas.getBoundingClientRect();
         // A tap can follow a camera reset before the scheduled draw.
         camera.updateMatrixWorld();
-        if (squat) world.updateMatrixWorld();
+        if (stage) world.updateMatrixWorld();
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)*2/box.width-1,1-(e.clientY-box.top)*2/box.height), camera);
         const hit = pickSurface(ray.intersectObjects(meshes.filter(mesh => mesh.visible), false), latest.current.display);
@@ -370,8 +370,8 @@ export function AtlasView(props: Props) {
     }
     mount().catch(cause => fail(loadingData ? 'data' : renderFailure(cause)));
     return dispose;
-  }, [attempt]);
-  useEffect(() => { update.current?.(); }, [props.squat,props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust,props.zoomStep,props.paused]);
+  }, [attempt,props.motion?.definition]);
+  useEffect(() => { update.current?.(); }, [props.motion,props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust,props.zoomStep,props.paused]);
   return <>
     {incomplete && status === 'ready' && <p role="alert" ref={notice}>추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
       <button onClick={retry}>다시 시도</button></p>}

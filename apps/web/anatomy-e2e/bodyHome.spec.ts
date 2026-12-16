@@ -94,7 +94,8 @@ test('전신을 회전해도 구조가 열리지 않고 무릎을 짧게 누르�
   await button(page,'시점 복원').click();
   await page.mouse.click(x,y);
   await expect(page.locator('.body-picked')).toContainText('무릎');
-  await expect(page.getByRole('link',{name:/스쿼트 열기/})).toBeVisible();
+  await expect(page.getByRole('link',{name:'전신 스쿼트 열기'})).toHaveAttribute('href',/^\/\?motion=squat&structure=FJ\d+M?$/);
+  await expect(page.getByRole('link',{name:'스쿼트 비교 열기'})).toBeVisible();
   await expect(page.getByRole('button',{name:/오른쪽 (팔꿈치|손목) 움직이기/})).toHaveCount(0);
 });
 
@@ -139,11 +140,15 @@ test('무릎뼈에서 스쿼트를 열고 전신 첫 화면의 즐겨찾기로 �
   const select=page.getByLabel('구조 찾기',{exact:true});
   const ready=page.locator('.motion-view [data-ready=true]');
   await selectHomeStructure(page,'왼쪽 무릎뼈');
-  await expect(link('스쿼트 열기')).toHaveAttribute('href','/anatomy/studies?study=squat');
+  await expect(link('전신 스쿼트 열기')).toHaveAttribute('href',/^\/\?motion=squat&structure=FJ\d+M?$/);
+  await expect(link('스쿼트 비교 열기')).toHaveAttribute('href','/anatomy/studies?study=squat');
   await button(page,'전신으로').click();
   await selectHomeStructure(page,'오른쪽 무릎뼈');
-  await expect(link('스쿼트 열기')).toHaveAttribute('href',/study=squat&structure=FJ\d+&variant=[0-9a-f]{64}$/);
-  await link('스쿼트 열기').click();
+  const comparison = link('스쿼트 비교 열기');
+  await expect(comparison).toHaveAttribute('href',/study=squat&structure=FJ\d+&variant=[0-9a-f]{64}$/);
+  const structure=new URL((await comparison.getAttribute('href'))!,page.url()).searchParams.get('structure');
+  await expect(link('전신 스쿼트 열기')).toHaveAttribute('href','/?motion=squat&structure='+structure);
+  await comparison.click();
   await expect(ready).toHaveCount(1,{timeout:20000});
   await expect(select.locator('option:checked')).toContainText('오른쪽 무릎뼈');
   await expect(page.locator('.gesture-key')).toContainText('끌어서 회전');

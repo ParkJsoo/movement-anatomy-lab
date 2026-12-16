@@ -56,6 +56,10 @@ try {
       return route.fulfill({ path: fileURLToPath(new URL(file.slice(1), root)) });
     });
     const page = await context.newPage();
+    let loadedRig = false;
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.startsWith('/assets/squat-')) loadedRig = true;
+    });
     page.on('pageerror', () => blocked++);
     const button = name => page.getByRole('button', { name });
     await page.goto(origin + '/');
@@ -63,8 +67,10 @@ try {
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '운동해부학 랩');
     assert.equal(await page.locator('footer a[href*="motion="]').count(),0);
     await page.getByRole('searchbox').fill('스쿼');
+    assert(!loadedRig, 'The home screen eagerly loaded a movement rig');
     await page.getByRole('list',{name:'운동 검색 결과'}).getByRole('link',{name:/스쿼트/}).click();
     await button('최저점').click();
+    assert(loadedRig, 'The selected movement did not load its own rig');
     assert.equal(await page.getByLabel('스쿼트 재생 위치').inputValue(), '500');
     await page.getByRole('link',{name:'전신 탐색으로'}).click();
     await button('더 보기').click();

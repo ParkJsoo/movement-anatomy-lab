@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
-export function useSquatPlayback(ready: boolean) {
+export function useMotionPlayback(ready: boolean, durationMs:number) {
   const [phase, setPhase] = useState(0);
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -40,7 +40,7 @@ export function useSquatPlayback(ready: boolean) {
   }, [motion, pause]);
 
   const advance = useEffectEvent((elapsed: number) => {
-    const delta = elapsed * speed / 4000;
+    const delta = elapsed * speed / durationMs;
     setPhase(value => (value + delta) % 1);
   });
   useLayoutEffect(() => {

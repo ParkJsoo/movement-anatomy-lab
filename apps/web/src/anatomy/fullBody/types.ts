@@ -1,0 +1,50 @@
+import type { ComponentType } from 'react';
+import type { Mesh, Object3D, Quaternion, Vector3 } from 'three';
+import type { Focus } from '../atlas';
+import type { BodyAreaId } from '../bodyAreas';
+
+// Only this inexpensive entry belongs in navigation. The definition and
+// deformation code are loaded together on entry to the full-body viewer.
+export interface MotionEntry {
+  id:string;
+  label:string;
+  areas:readonly BodyAreaId[];
+  terms:readonly string[];
+  Icon?:ComponentType;
+  load:()=>Promise<{default:MotionDefinition}>;
+}
+
+// Phase is the only transport state, including after a direct manipulation.
+// The movement decides how to invert its own timing curve on each leg.
+export interface MotionControl {
+  axis:'x'|'y';
+  label:string;
+  travel:number; // metres of motion per full gesture
+  drag:(phase:number, displacement:number)=>number;
+  step:(phase:number,direction:1|-1)=>number;
+  toggle:(phase:number)=>number;
+}
+
+interface BaseRig {
+  apply:(phase:number)=>void;
+  // Absolute orientation of the reference segment in model space.
+  orientation?:(mesh:Mesh)=>Quaternion|undefined;
+  decoration?:Object3D;
+  dispose?:()=>void;
+}
+
+export interface ControlledRig extends BaseRig {
+  // Return a point in local metres, given the unit vector toward the camera.
+  anchor:(view:Vector3)=>Vector3;
+}
+
+export type MotionDefinition = {
+  durationMs:number;
+  initialFocus:()=>Focus;
+  widthRatio:number;
+  cue?:{label:string;phase:number};
+  info:readonly string[];
+} & (
+  | {control:MotionControl;bind:(meshes:Mesh[])=>ControlledRig}
+  | {control?:undefined;bind:(meshes:Mesh[])=>BaseRig & {anchor?:never}}
+);

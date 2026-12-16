@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { searchExercises } from './motions';
+import { motions, searchExercises } from './motions';
+import { exerciseList } from './exerciseGroups';
 import { StudyDirectory } from './StudyDirectory';
 import type { BodyAreaId } from './bodyAreas';
 import type { Study } from './motion';
@@ -147,8 +148,33 @@ it('한 운동에서 전신 재생과 기존 비교 클립에 각각 접근한�
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   }
   const row = screen.getByRole('listitem');
+  expect(within(row).getByText('전신 3D')).toBeVisible();
   expect(within(row).getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat');
   expect(within(row).getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study=squat');
+});
+
+it('같은 부위의 다른 전신 운동은 개별 항목으로 두고 카탈로그는 ID별로 결합한다',()=>{
+  const load=vi.fn();
+  const second={...motions[0],id:'second',label:'다른 운동',Icon:undefined,load};
+  const catalog=study('second','다른 운동의 비교',['calf']);
+  const rows=exerciseList([catalog],[motions[0],second]);
+  expect(rows).toHaveLength(2);
+  expect(rows[1].study).toBe(catalog);
+  expect(rows[1].full).toBe(second);
+  expect(rows[1].areas).toContain('calf');
+  expect(rows[1].areas).toContain('knee');
+  expect(load).not.toHaveBeenCalled();
+  expect(exerciseList([catalog],[])[0].full).toBeUndefined();
+});
+
+it('탐색에서 패널에 고른 구조와 비교 판본을 각 링크에 전달한다',()=>{
+  const squat=study('squat','스쿼트',['knee']);
+  squat.clips[0].atlasIndex={manifestSha256:'a'.repeat(64),links:{FJ3381:'FJ3381'}};
+  render(<StudyDirectory studies={[squat]} startWithExercises={false}/>);
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'오른쪽 무릎뼈'}});
+  expect(screen.getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat&structure=FJ3381');
+  expect(screen.getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href',
+    '/anatomy/studies?study=squat&structure=FJ3381&variant='+'a'.repeat(64));
 });
 
 it('운동 연결이 없는 근육 검색도 부위별 3D로 이어진다',()=>{

@@ -165,7 +165,7 @@ test('부위에서 고른 무릎뼈를 스쿼트에서 따라가고 이전 부�
   const structure=page.getByRole('combobox',{name:'구조 선택'});
   await structure.selectOption({label:'오른쪽 무릎뼈'},{timeout:15000});
   await page.getByRole('link',{name:'전신 스쿼트'}).click();
-  await expect(page.locator('.squat-picked strong')).toHaveText('오른쪽 무릎뼈',{timeout:15000});
+  await expect(page.locator('.fb-picked strong')).toHaveText('오른쪽 무릎뼈',{timeout:15000});
   await expect(page.getByRole('button',{name:'전신',exact:true})).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('region',{name:'무릎 3D'})).toBeVisible();

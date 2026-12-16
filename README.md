@@ -79,6 +79,7 @@ flowchart LR
     B <--> F["브라우저 즐겨찾기"]
 ```
 
+- **전신 운동** · [운동 등록과 구현 방법](public-docs/ko/anatomy-authoring.md#전신-3d-운동-추가)에 따라 운동별 관절과 근육 변형을 공통 재생 화면에 연결합니다. 현재 전신 3D 운동은 스쿼트입니다.
 - **제작** · [Python 변환 도구](scripts/build-body-atlas.py)가 전신 표면에 구조 ID와 이름을 연결합니다. [Blender 제작 도구](public-docs/ko/anatomy-authoring.md)는 오른쪽 하지의 부착 영역·관절 좌표계·접촉면 편집과 자세별 표면 추출을 지원합니다. 운동별 변형은 별도로 제작합니다.
 - **실행** · Vite로 빌드한 웹 앱이 브라우저에서 3D 장면을 그립니다. Python·FastAPI 서비스는 선택 기능인 [장면 질문](public-docs/ko/anatomy-guide.md#장면-질문과-로컬-모델)을 담당합니다.
 

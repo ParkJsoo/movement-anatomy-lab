@@ -1,9 +1,11 @@
-import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Group, type OrthographicCamera, type Scene } from 'three';
+import { Vector3, type Quaternion, type Mesh, type Group, type OrthographicCamera, type Scene } from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { bindSquat, squatPose, squatTravel } from './squatRig';
+import type { MotionDefinition } from './types';
 
-export interface SquatFrame {
-  depth:number;
+export interface MotionFrame {
+  definition:MotionDefinition;
+  label:string;
+  phase:number;
   follow:string|null;
   handle:{current:HTMLButtonElement|null};
   overlays:{current:HTMLElement|null}[];
@@ -12,62 +14,40 @@ export interface SquatFrame {
   solo:boolean;
 }
 
-// Soft contact beneath each fixed foot. No shadow maps or external textures.
-function ground() {
-  const shadow = new Mesh(new PlaneGeometry(1100,1150),new ShaderMaterial({
-    transparent:true, depthWrite:false,
-    uniforms:{ink:{value:new Color(0x31594c)}},
-    vertexShader:`varying vec2 p;
-      void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 p;
-      uniform vec3 ink;
-      void main(){
-        vec2 d=vec2(abs(p.x)-141.,p.y);
-        float a=.22*exp(-dot(d*d,vec2(.00042,.00009)))+.11*exp(-dot(p,p)*.000012);
-        gl_FragColor=vec4(ink,a);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  shadow.rotation.x=-Math.PI/2;
-  shadow.position.set(0,-75,129);
-  return shadow;
-}
-
-export function squatStage(scene:Scene, model:Group, meshes:Mesh[], camera:OrthographicCamera, controls:OrbitControls) {
-  const shadow = ground();
-  scene.add(shadow);
-  const apply = bindSquat(meshes);
-  let depth = -1;
-  let pose = squatPose(0);
-  let hip = new Vector3();
-  let reference:number|undefined;
+export function motionStage(definition:MotionDefinition, scene:Scene, model:Group, meshes:Mesh[],
+  camera:OrthographicCamera, controls:OrbitControls) {
+  const rig = definition.bind(meshes);
+  const {decoration} = rig;
+  if (decoration) scene.add(decoration);
+  const targets = new Map(meshes.map(mesh=>[mesh.name,mesh]));
+  let phase = -1;
+  let reference:Quaternion|undefined;
   let last:string|null = null;
   const tracked = new Vector3();
   return {
-    update(frame:SquatFrame) {
-      shadow.visible = !frame.solo;
-      if (reference!==undefined) {
-        model.rotation.x = 0;
+    update(frame:MotionFrame) {
+      if (decoration) decoration.visible = !frame.solo;
+      if (reference) {
+        model.quaternion.identity();
         model.position.set(0,0,0);
       }
-      if (frame.depth!==depth) {
-        pose = apply(frame.depth);
-        hip = pose.pelvis.clone().multiplyScalar(1000);
-        depth = frame.depth;
+      if (frame.phase!==phase) {
+        rig.apply(frame.phase);
+        phase = frame.phase;
         scene.updateMatrixWorld();
       }
-      const target = frame.follow && meshes.find(m=>m.name===frame.follow);
+      const target = frame.follow && targets.get(frame.follow);
       if (!frame.solo || !target || last!==frame.follow) reference = undefined;
       if (target) {
         const sphere = target.geometry.boundingSphere!;
         const center = target.localToWorld(sphere.center.clone());
-        const {area,layer} = target.userData;
-        if (frame.solo && layer==='muscle' && (area==='thigh' || area==='hip')) {
-          // Remove the rotation shared with the femur or pelvis around the
-          // moving centre. Keep the entry angle and the user's camera orbit.
-          const angle = area==='thigh' ? pose.thigh : pose.trunk;
-          reference ??= angle;
-          model.rotation.x = reference-angle;
+        const {area} = target.userData;
+        const orientation = frame.solo && rig.orientation?.(target);
+        if (orientation) {
+          // Preserve the entry orientation about the moving centre without
+          // undoing the user's own camera orbit.
+          reference ??= orientation.clone();
+          model.quaternion.copy(reference).multiply(orientation.clone().invert());
           model.position.copy(center).sub(center.clone().applyQuaternion(model.quaternion));
         }
         // Follow displacement only. Preserve the user's orbit, pan and zoom.
@@ -89,14 +69,13 @@ export function squatStage(scene:Scene, model:Group, meshes:Mesh[], camera:Ortho
       }
       last = frame.follow;
     },
-    place(frame:SquatFrame,w:number,h:number,notice:HTMLElement|null=null) {
+    place(frame:MotionFrame,w:number,h:number,notice:HTMLElement|null=null) {
       const button = frame.handle.current;
-      if (!button) return;
-      const pixel = hip.clone();
-      pixel.x *= Math.tanh((camera.position.x-controls.target.x)/600);
-      pixel.project(camera);
-      // Keep the full touch target on the hip. The timeline stays available
-      // when the hip leaves the view or another control covers it.
+      if (!button || !definition.control || !rig.anchor) return;
+      const view = camera.position.clone().sub(controls.target).normalize();
+      const pixel = model.localToWorld(rig.anchor(view).clone()).project(camera);
+      // Keep the full touch target on the anchor. The timeline stays available
+      // when the anchor leaves the view or another control covers it.
       const radius = button.offsetWidth/2;
       const x = Math.max(radius,Math.min(w-radius,w*(pixel.x+1)*.5));
       const y = Math.max(radius,Math.min(h-radius,h*(1-pixel.y)*.5));
@@ -113,9 +92,12 @@ export function squatStage(scene:Scene, model:Group, meshes:Mesh[], camera:Ortho
       const outside = Math.abs(pixel.x)>1 || Math.abs(pixel.y)>1;
       button.style.visibility = frame.solo || outside || covered ? 'hidden' : 'visible';
       // Bound the gesture length independently of the projected position.
-      const travel = squatTravel*1000*h*camera.zoom/(camera.top-camera.bottom);
-      button.dataset.travel = String(Math.min(travel,h*.42));
+      const travel = definition.control.travel*1000*h*camera.zoom/(camera.top-camera.bottom);
+      button.dataset.travel = String(Math.min(travel,(definition.control.axis==='x' ? w : h)*.42));
     },
-    dispose() { shadow.geometry.dispose(); shadow.material.dispose(); },
+    dispose() {
+      if (decoration) scene.remove(decoration);
+      rig.dispose?.();
+    },
   };
 }

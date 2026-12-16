@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useSquatPlayback } from './useSquatPlayback';
+import { useMotionPlayback } from './useMotionPlayback';
 
 const frames = new Map<number, FrameRequestCallback>();
 let id = 0;
@@ -21,7 +21,7 @@ function tick(now: number) {
   frames.clear();
   act(() => next(now));
 }
-const player = (ready = true) => renderHook(useSquatPlayback, { initialProps: ready, wrapper: StrictMode });
+const player = (ready = true) => renderHook((value:boolean)=>useMotionPlayback(value,4000), { initialProps: ready, wrapper: StrictMode });
 
 it('첫 준비 뒤 한 루프로 4초마다 반복하고 불규칙한 프레임과 배속 변경을 반영한다', () => {
   const { result, rerender, unmount } = player(false);
@@ -97,4 +97,13 @@ it('준비를 기다리며 고른 자세를 자동 재생으로 덮어쓰지 않
   rerender(true);
   expect(result.current.phase).toBe(0.5);
   expect(frames.size).toBe(0);
+});
+
+it('운동마다 다른 왕복 시간으로 구간 이동과 반복을 계산한다',()=>{
+  const {result} = renderHook(()=>useMotionPlayback(true,1250));
+  tick(0);
+  tick(250);
+  expect(result.current.phase).toBeCloseTo(.2);
+  tick(1500);
+  expect(result.current.phase).toBeCloseTo(.2);
 });

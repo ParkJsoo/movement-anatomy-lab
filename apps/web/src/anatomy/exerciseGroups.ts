@@ -1,6 +1,14 @@
 import type { BodyAreaId } from './bodyAreas';
 import type { Study } from './motion';
-import { motions } from './motions';
+import type { MotionEntry } from './fullBody/types';
+
+export const aliases = new Map([
+  ['heel-raise', '카프레이즈 카프레이스 calf raise'], ['elbow-flexion', '암컬 바이셉스컬 이두컬 biceps curl'],
+  ['knee-curl', '레그컬 leg curl'],
+  ['seated-knee-extension', '레그익스텐션 leg extension'], ['side-hip-abduction', '힙어브덕션 hip abduction'],
+  ['shoulder-elevation', '프론트레이즈 사이드레터럴레이즈 lateral raise front raise'],
+  ['supine-elbow-extension', '라잉트라이셉스익스텐션 lying triceps extension'],
+]);
 
 // A movement has one place on the shelf, but can be opened from every
 // associated area. Distal regions take precedence over the forearm or calf.
@@ -10,17 +18,17 @@ export type Exercise = {
   label:string;
   areas:readonly BodyAreaId[];
   study?:Study;
-  full:boolean;
+  full?:MotionEntry;
 };
 
-export function exerciseList(studies:Study[]):Exercise[] {
+export function exerciseList(studies:Study[], motions:readonly MotionEntry[]):Exercise[] {
   const bundled:Exercise[] = motions.map(motion => {
     const study = studies.find(row=>row.id===motion.id);
-    return {id:motion.id,label:motion.label,study,full:true,
+    return {id:motion.id,label:motion.label,study,full:motion,
       areas:[...new Set<BodyAreaId>([...motion.areas,...(study?.bodyAreas ?? [])])]};
   });
   return bundled.concat(studies.filter(s=>!motions.some(m=>m.id===s.id)).map(study=>({
-    id:study.id,label:study.label,areas:study.bodyAreas ?? [],study,full:false,
+    id:study.id,label:study.label,areas:study.bodyAreas ?? [],study,
   })));
 }
 

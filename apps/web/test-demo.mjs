@@ -24,8 +24,8 @@ for (const entry of readdirSync(site, { recursive: true, withFileTypes: true }))
 }
 assert.equal(files.size, inventory.length);
 for (const [name,data] of files) {
-  assert(!/^\/assets\/(FullBodyPlayer|squat|deadlift|benchPress|pullUp|scapularPullUp)-/.test(name), 'Full-body movement chunk in restricted build');
-  if (name.endsWith('.js')) assert(!['스쿼트 깊이 조절','데드리프트','벤치프레스','풀업'].some(text=>data.includes(text)), 'Full-body rig in restricted build');
+  assert(!/^\/assets\/(FullBodyPlayer|squat|deadlift|benchPress|pullUp|scapularPullUp|hangingKneeRaise|hangingLegRaise)-/.test(name), 'Full-body movement chunk in restricted build');
+  if (name.endsWith('.js')) assert(!['스쿼트 깊이 조절','데드리프트','벤치프레스','풀업','행잉 니 레이즈','행잉 레그 레이즈'].some(text=>data.includes(text)), 'Full-body rig in restricted build');
 }
 const catalog = '/movement/catalog.json';
 const wrist = files.has(catalog);
@@ -78,7 +78,7 @@ const origin = 'http://' + serverHost;
 let browser;
 try {
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const [width, height, motions] of [[1280,900,['pull-up','bench-press']], [820,1100,['scapular-pull-up','squat']], [390,844,['deadlift']]]) {
+  for (const [width, height, motions] of [[1280,900,['pull-up','bench-press']], [820,1100,['scapular-pull-up','squat']], [390,844,['hanging-knee-raise','hanging-leg-raise','deadlift']]]) {
     const context = await browser.newContext({ viewport:{ width, height }, hasTouch:width < 1000, serviceWorkers:'block' });
     await context.exposeBinding('reportViolation', () => invalid++);
     await context.addInitScript(() => addEventListener('securitypolicyviolation', () => window.reportViolation()));

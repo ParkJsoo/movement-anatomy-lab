@@ -147,6 +147,8 @@ it('운동 이름이나 ID가 같아도 판본이 다르면 부하 비교와 직
 it.each([
   {id:'squat',label:'스쿼트',terms:['전신 스퀏','전신 스쾃','전신 Squats','스쿼트']},
   {id:'deadlift',label:'데드리프트',terms:['전신 데드리프트','컨벤셔널 데드리프트','양손 바벨 데드리프트','데드 리프트','DEAD LIFT','conventional barbell deadlift']},
+  {id:'hanging-knee-raise',label:'행잉 니 레이즈',terms:['매달려 무릎 올리기','행잉니레이즈','HANGING KNEE RAISE','철봉 무릎 올리기']},
+  {id:'hanging-leg-raise',label:'행잉 레그 레이즈',terms:['매달려 다리 올리기','행잉레그레이즈','hanging leg raise','행잉 레그 리프트']},
   {id:'scapular-pull-up',label:'견갑 풀업',terms:['견갑풀업','견갑 턱걸이','전신 스캐풀라 풀업','scapular pull-up','scap pullup']},
   {id:'pull-up',label:'풀업',terms:['턱걸이','전신 오버핸드 풀업','PULL UP','pullups','pronated pull-up']},
   {id:'bench-press',label:'벤치프레스',terms:['벤치 프레스','전신 벤치프레스','플랫 바벨 벤치프레스','벤프','BENCH PRESS','flat barbell bench press']},
@@ -167,6 +169,8 @@ it.each([
 
 it.each([
   {id:'bench-press',label:'벤치프레스',regions:['가슴·흉곽','어깨·견갑대','위팔','팔꿈치'],muscle:'오른쪽 큰가슴근 빗장부분',structure:'FJ1447'},
+  {id:'hanging-knee-raise',label:'행잉 니 레이즈',regions:['골반·고관절','허벅지','무릎','복부'],muscle:'오른쪽 배바깥빗근',structure:'FJ1452'},
+  {id:'hanging-leg-raise',label:'행잉 레그 레이즈',regions:['골반·고관절','허벅지','복부'],muscle:'오른쪽 배바깥빗근',structure:'FJ1452'},
   {id:'scapular-pull-up',label:'견갑 풀업',regions:['등·흉추','어깨·견갑대'],muscle:'오른쪽 큰마름근',structure:'FJ1536'},
   {id:'pull-up',label:'풀업',regions:['등·흉추','어깨·견갑대','위팔','팔꿈치','아래팔'],muscle:'오른쪽 큰마름근',structure:'FJ1536'},
 ])('$label 관련 부위에서 운동을 열고 선택한 근육을 이어받는다',({id,label,regions,muscle,structure})=>{
@@ -177,7 +181,7 @@ it.each([
     fireEvent.click(map.getByRole('button',{name}));
     expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion='+id);
   }
-  fireEvent.click(map.getByRole('button',{name:'무릎'}));
+  fireEvent.click(map.getByRole('button',{name:'목'}));
   expect(screen.queryByRole('link',link)).toBeNull();
   fireEvent.change(screen.getByRole('searchbox'),{target:{value:muscle}});
   expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion='+id+'&structure='+structure);
@@ -220,13 +224,15 @@ it('운동 연결이 없는 근육 검색도 부위별 3D로 이어진다',()=>{
 
 it.each([
   ['FJ3381','&structure=FJ3381'],['FJ3157',''],['unknown',''],['FJ3381&structure=FJ3381',''],
-])('홈에서 선택한 부위에 속하는 구조만 두 전신 운동에 전달한다 (%s)',(id,suffix)=>{
+])('홈에서 선택한 부위에 속하는 구조만 관련 전신 운동에 전달한다 (%s)',(id,suffix)=>{
   const previous = location.href;
   try {
     history.replaceState(null,'','/anatomy/studies?view=area&region=knee&structure='+id);
     render(<StudyDirectory studies={[]} startWithExercises={false}/>);
     expect(screen.getByRole('link',{name:'전신 데드리프트'})).toHaveAttribute('href','/?motion=deadlift'+suffix);
     expect(screen.getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat'+suffix);
+    expect(screen.getByRole('link',{name:'전신 행잉 니 레이즈'})).toHaveAttribute('href','/?motion=hanging-knee-raise'+suffix);
+    expect(screen.queryByRole('link',{name:'전신 행잉 레그 레이즈'})).toBeNull();
   } finally {
     history.replaceState(null,'',previous);
   }

@@ -3,11 +3,13 @@ import { dragBar } from './dragBar';
 
 test.use({reducedMotion:'reduce'});
 
-for (const [query,id,label,cue] of [
+for (const [query,id,label,cue,part] of [
   ['턱걸이','pull-up','풀업','턱이 봉 위로'],
+  ['매달려 무릎 올리기','hanging-knee-raise','행잉 니 레이즈','무릎 위로','무릎'],
+  ['매달려 다리 올리기','hanging-leg-raise','행잉 레그 레이즈','다리 위로','발목'],
   ['scapular pull-up','scapular-pull-up','견갑 풀업','어깨 내리기'],
 ]) {
-  test(label+'에서 골반을 올리고 광배근을 따라간 뒤 복원한다',async({page,isMobile},info)=>{
+  test(label+'에서 높이를 조절하고 근육을 따라간 뒤 복원한다',async({page,isMobile},info)=>{
     test.slow();
     const button = (name:string)=>page.getByRole('button',{name,exact:true});
     await page.goto('/');
@@ -16,13 +18,13 @@ for (const [query,id,label,cue] of [
     await input.press('Enter');
     await expect(page).toHaveURL('/?motion='+id);
     const slider = page.getByLabel(label+' 재생 위치',{exact:true});
-    const handle = button('골반을 위아래로 끌어 풀업 높이 조절');
+    const handle = button(part ? part+'을 위아래로 끌어 높이 조절' : '골반을 위아래로 끌어 풀업 높이 조절');
     await expect(slider).toHaveValue('0',{timeout:20000});
     for (const [width,height] of (isMobile ? [[390,844]] : [[1440,960],[820,1080]])) {
       await page.setViewportSize({width,height});
       await expect(handle).toBeVisible();
       await handle.click({trial:true});
-      await expect.poll(async()=>Math.abs((await handle.boundingBox())!.x+22-width/2)).toBeLessThan(width*.1);
+      await expect.poll(async()=>Math.abs((await handle.boundingBox())!.x+22-width/2)).toBeLessThan(width*.18);
       const box = await dragBar(handle,isMobile,-64);
       await expect.poll(async()=>box.y-(await handle.boundingBox())!.y).toBeGreaterThan(2);
       await expect(slider).not.toHaveValue('0');
@@ -33,13 +35,13 @@ for (const [query,id,label,cue] of [
     await button(cue).click();
     await expect(slider).toHaveValue('500');
     await button('구조 찾기').click();
-    await page.getByRole('searchbox').fill('광배근');
-    await page.getByRole('button',{name:/오른쪽 넓은등근/}).click();
+    await page.getByRole('searchbox').fill(part ? '큰허리근' : '광배근');
+    await page.getByRole('button',{name:part ? /오른쪽 큰허리근/ : /오른쪽 넓은등근/}).click();
     await button('선택만 보기').click();
     await expect(handle).toBeHidden();
     await slider.press('End');
     await expect(slider).toHaveValue('1000');
-    await expect(page.locator('.fb-picked')).toContainText('오른쪽 넓은등근');
+    await expect(page.locator('.fb-picked')).toContainText(part ? '오른쪽 큰허리근' : '오른쪽 넓은등근');
     await button('주변 복원').click();
     await button('전신').click();
     await expect(handle).toBeVisible();

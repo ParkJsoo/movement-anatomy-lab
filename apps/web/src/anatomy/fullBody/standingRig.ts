@@ -29,17 +29,17 @@ export function standingBase(stance:number) {
   };
 }
 
-type Pose = ReturnType<ReturnType<typeof standingBase>> & {arm:number;lower:Vector3;head:number;deltoid:Vector3;deltoidSpread?:number};
+type Pose = ReturnType<ReturnType<typeof standingBase>> & {footPitch?:number;arm:number;lower:Vector3;head:number;deltoid:Vector3;deltoidSpread?:number};
 type Setup = {
   stance:number;
-  footPitch?:number;
+  hanging?:boolean;
   forearmPivot?:Vector3;
   chestWeight?:(x:number,y:number,z:number)=>number;
   // Fixed arm alignment relative to the shoulder, including axial rotation
   // and pronation. The common solver swings the aligned arm as one chain.
   alignArm:(side:number,upper:number,forearm:number)=>Matrix4;
 };
-type Shape = {glutes:number;hamstrings:number;quads:number};
+type Shape = {glutes:number;hamstrings:number;quads:number;hipFlexion?:number};
 
 export function legOrientation({userData:{area,layer}}:Mesh, pose:Pose) {
   if (layer!=='muscle' || (area!=='hip' && area!=='thigh')) return;
@@ -92,8 +92,8 @@ function bindPoint<T>(part:Part, p:Vector3, setup:Setup, add:(
       }
       {
         const wide = label.includes('넓은근');
-        const weight = wide ? 0 : label==='넙다리곧은근' ? smooth(y,.78,.87)
-          : label==='큰볼기근' ? MathUtils.clamp((y-.696)/.206,0,1) : smooth(y,.62,.925);
+        const weight = (setup.hanging ? raisedWeight(label,x,y) : undefined) ?? (wide ? 0 : label==='넙다리곧은근' ? smooth(y,.78,.87)
+          : label==='큰볼기근' ? MathUtils.clamp((y-.696)/.206,0,1) : smooth(y,.62,.925));
         return add('pelvis','thigh','trunk',weight,1-weight);
       }
     case 'head': return add('chin','head');
@@ -146,7 +146,7 @@ function bindPoint<T>(part:Part, p:Vector3, setup:Setup, add:(
 }
 
 // A palette entry is shared across surfaces with the same two joint weights.
-function transform({stance,alignArm,forearmPivot,footPitch=0}:Setup, side:number, joint:Joint, a:Angle|null, b:Angle|undefined, weight:number, splay:number, lift:string, anchor?:Anchor) {
+function transform({stance,alignArm,forearmPivot}:Setup, side:number, joint:Joint, a:Angle|null, b:Angle|undefined, weight:number, splay:number, lift:string, anchor?:Anchor) {
   const rest = atSide(joint==='lower' && forearmPivot ? forearmPivot : pivots[joint],side);
   const offset = anchor && anchors[anchor][side<0 ? 0 : 1].clone().sub(rest);
   const shift = new Vector3();
@@ -156,7 +156,7 @@ function transform({stance,alignArm,forearmPivot,footPitch=0}:Setup, side:number
   const target = new Vector3(), pivot = new Vector3();
   const spread = new Matrix4().makeRotationZ(side * stance * splay);
   return {rotation, update(pose:Pose) {
-    const start = a ? pose[a] : footPitch;
+    const start = a ? pose[a] : pose.footPitch ?? 0;
     const angle = b ? start + (pose[b]-start)*weight : start;
     rotation.makeRotationX(angle);
     if (alignment) rotation.multiply(alignment);
@@ -184,7 +184,28 @@ type Palette = Map<string,ReturnType<typeof transform>>;
 // Offsets are in atlas rest space. Keep both ends fixed, redistribute the
 // bend along the thigh, and taper the belly as the posterior surface stretches.
 // Coefficients fit these meshes only. They do not encode force or activation.
-function muscleShape(label:string,side:number,p:Vector3) {
+function raisedWeight(label:string,x:number,y:number) {
+  if (label==='큰허리근') return smooth(y,.78,.935);
+  if (label==='엉덩근') return smooth(y,.765,.82);
+  if (label==='중간볼기근'||label==='작은볼기근') return smooth(y,.813,.921);
+  if (label==='긴모음근'||label==='큰모음근') return smooth(y,.575,.775);
+  if (label==='궁둥구멍근') return smooth(.133-x,0,.082);
+}
+
+// Atlas centre, taper interval and cross-section correction in the hang.
+type Profile = [cx:number,cz:number,start:number,full:number,taper:number,end:number,gain:number];
+const raised:Partial<Record<string,Profile>> = {
+  '큰허리근':[.067,.1,.775,.825,.895,.94,.115],
+  '엉덩근':[.14,.095,.765,.795,.84,.91,.312],
+  '중간볼기근':[.116,.066,.805,.84,.89,.923,-.215],
+  '작은볼기근':[.115,.075,.813,.84,.89,.913,-.092],
+  '긴모음근':[.055,.116,.60,.64,.74,.775,.285],
+  '큰모음근':[.058,.077,.62,.665,.71,.75,.109],
+  '넙다리빗근':[.09,.11,.53,.645,.79,.89,.17],
+  '넙다리근막긴장근':[.146,.113,.775,.812,.87,.91,.142],
+};
+
+function muscleShape(label:string,side:number,p:Vector3,profile?:Profile) {
   const {y,z} = p;
   const x = p.x*side;
   const zone = (a:number,b:number,c:number,d:number) => smooth(y,a,b)*(1-smooth(y,c,d));
@@ -196,6 +217,13 @@ function muscleShape(label:string,side:number,p:Vector3) {
     const w = zone(.425,.595,.685,.745);
     const [cx,cz,k] = label==='반막근' ? [.039,.061,.115] : label==='반힘줄근' ? [.045,.040,.17] : [.094,.044,.165];
     return new Vector3((cx-x)*side,0,cz-z).multiplyScalar(k*w);
+  }
+  if (profile) {
+    const [cx,cz,a,b,c,d,k] = profile;
+    const delta = new Vector3((x-cx)*side,0,z-cz).multiplyScalar(k*zone(a,b,c,d));
+    // Route the iliacus belly in front of the pelvic rim during deep flexion.
+    if (label==='엉덩근') delta.z += k*.05*zone(.765,.799,.802,.84);
+    return delta;
   }
   const rectus = label==='넙다리곧은근';
   const medial = label==='안쪽넓은근';
@@ -216,10 +244,11 @@ function bindMesh(mesh:Mesh, palette:Palette, setup:Setup) {
   const side = part.side==='right' ? -1 : 1;
   const rigid = part.layer==='bone' || part.layer==='disc';
   const lift = part.label.startsWith('어깨세모근') ? part.label : '';
+  const profile = setup.hanging ? raised[part.label] : undefined;
   const steps = 32;
   const update = bindSurface(mesh,{
     rigid,
-    offset: part.area==='hip' || part.area==='thigh' ? point=>muscleShape(part.label,side,point) : undefined,
+    offset: part.area==='hip' || part.area==='thigh' ? point=>muscleShape(part.label,side,point,profile) : undefined,
     sample:point=>bindPoint(part,point,setup,(joint,a,b,w=0,s=0,anchor)=>{
       // Adjacent angular samples share matrices across meshes and vertices.
       function sample(weight:number) {
@@ -239,6 +268,8 @@ function bindMesh(mesh:Mesh, palette:Palette, setup:Setup) {
       return rigid ? {start} : {start,end:sample(Math.min(1,(lower+1)/steps)),mix:t-lower};
     }),
   });
+  if (profile) return (shape:Shape)=>update(shape.hipFlexion ?? 0);
+  if (setup.hanging && part.label==='넙다리곧은근') return (shape:Shape)=>update(Math.max(shape.quads,.5*(shape.hipFlexion ?? 0)));
   const key = part.label==='큰볼기근' ? 'glutes' : Object.hasOwn(anchors,part.label) ? 'hamstrings' : 'quads';
   return (shape:Shape)=>update(shape[key]);
 }
@@ -253,14 +284,21 @@ export function bindStanding(meshes:Mesh[],setup:Setup) {
 }
 
 // Work back from a supported pelvis instead of moving it relative to the
-// feet. Bake the stationary leg pose once, leaving arm motion independent.
-export function setLegSupport(meshes:Mesh[], stance:number, shin:number, thigh:number, footPitch:number) {
-  const legs = meshes.filter(m=>['hip','thigh','knee','calf','ankle-foot'].includes(m.userData.area));
+// feet. The arm solver is independent of this leg pose.
+export function supportedLegs(stance:number,shin:number,thigh:number,footPitch:number) {
   const pose = standingBase(stance)(shin,thigh,0);
   const shift = hip.clone().sub(pose.pelvis);
   for (const point of [pose.foot,pose.leg,pose.pelvis]) point.add(shift);
-  const apply = bindStanding(legs,{stance,footPitch,alignArm:()=>new Matrix4()});
-  apply({...pose,arm:0,lower:elbow,head:0,deltoid:new Vector3()},
-    {glutes:0,hamstrings:0,quads:(shin-thigh)/(99*rad)});
+  return {...pose,footPitch,arm:0,lower:elbow,head:0,deltoid:new Vector3()};
+}
+
+export function bindLegs(meshes:Mesh[],stance:number,hanging=false) {
+  const legs = meshes.filter(m=>['hip','thigh','knee','calf','ankle-foot'].includes(m.userData.area));
+  return bindStanding(legs,{stance,hanging,alignArm:()=>new Matrix4()});
+}
+
+export function setLegSupport(meshes:Mesh[], stance:number, shin:number, thigh:number, footPitch:number) {
+  const pose = supportedLegs(stance,shin,thigh,footPitch);
+  bindLegs(meshes,stance)(pose,{glutes:0,hamstrings:0,quads:(shin-thigh)/(99*rad)});
   return pose.foot;
 }

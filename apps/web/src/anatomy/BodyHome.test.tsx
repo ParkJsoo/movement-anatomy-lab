@@ -59,6 +59,9 @@ it.each([true,false])('빈 검색에는 탐색 경로만 표시하고 부분 검
   fireEvent.change(search,{target:{value:'풀업'}});
   expect(results.getByRole('link',{name:'풀업 전신 3D'})).toHaveAttribute('href','/?motion=pull-up');
   expect(results.getByRole('link',{name:'견갑 풀업 전신 3D'})).toHaveAttribute('href','/?motion=scapular-pull-up');
+  fireEvent.change(search,{target:{value:'매달려'}});
+  expect(results.getByRole('link',{name:'행잉 니 레이즈 전신 3D'})).toHaveAttribute('href','/?motion=hanging-knee-raise');
+  expect(results.getByRole('link',{name:'행잉 레그 레이즈 전신 3D'})).toHaveAttribute('href','/?motion=hanging-leg-raise');
   fireEvent.change(search,{target:{value:'팔꿈치'}});
   expect(results.getByRole('link',{name:/팔꿈치 부위/})).toHaveAttribute('href','/anatomy/studies?view=area&region=elbow');
   expect(results.queryAllByRole('link',{name:/굽힘|폄/})).toHaveLength(configured ? 2 : 0);

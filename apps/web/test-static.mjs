@@ -8,7 +8,8 @@ import { chromium } from '@playwright/test';
 
 const root = new URL('./dist/', import.meta.url);
 const reference = JSON.parse(readFileSync(new URL('./static-files.json', import.meta.url)));
-const additionalRigs = new Map([['deadlift','데드리프트'],['benchPress','벤치프레스'],['pullUp','풀업'],['scapularPullUp','견갑 풀업']]);
+const additionalRigs = new Map([['deadlift','데드리프트'],['benchPress','벤치프레스'],['pullUp','풀업'],['scapularPullUp','견갑 풀업'],
+  ['hangingKneeRaise','행잉 니 레이즈'],['hangingLegRaise','행잉 레그 레이즈']]);
 const allowed = new Set();
 for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
   assert(!entry.isSymbolicLink(), 'Symbolic link in build');

@@ -1,5 +1,6 @@
 import { BenchPressIcon } from './fullBody/BenchPressIcon';
 import { DeadliftIcon } from './fullBody/DeadliftIcon';
+import { HangingKneeRaiseIcon, HangingLegRaiseIcon } from './fullBody/HangingRaiseIcon';
 import { PullUpIcon, ScapularPullUpIcon } from './fullBody/PullUpIcon';
 import { SquatIcon } from './fullBody/SquatIcon';
 import type { MotionEntry } from './fullBody/types';
@@ -25,6 +26,12 @@ export const motions:readonly MotionEntry[] = __DEMO__ ? [] : [
   { id:'scapular-pull-up', label:'견갑 풀업', areas:['upper-back','shoulder'] as const,
     terms:['견갑 턱걸이','견갑골 풀업','스캐풀라 풀업','스캐퓰라 풀업','스카풀라 풀업','scapular pull-ups','scapula pull-up','scap pull-up'],
     Icon:ScapularPullUpIcon, load:()=>import('./fullBody/scapularPullUp') },
+  { id:'hanging-knee-raise', label:'행잉 니 레이즈', areas:['hip','thigh','knee','abdomen'] as const,
+    terms:['매달려 무릎 올리기','매달려 무릎 들기','철봉 무릎 올리기','행잉 니업','hanging knee raises','hanging knee tuck'],
+    Icon:HangingKneeRaiseIcon, load:()=>import('./fullBody/hangingKneeRaise') },
+  { id:'hanging-leg-raise', label:'행잉 레그 레이즈', areas:['hip','thigh','abdomen'] as const,
+    terms:['매달려 다리 올리기','매달려 다리 들기','철봉 다리 올리기','행잉 레그 리프트','hanging leg raises','hanging straight leg raise'],
+    Icon:HangingLegRaiseIcon, load:()=>import('./fullBody/hangingLegRaise') },
 ];
 
 const key = (text:string) => text.normalize('NFKC').toLowerCase().replace(/[\s·-]/g,'');

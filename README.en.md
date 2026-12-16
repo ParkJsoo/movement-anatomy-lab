@@ -10,7 +10,7 @@ Choose **운동 찾기** (Find exercises) on the home screen or type an exercise
 
 **Compare two muscles at 16° of wrist flexion.** Watch the hand stay still as the teal highlight moves to the other muscle and the bold arrow switches from flexion to extension.
 
-> The default installation includes the full-body squat, deadlift, bench press, pull-up and scapular pull-up, the atlas and a detailed right leg model. This recording shows the Korean interface with separate wrist data loaded. The repository does not include the exercise catalog or clips.
+> The default installation includes the full-body squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise, the atlas and a detailed right leg model. This recording shows the Korean interface with separate wrist data loaded. The repository does not include the exercise catalog or clips.
 
 <p align="center">
   <picture>
@@ -79,7 +79,7 @@ flowchart LR
     B <--> F["Browser favorites"]
 ```
 
-- **Full-body movements** · The [registration and implementation guide](public-docs/en/anatomy-authoring.md#adding-a-full-body-3d-movement) explains how to connect joint and muscle motion to the shared player. The squat, deadlift, bench press, pull-up and scapular pull-up share a full-body model.
+- **Full-body movements** · The [registration and implementation guide](public-docs/en/anatomy-authoring.md#adding-a-full-body-3d-movement) explains how to connect joint and muscle motion to the shared player. The squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise share a full-body model.
 - **Authoring** · The [Python converter](scripts/build-body-atlas.py) maps structure IDs and names to atlas surfaces. The [Blender tools](public-docs/en/anatomy-authoring.md) let authors edit attachment regions, joint frames and contact surfaces on the right leg and export poses. Each exercise requires its own deformation work.
 - **Runtime** · The web app uses Vite for builds and renders 3D scenes in the browser. A Python and FastAPI service handles optional [scene questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model).
 
@@ -115,7 +115,7 @@ npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
 
 | Availability | Content and requirements |
 | --- | --- |
-| Bundled | Full-body squat, deadlift, bench press, pull-up and scapular pull-up playback and direct control (WebGL 2), full-body atlas with 376 surfaces, detailed right leg with 34 surfaces, muscle depth comparisons, injury examples and heel raise phase notes |
+| Bundled | Full-body squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise playback and direct control (WebGL 2), full-body atlas with 376 surfaces, detailed right leg with 34 surfaces, muscle depth comparisons, injury examples and heel raise phase notes |
 | Separate exercise data | The full exercise catalog covers 14 exercises across 28 conditions. Playback and comparison require clips. Direct manipulation requires compatible versions of the right [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clips. |
 | Platform | Korean-language web interface checked at desktop, tablet and phone screen sizes. Performance on physical tablets and phones remains unverified. |
 

@@ -2,7 +2,7 @@
 
 [한국어](../ko/anatomy-guide.md) · [Movement Anatomy Lab](../../README.en.md)
 
-The bundled models include the full-body squat, deadlift, bench press, pull-up and scapular pull-up, the atlas and the detailed right leg. Other exercise playback, two-condition comparisons and direct elbow and wrist controls require separate compatible data.
+The bundled models include the full-body squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise, the atlas and the detailed right leg. Other exercise playback, two-condition comparisons and direct elbow and wrist controls require separate compatible data.
 
 ## Getting started
 
@@ -85,11 +85,17 @@ Search for “턱걸이” or “pull-up” to open the [pull-up](http://127.0.0
 
 Use **구조 찾기** to select 광배근 (latissimus dorsi), 등세모근 (trapezius) or 위팔두갈래근 (biceps brachii). The bar hides when following a structure. Choose **전신 맞춤** to return. Both latissimus surfaces are illustrations created for these movements and are absent from the base atlas. Local gaps and overlaps may occur. The model does not calculate activation or force.
 
+## Hanging knee and leg raises
+
+Drag the knee handle in the [hanging knee raise](http://127.0.0.1:5173/?motion=hanging-knee-raise) to lift bent knees. Drag the ankle handle in the [hanging leg raise](http://127.0.0.1:5173/?motion=hanging-leg-raise) to lift nearly straight legs. Rotate the model to compare the paths from the side.
+
+The hands stay on the bar while the pelvis and trunk tilt together. Individual lumbar flexion and rectus abdominis contraction are not modeled. Hip and thigh muscle shapes are illustrative approximations. The viewer provides no muscle activation measurements.
+
 ## Finding exercises and selecting structures
 
 Rotate the model and select a structure on it or with **구조 찾기** (Find a structure) to pause playback. Notes and references appear when available for the current phase. You can jump to other phases with notes. Muscles included in the model do not represent every muscle involved or a ranking of activation. Use **선택만 보기** (Isolate) or **전체화면** (Full screen) for a closer view. **부상과 증상** (Injuries and symptoms) opens a separate model. Select the **right long head of biceps brachii** in the body map or in an elbow flexion clip that includes this muscle to see the SLAP example at its shoulder attachment. **운동으로 돌아가기** (Return to exercise) preserves the paused frame, camera, selection and comparison. Regional links do not imply causation or risk.
 
-In **운동 찾기** (Find exercises), **운동으로 보기** (By exercise) lists each exercise in one category. Pick a category to narrow the list or **전체** (All) to reset it. Select the squat, deadlift, bench press, pull-up or scapular pull-up to open the full body. With comparison data connected, use the link under the squat entry to compare shallow and deep squats.
+In **운동 찾기** (Find exercises), **운동으로 보기** (By exercise) lists each exercise in one category. Pick a category to narrow the list or **전체** (All) to reset it. Select the squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise or hanging leg raise to open the full body. With comparison data connected, use the link under the squat entry to compare shallow and deep squats.
 
 In **부위로 보기** (By area), choose one of 16 regions. On narrow screens, use the dropdown. Rotate the model, use **뼈만** (Bones only) to hide muscles, or choose a name in **구조 선택** (Select structure). Follow **상세 지도** (Detailed map) to explore the selected structure. An exercise can appear under several relevant regions. Select a structure and open a full-body exercise to follow it in motion. Comparison clips keep the selection when the edition has a matching structure link. The search term stays in place when switching views.
 

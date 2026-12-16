@@ -122,7 +122,7 @@ test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', as
     await capture('home');
     await page.getByRole('link',{name:'운동 찾기'}).click();
     const entries=page.locator('.motion-directory li');
-    const groups = [['골반·다리',6],['어깨·팔',6],['몸통',2],['손목·손',2],['발목·발',2]] as const;
+    const groups = [['골반·다리',8],['어깨·팔',6],['몸통',2],['손목·손',2],['발목·발',2]] as const;
     const total = groups.reduce((sum,[,count])=>sum+count,0);
     await expect(entries).toHaveCount(total);
     await expect(entries.getByRole('link',{name:'전신 데드리프트'})).toHaveCount(1);
@@ -135,6 +135,9 @@ test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', as
       if (width<=600) await categories.getByRole('combobox').selectOption(name==='전체'?'':name);
       else await categories.getByRole('button',{name:new RegExp(name)}).click();
       await expect(entries).toHaveCount(count);
+      if (name==='골반·다리') {
+        for (const label of ['행잉 니 레이즈','행잉 레그 레이즈']) await expect(entries.getByRole('link',{name:'전신 '+label,exact:true})).toBeVisible();
+      }
       if (name==='어깨·팔') {
         for (const label of ['벤치프레스','풀업','견갑 풀업']) await expect(entries.getByRole('link',{name:'전신 '+label,exact:true})).toBeVisible();
       }
@@ -153,6 +156,9 @@ test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', as
     await search.fill('오른쪽 큰마름근');
     await expect(page.getByRole('link',{name:'전신 풀업',exact:true})).toHaveAttribute('href','/?motion=pull-up&structure=FJ1536');
     await expect(page.getByRole('link',{name:'전신 견갑 풀업',exact:true})).toHaveAttribute('href','/?motion=scapular-pull-up&structure=FJ1536');
+    await search.fill('오른쪽 배바깥빗근');
+    await expect(page.getByRole('link',{name:'전신 행잉 니 레이즈'})).toHaveAttribute('href','/?motion=hanging-knee-raise&structure=FJ1452');
+    await expect(page.getByRole('link',{name:'전신 행잉 레그 레이즈'})).toHaveAttribute('href','/?motion=hanging-leg-raise&structure=FJ1452');
     await search.fill('손목');
     await expect(page.getByRole('region',{name:'손목·손 3D'})).toBeVisible();
     await expect(entries).toHaveCount(2);

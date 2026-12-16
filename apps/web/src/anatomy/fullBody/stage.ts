@@ -56,8 +56,9 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
         if (orientation) {
           // Preserve the entry orientation about the moving centre without
           // undoing the user's own camera orbit.
-          reference ??= orientation.clone();
-          const delta = rotation.clone().multiply(reference).multiply(orientation.clone().invert()).multiply(inverse);
+          const world = rotation.clone().multiply(orientation);
+          reference ??= world.clone();
+          const delta = reference.clone().multiply(world.invert());
           model.quaternion.premultiply(delta);
           model.position.sub(center).applyQuaternion(delta).add(center);
         }

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { searchExercises } from './motions';
 import { StudyDirectory } from './StudyDirectory';
 import type { BodyAreaId } from './bodyAreas';
 import type { Study } from './motion';
@@ -130,4 +131,16 @@ it('운동 이름이나 ID가 같아도 판본이 다르면 부하 비교와 직
   expect(screen.queryByRole('link',{name:'팔꿈치 부하 비교'})).toBeNull();
   expect(screen.queryByRole('button',{name:'팔꿈치 직접 움직이기'})).toBeNull();
   expect(screen.getByRole('link',{name:/팔꿈치 굽힘/})).toHaveAttribute('href','/anatomy/studies?study=elbow-flexion');
+});
+
+it('한 운동에서 전신 재생과 기존 비교 클립에 각각 접근한다', () => {
+  render(<StudyDirectory studies={[study('squat','스쿼트',['knee'])]} />);
+  for (const value of ['전신 스퀏','전신 스쾃','전신 Squats','스쿼트']) {
+    expect(searchExercises(value,[study('squat','스쿼트')])).toMatchObject([{exact:true,href:'/?motion=squat'}]);
+    fireEvent.change(screen.getByRole('searchbox'),{target:{value}});
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  }
+  const row = screen.getByRole('listitem');
+  expect(within(row).getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat');
+  expect(within(row).getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study=squat');
 });

@@ -7,6 +7,15 @@ test('홈 검색에서 전신 스쿼트로 들어가 자세를 끌고 뼈를 따
   const button = (name:string)=>page.getByRole('button',{name,exact:true});
   await page.goto('/');
   const search = page.getByRole('searchbox');
+  await expect(page.locator('footer a[href*="motion="]')).toHaveCount(0);
+  await search.fill('스쿼');
+  const matches = page.getByRole('list',{name:'운동 검색 결과'});
+  await expect(matches.getByRole('link',{name:/스쿼트/})).toHaveCount(1);
+  await search.press('ArrowDown');
+  await expect(matches.getByRole('link').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(matches).toHaveCount(0);
+  await expect(search).toBeFocused();
   await search.fill('스쿼트');
   await search.press('Enter');
   await expect(page).toHaveURL(/\/\?motion=squat$/);

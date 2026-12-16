@@ -4,7 +4,7 @@
 
 **Rotate a moving 3D body, zoom in on a muscle or bone and change the pose yourself.**
 
-In the default installation, choose **전신 스쿼트** (Full-body squat) or search for “squat” on the home screen. Drag the hip handle to set the depth or search for the kneecap to follow it. [Controls and model limitations](public-docs/en/anatomy-guide.md#full-body-squat)
+Open the search field on the home screen to choose an exercise, or type “squat” and press Enter. Drag the hip handle to set the depth or search for the kneecap to follow it. [Controls and model limitations](public-docs/en/anatomy-guide.md#full-body-squat)
 
 ## Demo
 

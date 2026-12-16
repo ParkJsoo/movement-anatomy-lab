@@ -158,3 +158,10 @@
   .discovery .joint-entries .elbow-entry { font-size:12px; }
   .home-joints .joint-action svg, .discovery .joint-action svg { display:none; }
 }
+
+.discovery .motion-directory li:has(.exercise-full) { display:flex; flex-direction:column; }
+.discovery .motion-directory li:has(.exercise-full) a:first-child { flex:1; height:auto; border-bottom:0; border-radius:16px 16px 0 0; }
+.discovery .motion-directory .exercise-full {
+  height:auto; min-height:44px; flex-direction:row; align-items:center; justify-content:space-between;
+  border-radius:0 0 16px 16px; padding:5px 14px; font-size:13px; color:var(--pine);
+}

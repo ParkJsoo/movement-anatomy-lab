@@ -56,7 +56,7 @@ Open **부위로 보기** (By body area) in the exercise directory or **부상�
 
 ## Full-body squat
 
-Choose **전신 스쿼트** on the home screen or search for “스쿼트” or “squat” to open the [3D scene](http://127.0.0.1:5173/?motion=squat). It uses WebGL 2 in development and standard static builds. Press Play if reduced motion is enabled. The separate demo build excludes this scene.
+Select **스쿼트** in the home search field or search for “스쿼트” or “squat” to open the [3D scene](http://127.0.0.1:5173/?motion=squat). It uses WebGL 2 in development and standard static builds. Press Play if reduced motion is enabled. The separate demo build excludes this scene.
 
 - Drag the hip handle vertically or focus it and press the up and down arrow keys. The handle moves to the left when zoomed in or looking down from above. **최저점** pauses at the bottom.
 - Drag to rotate and use the wheel or pinch to zoom. Tap a surface and choose **따라가기** (Follow) or use **구조 찾기** (Find structure) to select “무릎뼈” (kneecap). The camera follows it during playback. Searching makes surrounding structures translucent. Use **선택만 보기** to isolate the selection or **표시층** to hide muscles.

@@ -10,6 +10,7 @@ import { wristSelection } from './wristParts';
 import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
 import { searchKey, studyPath } from './StudyDirectory';
+import { searchExercises } from './motions';
 import { Favorites } from './Favorites';
 import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
 import './atlas.css';
@@ -59,6 +60,9 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   const overview = useRef<AtlasCamera>(null);
   const arm = useRef<{id:number; pose:ExplorePose}>(null);
   const search = useRef<HTMLInputElement>(null);
+  const [suggest,setSuggest] = useState(false);
+  const [term,setTerm] = useState('');
+  const suggestions = suggest ? searchExercises(term,catalog?.studies) : [];
   const ready = status==='ready';
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const matches = useMemo(()=> (query.trim()?findSurfaces(index,query):index)
@@ -128,12 +132,13 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
     if (item) { setSelected(item); setRegion(local); }
     if (Array.isArray(saved.shown) && saved.shown.length && saved.shown.every((s:string)=>all.includes(s)) &&
       (!item || saved.shown.includes(item.layer))) setShown(saved.shown);
-    if (search.current && typeof saved.query==='string') search.current.value=saved.query;
+    if (search.current && !search.current.value && typeof saved.query==='string') search.current.value=saved.query;
     if (item && validCamera(saved.overview)) overview.current=saved.overview;
     if (validCamera(saved.camera)) setFocus({...(local?focusFor(local,item?.side==='left'):front()),camera:saved.camera});
   }
   useEffect(()=>{
     function dismissPanel() {
+      setSuggest(false);
       dialog.current?.close();
       document.querySelector<HTMLDialogElement>('.body-home .favorite-list[open]')?.close();
     }
@@ -155,32 +160,67 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
       <h1>{fromStudy
         ? <button onClick={returnToStudy}><ArrowLeft size={17}/>운동으로 돌아가기</button>
         : <><span aria-hidden><Activity size={22}/></span>운동해부학 랩</>}</h1>
-      {(configured || !__DEMO__) && <form action={studyPath} role="search" onSubmit={event => {
-        leave();
-        if (!__DEMO__ && /^(전신)?(스쿼트|스쾃|스퀏|squats?)$/i.test(search.current?.value.replace(/\s/g,'') ?? '')) {
+      {(configured || !__DEMO__) && <form action={studyPath} role="search"
+        onBlur={event=>{
+          if (!event.currentTarget.contains(event.relatedTarget)) setSuggest(false);
+        }}
+        onKeyDown={event=>{
+          if (event.nativeEvent.isComposing) return;
+          if (event.key==='Escape' && suggest) {
+            event.preventDefault();
+            event.stopPropagation();
+            search.current?.focus();
+            setSuggest(false);
+          }
+          if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+            const links = Array.from(event.currentTarget.querySelectorAll('a'));
+            if (!links.length) return;
+            event.preventDefault();
+            const index = links.indexOf(event.target as HTMLAnchorElement);
+            const next = index+(event.key==='ArrowDown'?1:-1);
+            (links[next] ?? search.current)?.focus();
+          }
+        }}
+        onSubmit={event => {
+          leave();
+          setSuggest(false);
+          const value = search.current?.value ?? '';
+          const exact = !__DEMO__ && searchExercises(value,catalog?.studies).find(row=>row.exact);
+          if (exact) {
+            event.preventDefault();
+            location.assign(exact.href);
+            return;
+          }
+          if (!configured) {
+            event.preventDefault();
+            setArea('');
+            setQuery(search.current?.value ?? '');
+            show('구조 목록');
+            return;
+          }
+          if (!__DEMO__) return;
           event.preventDefault();
-          location.assign('/?motion=squat');
-          return;
-        }
-        if (!configured) {
-          event.preventDefault();
-          setArea('');
-          setQuery(search.current?.value ?? '');
-          show('구조 목록');
-          return;
-        }
-        if (!__DEMO__) return;
-        event.preventDefault();
-        try {
-          sessionStorage.setItem(searchKey, search.current?.value ?? '');
-          location.assign(studyPath + '?view=search');
-        } catch { location.assign(studyPath); }
-      }}>
+          try {
+            sessionStorage.setItem(searchKey, search.current?.value ?? '');
+            location.assign(studyPath + '?view=search');
+          } catch { location.assign(studyPath); }
+        }}>
         <Search aria-hidden size={19}/>
         <input ref={search} name={__DEMO__ || !configured ? undefined : 'q'} type="search"
-          aria-label={!configured ? '스쿼트·구조 검색' : __DEMO__ ? '운동·부위 검색' : '운동·부위·부상 검색'}
-          placeholder={!configured ? '스쿼트, 근육, 뼈 검색' : __DEMO__ ? '운동, 근육, 뼈 검색' : '운동, 근육, 뼈, 부상 검색'}/>
+          autoComplete="off"
+          onFocus={e=>{setTerm(e.currentTarget.value);setSuggest(!__DEMO__);}}
+          onClick={()=>setSuggest(!__DEMO__)}
+          onChange={e=>{setTerm(e.currentTarget.value);setSuggest(!__DEMO__);}}
+          aria-label={!configured ? '운동·구조 검색' : __DEMO__ ? '운동·부위 검색' : '운동·부위·부상 검색'}
+          placeholder={!configured || __DEMO__ ? '운동, 근육, 뼈 검색' : '운동, 근육, 뼈, 부상 검색'}/>
         <button aria-label="검색"><ArrowRight size={19}/></button>
+        {suggestions.length>0 && <ul className="exercise-suggestions" aria-label="운동 검색 결과">
+          {suggestions.map(row=><li key={row.href}>
+            <a href={row.href} onMouseDown={e=>e.preventDefault()}>
+              {row.label}<small>{row.detail}</small><ChevronRight size={16}/>
+            </a>
+          </li>)}
+        </ul>}
       </form>}
       <nav aria-label="탐색">
         {configured && <><a aria-label="운동 찾기" href={studyPath+'?view=exercise'}>운동 찾기 <ChevronRight size={16}/></a>
@@ -224,7 +264,6 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
       {error && <p className="body-alert" role="alert">운동을 불러오지 못했어요. <button onClick={retry}>다시 시도</button></p>}
     </div>
     <footer className="body-tools">
-      {!__DEMO__ && <a className="squat-start" href="/?motion=squat">전신 스쿼트</a>}
       {ready && <div>
         <button onClick={()=>setFocus({...focus,back:false,camera:undefined})}>앞면</button>
         <button onClick={()=>setFocus({...focus,back:true,camera:undefined})}>뒷면</button>

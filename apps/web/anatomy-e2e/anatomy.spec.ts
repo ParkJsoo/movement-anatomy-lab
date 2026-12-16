@@ -409,7 +409,7 @@ test('운동명 검색, 무릎뼈 선택, 전체화면 복귀와 즐겨찾기 �
   const button = (name: string) => page.getByRole('button',{name,exact:true});
   await page.getByRole('searchbox').fill('스쿼트');
   await expect(page.getByRole('link',{name:'전신 스쿼트',exact:true})).toHaveAttribute('href','/?motion=squat');
-  await page.locator('.motion-directory').getByRole('link',{name:/스쿼트/}).click();
+  await page.locator('.motion-directory a[href$="?study=squat"]').click();
   await page.locator('.motion-view [data-ready=true]').waitFor();
   await expect(page.getByText(/학습 보기|수업 보기|수업 장면/)).toHaveCount(0);
   await button('최저점').click();

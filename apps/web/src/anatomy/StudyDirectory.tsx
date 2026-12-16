@@ -8,6 +8,7 @@ import { BODY_GROUPS, STATIC_SURFACES } from './bodyAreas';
 import { atlasPath, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
 import { studiesFor } from './structureLinks';
+import { motions, motionTerms, motionUrl, studyUrl } from './motions';
 import { conditions } from './conditions';
 import { loadPreview, type Study } from './motion';
 import { ArrowUpRight, Search, ChevronRight, Play, Scale } from 'lucide-react';
@@ -86,14 +87,19 @@ const loadComparisonPath=studyPath+'?joint=elbow&load=compare';
 
 function ExerciseLinks({ studies, catalogUrl }: { studies: Study[]; catalogUrl?: URL }) {
   return <ul className="motion-directory">
-    {studies.map(study => <li key={study.id}>
-      <a href={`${studyPath}?study=${encodeURIComponent(study.id)}`}>
-        {catalogUrl && <Preview study={study} url={catalogUrl} />}
-        {catalogUrl && <span className="exercise-play" aria-hidden><Play fill="currentColor" size={15} /></span>}
-        <span className="exercise-copy"><span>{study.region}</span><strong>{study.label}</strong>
-          <span>{study.clips.map(clip => clip.label).join(' · ')}</span></span>
-      </a>
-    </li>)}
+    {studies.map(study => {
+      const motion = motions.find(m=>m.id===study.id);
+      const clips = study.clips.map(clip=>clip.label).join(' · ');
+      return <li key={study.id}>
+        <a href={studyUrl(study.id)}>
+          {catalogUrl && <Preview study={study} url={catalogUrl} />}
+          {catalogUrl && <span className="exercise-play" aria-hidden><Play fill="currentColor" size={15} /></span>}
+          <span className="exercise-copy"><span>{study.region}</span><strong>{study.label}</strong>
+            <span>{clips}</span></span>
+        </a>
+        {motion && <a className="exercise-full" href={motionUrl(motion.id)}>전신 {motion.label}<ChevronRight size={15} aria-hidden/></a>}
+      </li>;
+    })}
   </ul>;
 }
 
@@ -118,7 +124,7 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
   const exercises = studies.filter(s => jointQuery
     ? (jointQuery[1]!=='손목' && supportsElbow(s)) || (jointQuery[1]!=='팔꿈치' && supportsWrist(s))
     : !term || linked.has(s) || matches(s.label, s.region, s.id, aliases.get(s.id) ?? '',
-    ...s.clips.map(c => c.label)) || regions.some(a => s.bodyAreas?.includes(a.id)));
+    ...s.clips.map(c => c.label)) || motions.some(m=>m.id===s.id && matches(...motionTerms(m))) || regions.some(a => s.bodyAreas?.includes(a.id)));
   const candidates = availableJoints(byExercise ? exercises : studies);
   const elbow = byExercise && namedJoint==='손목' ? undefined : candidates.elbow;
   const part = !namedJoint && elbow ? elbowSelection(elbow, surfaces.map(({item})=>item.id)) : undefined;
@@ -151,8 +157,6 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     </div>
     {byExercise ? <>
       <div className="joint-entries">
-        {!__DEMO__ && exercises.some(study=>study.id==='squat') &&
-          <a href="/?motion=squat" className="discovery-load"><Play size={17} aria-hidden/>전신 스쿼트</a>}
         {elbow && (!term || namedJoint || jointQuery || part || matches(elbow.label,aliases.get(elbow.id) ?? '')) &&
           <JointEntry study={elbow} url={catalogUrl} selected={part} autoOpen={direct==='elbow' || direct==='reach'} startReach={direct==='reach'} onReturn={finish} />}
         {wrist && (!term || namedJoint || jointQuery || handPart || matches(wrist.label,'손목 폄','wrist')) &&

@@ -33,7 +33,7 @@ test('안티앨리어싱을 사용할 수 없으면 일반 WebGL 2로 한 번 �
   });
   await page.goto('/anatomy');
   await page.getByRole('button',{name:'더 보기'}).click();
-  await page.getByRole('button', { name:/골반·하지 종아리/ }).click();
+  await page.getByRole('link', { name:'종아리와 발목 자세히 보기' }).click();
   const viewer = page.getByTestId('anatomy-viewer');
   await expect(viewer.locator('canvas')).toHaveAttribute('data-triangles', '36350');
   expect(await viewer.locator('canvas').evaluate(c =>

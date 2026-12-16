@@ -105,6 +105,8 @@ In **운동 찾기** (Find exercises), **운동으로 보기** (By exercise) lis
 
 In **부위로 보기** (By area), choose one of 16 regions. On narrow screens, use the dropdown. Rotate the model, use **뼈만** (Bones only) to hide muscles, or choose a name in **구조 선택** (Select structure). Follow **상세 지도** (Detailed map) to explore the selected structure. An exercise can appear under several relevant regions. Select a structure and open a full-body exercise to follow it in motion. Comparison clips keep the selection when the edition has a matching structure link. The search term stays in place when switching views.
 
+When the list includes both full-body and regional exercises, choose **전신 3D** (Full-body 3D) to see only full-body exercises. On phones, open **전체 운동** (All exercises) to choose a category. To browse all injury examples, choose **더 보기 → 부상과 증상** (More → Injuries and symptoms) on the home screen or search for “부상”.
+
 Search the exercise list by name, alias (such as leg curl), body area or injury. For exercises indexed to the body map, search by structure in Korean, English or older terminology such as 상완이두근 or 대둔근. Exercises and injury topics appear separately. Exercise previews use phase images when provided by the catalog.
 
 ### Comparing squat depths

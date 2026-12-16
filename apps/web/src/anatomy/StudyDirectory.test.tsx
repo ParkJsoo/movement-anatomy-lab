@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { conditions } from './conditions';
 import { motions, searchExercises } from './motions';
 import { exerciseList } from './exerciseGroups';
 import { StudyDirectory } from './StudyDirectory';
@@ -117,6 +118,39 @@ describe('부위와 운동 탐색', () => {
     fireEvent.change(search,{target:{value:'없는검색어'}});
     fireEvent.click(screen.getByRole('button',{name:'검색 초기화'}));
     expect(search).toHaveValue('');
+  });
+  it('전신 3D 필터는 비교 링크를 보존하고 탭을 오가도 유지되며 새 검색에서 해제된다',()=>{
+    render(<StudyDirectory studies={[...studies,study('squat','스쿼트',['knee'])]}/>);
+    const onlyFull = ()=>screen.getByRole('button',{name:/^전신 3D/});
+    expect(onlyFull()).toHaveTextContent(String(motions.length));
+    fireEvent.click(onlyFull());
+    expect(screen.getAllByRole('listitem')).toHaveLength(motions.length);
+    expect(screen.getByRole('link',{name:/기준 · 비교 비교/})).toHaveAttribute('href','/anatomy/studies?study=squat');
+    fireEvent.click(screen.getByRole('button',{name:'부위로 보기'}));
+    fireEvent.click(screen.getByRole('button',{name:'운동으로 보기'}));
+    const filter = screen.getByRole('combobox',{name:'운동 분류 선택'});
+    expect(filter).toHaveValue('전신 3D');
+    fireEvent.change(filter,{target:{value:''}});
+    expect(screen.getAllByRole('listitem')).toHaveLength(motions.length+studies.length);
+    fireEvent.change(filter,{target:{value:'전신 3D'}});
+    expect(onlyFull()).toHaveAttribute('aria-pressed','true');
+    fireEvent.change(screen.getByRole('searchbox'),{target:{value:'뒤꿈치 들기'}});
+    expect(screen.getByRole('link',{name:/뒤꿈치 들기/})).toBeVisible();
+    expect(screen.queryByRole('button',{name:/^전신 3D/})).toBeNull();
+  });
+  it('내장 운동만 있을 때 중복 필터를 숨기고 두 탐색 방식 모두 부상 전체를 찾는다',()=>{
+    render(<StudyDirectory studies={[]}/>);
+    expect(screen.queryByRole('button',{name:/^전신 3D/})).toBeNull();
+    const search = screen.getByRole('searchbox');
+    for (const term of ['부상','증상','부상과 증상']) {
+      fireEvent.change(search,{target:{value:term}});
+      expect(screen.getAllByRole('link').filter(a=>a.getAttribute('href')?.includes('?condition='))).toHaveLength(conditions.length);
+    }
+    fireEvent.click(screen.getByRole('button',{name:'부위로 보기'}));
+    expect(within(screen.getByRole('region',{name:'무릎'})).getByRole('link',{name:'반월상연골 손상'})).toBeVisible();
+    expect(within(screen.getByRole('region',{name:'팔꿈치'})).getByRole('link',{name:'테니스엘보'})).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'검색 지우기'}));
+    expect(screen.getByRole('navigation',{name:'전신 부위'})).toBeVisible();
   });
   it('분류에 한 번만 표시하고 부위 미지정 운동도 기타에서 찾는다',()=>{
     render(<StudyDirectory studies={studies}/>);

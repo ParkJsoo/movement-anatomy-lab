@@ -1,6 +1,6 @@
 import { LicenseLink } from '../LicenseLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, ChevronRight, Expand, Info, Layers, ListFilter, Minus, Plus, Search, X } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, ChevronRight, Expand, Ellipsis, Layers, ListFilter, Minus, Plus, Search, X } from 'lucide-react';
 import { AtlasView } from './AtlasView';
 import { areas, atlasPath, displayName, focusFor, validCamera, type AtlasCamera, type Focus, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
@@ -23,8 +23,8 @@ const front = () => ({...focusFor('all',false), span:1820});
 const exerciseUrl = studyPath+'?view=exercise';
 const areaUrl = studyPath+'?view=area';
 const browse = [
-  {label:'운동별 보기', href:exerciseUrl, detail:''},
-  {label:'부위별 보기', href:areaUrl, detail:''},
+  {label:'운동으로 보기', href:exerciseUrl, detail:''},
+  {label:'부위로 보기', href:areaUrl, detail:''},
 ];
 const byArea = (id:Surface['area']) => areaUrl+'&region='+encodeURIComponent(id);
 type Panel = '구조 목록'|'표시층'|'더 보기';
@@ -43,7 +43,7 @@ function hitRegion(item:Surface, point?:Point) {
   return item.area;
 }
 
-export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}) {
+export function BodyHome({configured}:{configured:boolean}) {
   const {catalog, error, retry} = useStudies();
   const visit = useJointVisit(catalog?.studies);
   const [items,setItems] = useState<Surface[]>([]);
@@ -70,8 +70,10 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
   const [term,setTerm] = useState('');
   const suggestions = !suggest ? [] : !term.trim() ? browse : [
     ...searchExercises(term,catalog?.studies),
-    ...areas.filter(a=>a.label.includes(term.trim())).map(a=>({label:a.label,href:byArea(a.id),detail:'부위'})),
-  ];
+    ...areas.filter(a=>a.label.includes(term.trim())).map(a=>({
+      label:a.label,href:byArea(a.id),detail:'부위',exact:a.label.split('·').includes(term.trim()),
+    })),
+  ].sort((a,b)=>Number(b.exact)-Number(a.exact));
   const ready = status==='ready';
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const matches = useMemo(()=> (query.trim()?findSurfaces(index,query):index)
@@ -201,6 +203,16 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
           const value = search.current?.value ?? '';
           const results = __DEMO__ ? [] : searchExercises(value,catalog?.studies);
           const exact = results.find(row=>row.exact);
+          if (!configured && !__DEMO__ && !exact) {
+            const region = areas.find(a=>a.label.split('·').includes(value.trim()));
+            const injuries = ['부상','증상','부상과증상'].includes(value.replace(/\s/g,''));
+            if (region || injuries) {
+              event.preventDefault();
+              leave();
+              location.assign(region ? byArea(region.id) : studyPath+'?q=부상');
+              return;
+            }
+          }
           if (!configured && value.trim() && !exact && results.length>1) {
             event.preventDefault();
             setSuggest(true);
@@ -256,7 +268,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
       <nav aria-label="탐색">
         {(configured || !__DEMO__) && <a aria-label="운동 찾기" href={exerciseUrl}>운동 찾기 <ChevronRight size={16}/></a>}
         {configured && <Favorites/>}
-        <button aria-label="더 보기" title="더 보기" onClick={()=>show('더 보기')}><Info size={20}/></button>
+        <button aria-label="더 보기" title="더 보기" onClick={()=>show('더 보기')}><Ellipsis size={22}/></button>
       </nav>
     </header>
     <div className="body-stage" data-state={status}>
@@ -298,7 +310,7 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
     <dialog className="body-sheet" ref={dialog} aria-label={panel} onClose={()=>setPanel(undefined)}>
       <header><h2>{panel}</h2><button aria-label="닫기" onClick={()=>dialog.current?.close()}><X size={20}/></button></header>
       {panel==='구조 목록' && <>
-        <input type="search" placeholder="구조 이름 검색" aria-label="구조 이름 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <input autoFocus type="search" placeholder="구조 이름 검색" aria-label="구조 이름 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
         <select aria-label="부위" value={area} onChange={e=>setArea(e.target.value)}>
           <option value="">전신</option>{areas.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}
         </select>
@@ -314,7 +326,8 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
       {panel==='더 보기' && <>
         <a href={atlasPath}>상세 지도 열기 <ArrowRight size={16}/></a>
         {(configured || !__DEMO__) && <a href={areaUrl}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
-        <button onClick={enter} aria-label={configured || __DEMO__ ? '골반·하지 종아리와 발목 자세히 보기':'서서 뒤꿈치 들기 · 골반·하지 종아리와 발목'}>종아리와 발목 자세히 보기 <ArrowRight size={16}/></button>
+        <a href="/anatomy?area=calf">종아리와 발목 자세히 보기 <ArrowRight size={16}/></a>
+        {!__DEMO__ && <a href={studyPath+'?q=부상'}>부상과 증상 <ArrowRight size={16}/></a>}
         {!configured && <p>다른 운동과 관절 직접 조작에는 별도 운동 자료가 필요합니다.</p>}
         <LicenseLink />
         <h3>자료 정보</h3>

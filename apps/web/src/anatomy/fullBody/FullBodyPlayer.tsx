@@ -19,7 +19,7 @@ type Panel = '구조 찾기'|'표시층'|'모형 정보';
 function CatalogLink({id,label}:Pick<MotionEntry,'id'|'label'>) {
   const {catalog} = useStudies();
   return catalog?.studies.some(study=>study.id===id)
-    ? <a href={studyUrl(id)}>별도 {label} 장면 열기</a>
+    ? <a href={studyUrl(id)}>{label} 비교 장면으로 이동</a>
     : <a href="/anatomy/studies">연결된 운동 목록</a>;
 }
 
@@ -188,7 +188,7 @@ function Session({motion,definition}:Props) {
     <dialog className="body-sheet" ref={sheet} aria-label={panel} onClose={()=>setPanel(undefined)}>
       <header><h2>{panel}</h2><button aria-label="닫기" onClick={()=>sheet.current?.close()}><X size={20}/></button></header>
       {panel==='구조 찾기' && <>
-        <input type="search" aria-label="근육·뼈 검색" placeholder="근육이나 뼈의 이름" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <input autoFocus type="search" aria-label="근육·뼈 검색" placeholder="근육이나 뼈의 이름" value={query} onChange={e=>setQuery(e.target.value)}/>
         <div className="body-list">{results.map(({item,alternative})=>
           <button key={item.id} onClick={()=>pick(item,true)}>{displayName(item)}<small>{alternative}</small></button>)}
           {!results.length && <p>일치하는 구조가 없습니다.</p>}</div>
@@ -201,11 +201,13 @@ function Session({motion,definition}:Props) {
         <p>선택한 근육은 불투명하게 유지됩니다.</p>
       </>}
       {panel==='모형 정보' && <>
+        <h3>조작 방법</h3>
         <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
         {definition.info.map(text=><p key={text}>{text}</p>)}
+        {fallback}
+        <h3>표현 범위와 출처</h3>
         <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.</p>
         <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 전신 지도의 자세와 표면을 실시간으로 변형했습니다.</p>
-        {fallback}
         <LicenseLink/>
       </>}
     </dialog>

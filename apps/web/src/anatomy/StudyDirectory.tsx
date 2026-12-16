@@ -114,7 +114,8 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
     : !term || matches(label,id,aliases.get(id) ?? '') ||
       (study && (linked.has(study) || matches(study.label,study.region,...study.clips.map(c=>c.label)))) ||
       (full && matches(...motionTerms(full))) || regions.some(a=>areas.includes(a.id)));
-  const injuries = term ? conditions.filter(c=>matches(c.title,c.location,c.overlay,topicAliases.get(c.id) ?? '') ||
+  const allInjuries = !__DEMO__ && ['부상','증상','부상과증상'].includes(term);
+  const injuries = term ? conditions.filter(c=>allInjuries || matches(c.title,c.location,c.overlay,topicAliases.get(c.id) ?? '') ||
     regions.some(a=>a.id===c.area)) : [];
 
   // Exact regions take priority over incidental substrings (목 vs 손목).
@@ -125,8 +126,12 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
     options.find(a=>a.id===surfaces[0]?.area) ?? options.find(a=>a.id==='knee') ?? options[0];
   const groups = categories.map(name=>({name,rows:exercises.filter(row=>category(row)===name)}))
     .filter(group=>group.rows.length);
-  const current = groups.find(g=>g.name===filter);
-  const rows = byExercise ? current?.rows ?? exercises : active ? all.filter(row=>row.areas.includes(active.id)) : [];
+  // Full-body is a filter across regions, not an extra shelf in the unfiltered list.
+  const fullRows = exercises.filter(row=>row.full);
+  const filters = fullRows.length && fullRows.length<exercises.length
+    ? [{name:'전신 3D',rows:fullRows},...groups] : groups;
+  const current = filters.find(g=>g.name===filter);
+  const rows = byExercise ? current?.rows ?? exercises : active && !allInjuries ? all.filter(row=>row.areas.includes(active.id)) : [];
   const candidates = availableJoints(rows.flatMap(row=>row.study ?? []));
   const elbow = jointTerm==='손목' ? undefined : candidates.elbow;
   const wrist = jointTerm==='팔꿈치' ? undefined : candidates.wrist;
@@ -182,6 +187,9 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
       })}
     </ul>;
   }
+  function injuryLinks(entries:typeof injuries) {
+    return entries.map(c=><a key={c.id} href={atlasPath+'?condition='+c.id}>{c.title}<ChevronRight size={16} aria-hidden/></a>);
+  }
   const empty = <div className="directory-empty" role="status">
     <p>일치하는 항목이 없습니다.</p>
     {term && <button onClick={()=>{find('');search.current?.focus();}}>검색 초기화</button>}
@@ -207,13 +215,13 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
       {catalogUrl && <Favorites/>}
     </header>
     {byExercise ? <>
-      {groups.length>1 && <nav className="exercise-categories" aria-label="운동 분류">
+      {filters.length>1 && <nav className="exercise-categories" aria-label="운동 분류">
         <select aria-label="운동 분류 선택" value={current?.name ?? ''} onChange={e=>setFilter(e.target.value)}>
           <option value="">전체 운동 · {exercises.length}</option>
-          {groups.map(g=><option key={g.name} value={g.name}>{g.name} · {g.rows.length}</option>)}
+          {filters.map(g=><option key={g.name} value={g.name}>{g.name} · {g.rows.length}</option>)}
         </select>
         <button aria-pressed={!current} onClick={()=>setFilter('')}>전체 <span>{exercises.length}</span></button>
-        {groups.map(g=><button key={g.name} aria-pressed={current===g} onClick={()=>setFilter(g.name)}>
+        {filters.map(g=><button key={g.name} aria-pressed={current===g} onClick={()=>setFilter(g.name)}>
           {g.name} <span>{g.rows.length}</span></button>)}
       </nav>}
       {!(rows.length || injuries.length) && (active ?
@@ -225,9 +233,15 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
         <h2>{g.name} <small>{g.rows.length}</small></h2>{list(g.rows)}
       </section>)}
       {!!injuries.length && <section className="injury-results"><h2>부상과 증상</h2>
-        {injuries.map(c=><a key={c.id} href={atlasPath+'?condition='+c.id}>{c.title}<ChevronRight size={16} aria-hidden/></a>)}
+        {injuryLinks(injuries)}
       </section>}
-    </> : active ? <AreaExplorer options={options} area={active} choose={(id:BodyAreaId)=>{setRegion(id);setInspection(undefined);}}
+    </> : allInjuries && injuries.length ? areaNames.map(area=>{
+      const topics = injuries.filter(c=>c.area===area.id);
+      return topics.length ? <section key={area.id} className="injury-results" aria-label={area.label}>
+        <h2>{area.label} <small>{topics.length}</small></h2>
+        {injuryLinks(topics)}
+      </section> : null;
+    }) : active ? <AreaExplorer options={options} area={active} choose={(id:BodyAreaId)=>{setRegion(id);setInspection(undefined);}}
       chosen={chosen} bones={!!inspection?.bones} inspect={(id,bones)=>setInspection({id,bones})}>
       <section className="exercise-group" aria-label="관련 운동">
         <h2>관련 운동 <small>{rows.length}</small></h2>

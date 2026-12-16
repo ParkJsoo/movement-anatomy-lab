@@ -35,7 +35,7 @@ export default function AnatomyApp() {
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const visit = useRef<unknown>(__DEMO__ ? undefined : previousVisit()?.calf);
-  const [entered, setEntered] = useState(!!entry || !!visit.current);
+  const [entered] = useState(!!entry || !!visit.current);
   const ids = entry ? params.getAll('structure') : [];
   const linked = ids.length === 1 ? calfStructure(ids[0]) : undefined;
   const [selected, setSelected] = useState<string | null>(ids.length ? linked ?? null : entry?.initialStructure ?? 'FJ1437');
@@ -166,7 +166,7 @@ export default function AnatomyApp() {
       if (ready) reveal();
     } catch (error) { setNotice(error instanceof Error && !(error instanceof SyntaxError) ? error.message : '저장한 장면을 열 수 없습니다. 원래 저장 내용은 보존됩니다.'); }
   };
-  if (!entered) return <BodyHome configured={configured} enter={()=>setEntered(true)} />;
+  if (!entered) return <BodyHome configured={configured} />;
   return <div className="anatomy-app">
     <header className="anatomy-header explorer-nav"><a href="/anatomy"><ArrowLeft size={18}/>전신으로</a>
       {cameFromDirectory() && <button onClick={()=>history.back()}>목록으로 돌아가기</button>}

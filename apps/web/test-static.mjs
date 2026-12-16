@@ -78,7 +78,7 @@ try {
     await page.getByRole('link',{name:'전신 탐색으로'}).click();
     await button('더 보기').click();
     assert.equal(await page.getByRole('dialog').locator('a[href="/"]').count(), 0);
-    await button(/골반·하지 종아리/).click();
+    await page.getByRole('link',{name:'종아리와 발목 자세히 보기'}).click();
     await button('자산 다시 시도').click();
     await page.locator('[data-testid="anatomy-viewer"][data-ready="true"]').waitFor();
     await button('정적 장면 저장').click();

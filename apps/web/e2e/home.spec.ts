@@ -9,8 +9,10 @@ test('기본 주소와 기존 전신 링크에서 같은 해부학 홈과 상세
     const menu = page.getByRole('dialog', { name: '더 보기' });
     await expect(menu.getByRole('link', { name: '상세 지도 열기' })).toHaveAttribute('href', '/anatomy/atlas');
     await expect(menu.locator('a[href="/"]')).toHaveCount(0);
-    await menu.getByRole('button', { name: /골반·하지 종아리/ }).click();
+    await menu.getByRole('link', { name: '종아리와 발목 자세히 보기' }).click();
     await expect(page.getByRole('heading', { name: '종아리와 발목의 연결' })).toBeVisible();
+    await expect(page).toHaveURL(/\/anatomy\?area=calf$/);
+    await page.reload();
     await expect(page.locator('.anatomy-footer')).toHaveCSS('display', 'block');
     await expect(page.getByRole('banner').getByRole('link')).toHaveText('전신으로');
   }

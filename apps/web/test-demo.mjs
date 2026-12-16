@@ -111,7 +111,7 @@ try {
     await page.screenshot({ path: join(root, 'home-' + width + '.png') });
     await hit('더 보기');
     fail = '/anatomy/manifest.json';
-    await hit('골반·하지 종아리와 발목 자세히 보기');
+    await page.getByRole('link',{name:'종아리와 발목 자세히 보기'}).click();
     await hit('자산 다시 시도');
     await ready.waitFor();
     await hit('정적 장면 저장');

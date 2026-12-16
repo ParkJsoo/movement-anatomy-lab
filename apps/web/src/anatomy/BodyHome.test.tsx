@@ -37,7 +37,7 @@ const elbow:Study = {
 function home(configured:boolean, studies:Study[] = [elbow, {...elbow,id:'other',label:'팔꿈치 폄'}]) {
   const catalog = configured ? {studies,url:new URL('https://example.org/catalog.json')} : null;
   vi.mocked(useStudies).mockReturnValue({catalog,error:'',retry:vi.fn()});
-  render(<BodyHome configured={configured} enter={vi.fn()}/>);
+  render(<BodyHome configured={configured}/>);
 }
 
 it.each([true,false])('빈 검색에는 탐색 경로만 표시하고 부분 검색으로 운동과 부위를 찾는다 (%s)',configured=>{
@@ -46,8 +46,10 @@ it.each([true,false])('빈 검색에는 탐색 경로만 표시하고 부분 검
   fireEvent.focus(search);
   const results = within(screen.getByRole('list',{name:'운동 검색 결과'}));
   expect(results.getAllByRole('link')).toHaveLength(2);
-  expect(results.getByRole('link',{name:'운동별 보기'})).toHaveAttribute('href','/anatomy/studies?view=exercise');
-  expect(results.getByRole('link',{name:'부위별 보기'})).toHaveAttribute('href','/anatomy/studies?view=area');
+  expect(results.getByRole('link',{name:'운동으로 보기'})).toHaveAttribute('href','/anatomy/studies?view=exercise');
+  expect(results.getByRole('link',{name:'부위로 보기'})).toHaveAttribute('href','/anatomy/studies?view=area');
+  fireEvent.change(search,{target:{value:'무릎'}});
+  expect(results.getAllByRole('link')[0]).toHaveAttribute('href','/anatomy/studies?view=area&region=knee');
   fireEvent.change(search,{target:{value:'스쿼'}});
   expect(results.getByRole('link',{name:/스쿼트/})).toHaveAttribute('href','/?motion=squat');
   fireEvent.change(search,{target:{value:'데드리'}});

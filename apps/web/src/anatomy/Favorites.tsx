@@ -166,7 +166,7 @@ export function Favorites({ capture, current }: { capture?: Capture; current?: s
       {error && <p role="alert">{error}</p>}
       {previous.error && <p role="alert">{previous.error}</p>}
       {previous.href && <a href={previous.href} onClick={reopenCurrent}>이전 저장 장면 열기</a>}
-      {!count && !error && <p>운동 중 원하는 순간에 ‘장면 저장’을 누르세요.</p>}
+      {!count && !error && <p>부위별 운동이나 비교 장면에서 ‘장면 저장’을 누르세요.{!__DEMO__ && ' 전신 3D 운동은 저장할 수 없습니다.'}</p>}
       <ul>{entries.map(entry => <li key={entry.id}>
         <a href={link(entry)} onClick={reopenCurrent} aria-current={entry.id === current ? 'page' : undefined}>
           {entry.group !== '즐겨찾기' && <small>{entry.group}</small>}{entry.title}

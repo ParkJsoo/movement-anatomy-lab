@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowUpRight, ChevronRight, RotateCcw } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, Minus, Plus, RotateCcw } from 'lucide-react';
 import { AtlasView } from './AtlasView';
 import { areas, atlasPath, displayName, focusFor, type Surface } from './atlas';
 import { BODY_GROUPS, STATIC_SURFACES, type BodyAreaId } from './bodyAreas';
@@ -19,6 +19,7 @@ interface Props {
 
 export function AreaExplorer({options,area,choose,chosen,bones,inspect,children}:Props) {
   const [items,load] = useState<Surface[]>([]);
+  const [zoom,setZoom] = useState(0);
   const [view,reset] = useState(0);
   const local = items.filter(item=>item.area===area.id);
   const selected = items.find(item=>item.id===chosen);
@@ -55,8 +56,14 @@ export function AreaExplorer({options,area,choose,chosen,bones,inspect,children}
         <button aria-pressed={bones} onClick={()=>inspect('',!bones)}>뼈만</button>
         <button aria-label="시점 복원" title="시점 복원" onClick={()=>reset(v=>v+1)}><RotateCcw size={18}/></button>
       </header>
-      <AtlasView focus={focus} visible={visible} display={display} selected={selected?.id ?? null}
-        onLoad={load} onSelect={item=>pick(item.id)}/>
+      <div className="area-viewport">
+        <AtlasView focus={focus} visible={visible} display={display} selected={selected?.id ?? null}
+          zoomStep={zoom} onLoad={load} onSelect={item=>pick(item.id)}/>
+        <div className="area-zoom">
+          <button aria-label="확대" title="확대" onClick={()=>setZoom(n=>n+1)}><Plus size={18}/></button>
+          <button aria-label="축소" title="축소" onClick={()=>setZoom(n=>n-1)}><Minus size={18}/></button>
+        </div>
+      </div>
       <div className="area-inspect">
         <select aria-label="구조 선택" value={selected?.id ?? ''} onChange={e=>pick(e.target.value)}>
           <option value="">구조 선택{local.length ? ' · '+local.length : ''}</option>

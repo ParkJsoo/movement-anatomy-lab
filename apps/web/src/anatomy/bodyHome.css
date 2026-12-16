@@ -15,7 +15,8 @@
 .body-top form:focus-within { outline:2px solid var(--pine); }
 .body-top input { background:transparent; outline:none; border:0; padding:0; flex:1; font-size:15px; }
 .body-top button,.body-top nav>a { min-width:44px; padding-inline:10px; }
-.body-top nav>a { color:var(--pine); white-space:nowrap; }
+.body-top nav>a { background:var(--pine); color:white; white-space:nowrap; }
+.body-home .body-top nav>a:hover { background:#083f36; }
 .body-top .favorites>button { border:1px solid var(--rule); }
 .body-stage { flex:auto; position:relative; min-height:0; isolation:isolate; }
 .body-stage .atlas-stage { position:absolute; inset:0; border-radius:0; margin:0; }
@@ -44,10 +45,17 @@
 .body-sheet input,.body-sheet select { border:1px solid #bacbc1; border-radius:8px; min-height:44px; margin-bottom:10px; font-size:16px; }
 .body-sheet label { display:flex; gap:12px; align-items:center; min-height:48px; }
 .body-sheet input[type=checkbox] { margin:0; width:20px; accent-color:var(--pine); }
-.body-sheet p { color:#54685d; font-size:13px; line-height:1.65; margin-top:10px; }
+.body-sheet p { color:#54685d; font-size:14px; line-height:1.65; margin-top:10px; }
 .body-sheet p a { display:inline; text-decoration:underline; }
 .body-list { height:min(42dvh,390px); overflow:auto; }
-.body-list small { flex:none; font-weight:400; }
+.body-sheet h3 { margin-top:14px; font-size:16px; }
+.body-sheet h3+p { margin-top:5px; }
+.body-sheet header { position:sticky; top:-12px; background:white; z-index:1; }
+.body-sheet .body-list button { font-size:15px; overflow-wrap:anywhere; }
+.body-list small { max-width:42%; font-size:13px; color:#48665e; font-weight:450; text-align:right; }
+.body-sheet[open]:has(.body-list) { display:flex; flex-direction:column; }
+.body-sheet:has(.body-list)>:not(.body-list) { flex:none; }
+.body-list { min-height:88px; overscroll-behavior:contain; }
 .body-stage .atlas-stage>.atlas-still { display:flex; height:100%; align-items:center; justify-content:center; padding:0; overflow:auto; }
 .body-stage .atlas-still figure { height:100%; width:100%; min-width:0; margin:0; overflow:hidden; }
 .body-stage .atlas-still img { height:100%; width:auto; max-height:205vw; max-width:none; position:relative; left:50%; transform:translateX(-50%); display:block; }
@@ -76,6 +84,7 @@
  .body-top nav { gap:2px; }
  .body-top .favorites>button,.body-top nav>a { font-size:13px; padding-inline:5px; border:none; }
  .body-top nav>a svg { display:none; }
+ .body-top nav>a { padding-inline:10px; }
  .body-tools { gap:2px; padding:6px; font-size:13px; }
  .body-tools button,.body-tools a { padding-inline:9px; }
  .body-tools>div { padding-right:5px; }
@@ -126,6 +135,8 @@
 @media(max-width:370px) {
   .body-top { padding-inline:6px; }
   .body-top h1 span { display:none; }
+  .body-top nav>a { padding-inline:6px; }
+  .body-top .favorites>button { width:44px; font-size:0; gap:0; }
   .body-top h1 button { font-size:12px; gap:3px; }
   .body-tools button,.body-tools a { padding-inline:6px; }
   .body-related { gap:6px; }

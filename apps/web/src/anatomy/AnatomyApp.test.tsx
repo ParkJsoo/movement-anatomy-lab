@@ -19,14 +19,15 @@ it.each([false, true])('운동 목록 설정에 맞춰 시작 화면과 정적 �
   const list = () => screen.queryByRole('link', { name: /^운동 목록 열기|^운동 찾기$/ });
   expect(list()).toHaveAttribute('href', '/anatomy/studies?view=exercise');
   expect(screen.getByRole('link', { name: /부위별 운동 찾기/ })).toHaveAttribute('href', '/anatomy/studies?view=area');
-  if (configured) {
-    fireEvent.click(screen.getByRole('button', { name: /골반·하지/ }));
-    expect(list()).toHaveAttribute('href', '/anatomy/studies?view=exercise');
-    expect(screen.queryByText('운동 장면 미연결')).toBeNull();
-  } else {
-    fireEvent.click(screen.getByRole('button', { name: /서서 뒤꿈치 들기/ }));
-    expect(list()).toBeNull();
-    expect(screen.getByText('운동 장면 미연결')).toBeVisible();
-  }
-  expect(screen.getByText(/이 정적 모델의 자세는 바뀌지 않습니다/)).toBeVisible();
+  expect(screen.getByRole('link',{name:'종아리와 발목 자세히 보기'})).toHaveAttribute('href','/anatomy?area=calf');
+  expect(screen.getByRole('link',{name:'부상과 증상'})).toHaveAttribute('href','/anatomy/studies?q=부상');
+  cleanup();
+  history.replaceState(null,'','/anatomy?area=calf');
+  try {
+    render(<AnatomyApp/>);
+    if (configured) expect(list()).toHaveAttribute('href','/anatomy/studies?view=exercise');
+    else expect(list()).toBeNull();
+    expect(!!screen.queryByText('운동 장면 미연결')).toBe(!configured);
+    expect(screen.getByText(/이 정적 모델의 자세는 바뀌지 않습니다/)).toBeVisible();
+  } finally { history.replaceState(null,'','/'); }
 });

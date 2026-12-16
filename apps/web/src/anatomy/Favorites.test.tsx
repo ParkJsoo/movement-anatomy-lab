@@ -23,6 +23,11 @@ function open() {
   fireEvent.click(screen.getByRole('button', {name:/즐겨찾기/}));
 }
 describe('운동 즐겨찾기', () => {
+  it('빈 목록은 장면을 저장할 수 있는 화면을 구분한다',()=>{
+    render(<Favorites/>);
+    open();
+    expect(screen.getByRole('dialog')).toHaveTextContent('전신 3D 운동은 저장할 수 없습니다');
+  });
   it('이름 없이 저장하고 중복과 다른 프레임을 구분하며 확인한 항목만 삭제한다', () => {
     render(<Favorites capture={capture} />);
     save(); save();

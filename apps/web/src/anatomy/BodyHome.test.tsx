@@ -18,6 +18,7 @@ vi.mock('./AtlasView', () => ({
       <button onClick={()=>onSelect(radius,[-257,810,127])}>손목 쪽 선택</button>
       <button onClick={()=>onSelect({...radius,area:'knee',label:'무릎뼈',id:'FJ3381'})}>무릎 선택</button>
       <button onClick={()=>onSelect({...radius,area:'lower-back',side:'',label:'허리뼈1',en:'first lumbar vertebra',id:'FJ3157'})}>허리 선택</button>
+      <button onClick={()=>onSelect({...radius,area:'chest',layer:'muscle',label:'큰가슴근 빗장부분',id:'FJ1447'})}>가슴 선택</button>
     </>;
   },
 }));
@@ -50,6 +51,8 @@ it.each([true,false])('빈 검색에는 탐색 경로만 표시하고 부분 검
   expect(results.getByRole('link',{name:/스쿼트/})).toHaveAttribute('href','/?motion=squat');
   fireEvent.change(search,{target:{value:'데드리'}});
   expect(results.getByRole('link',{name:/데드리프트/})).toHaveAttribute('href','/?motion=deadlift');
+  fireEvent.change(search,{target:{value:'벤치프'}});
+  expect(results.getByRole('link',{name:/벤치프레스/})).toHaveAttribute('href','/?motion=bench-press');
   fireEvent.change(search,{target:{value:'팔꿈치'}});
   expect(results.getByRole('link',{name:/팔꿈치 부위/})).toHaveAttribute('href','/anatomy/studies?view=area&region=elbow');
   expect(results.queryAllByRole('link',{name:/굽힘|폄/})).toHaveLength(configured ? 2 : 0);
@@ -62,9 +65,17 @@ it('같은 노뼈라도 팔꿈치 쪽을 고를 때만 연결된 팔꿈치 조�
   fireEvent.click(screen.getByText('팔꿈치 쪽 선택'));
   const panel = within(screen.getByRole('region',{name:'선택한 구조'}));
   expect(panel.getByRole('button',action)).toBeVisible();
+  expect(panel.getByRole('link',{name:'전신 벤치프레스 열기'})).toHaveAttribute('href','/?motion=bench-press&structure=FJ3349');
   expect(panel.getByRole('link',{name:'더 보기'})).toHaveAttribute('href','/anatomy/studies?view=area&region=elbow');
   fireEvent.click(screen.getByText('손목 쪽 선택'));
   expect(screen.queryByRole('button',action)).toBeNull();
+  expect(panel.queryByRole('link',{name:'전신 벤치프레스 열기'})).toBeNull();
+});
+
+it('큰가슴근을 고르면 카탈로그 없이도 해당 구조를 벤치프레스로 전달한다',()=>{
+  home(false);
+  fireEvent.click(screen.getByText('가슴 선택'));
+  expect(screen.getByRole('link',{name:'전신 벤치프레스 열기'})).toHaveAttribute('href','/?motion=bench-press&structure=FJ1447');
 });
 
 it('연결 목록이 없어도 무릎에서 다른 운동을 찾고 허리에서 데드리프트를 바로 연다',()=>{
@@ -100,4 +111,6 @@ it('별도 카탈로그 없이 여러 전신 운동이 검색되면 첫 항목�
   await waitFor(()=>expect(screen.getByRole('link',{name:/스쿼트/})).toHaveFocus());
   fireEvent.keyDown(document.activeElement!,{key:'ArrowDown'});
   expect(screen.getByRole('link',{name:/데드리프트/})).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!,{key:'ArrowDown'});
+  expect(screen.getByRole('link',{name:/벤치프레스/})).toHaveFocus();
 });

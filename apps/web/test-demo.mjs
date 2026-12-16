@@ -24,8 +24,8 @@ for (const entry of readdirSync(site, { recursive: true, withFileTypes: true }))
 }
 assert.equal(files.size, inventory.length);
 for (const [name,data] of files) {
-  assert(!/^\/assets\/(FullBodyPlayer|squat|deadlift)-/.test(name), 'Full-body movement chunk in restricted build');
-  if (name.endsWith('.js')) assert(!data.includes('스쿼트 깊이 조절') && !data.includes('데드리프트'), 'Full-body rig in restricted build');
+  assert(!/^\/assets\/(FullBodyPlayer|squat|deadlift|benchPress)-/.test(name), 'Full-body movement chunk in restricted build');
+  if (name.endsWith('.js')) assert(!['스쿼트 깊이 조절','데드리프트','벤치프레스'].some(text=>data.includes(text)), 'Full-body rig in restricted build');
 }
 const catalog = '/movement/catalog.json';
 const wrist = files.has(catalog);
@@ -78,7 +78,7 @@ const origin = 'http://' + serverHost;
 let browser;
 try {
   browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const [width, height] of [[1280,900], [820,1100], [390,844]]) {
+  for (const [width, height, motion] of [[1280,900,'bench-press'], [820,1100,'squat'], [390,844,'deadlift']]) {
     const context = await browser.newContext({ viewport:{ width, height }, hasTouch:width < 1000, serviceWorkers:'block' });
     await context.exposeBinding('reportViolation', () => invalid++);
     await context.addInitScript(() => addEventListener('securitypolicyviolation', () => window.reportViolation()));
@@ -88,7 +88,7 @@ try {
       const url = new URL(req.url());
       if (url.origin !== origin || req.method() !== 'GET' || req.postData() || req.headers().cookie ||
           (!pages.has(url.pathname) && !files.has(url.pathname)) ||
-          !['', '?motion=squat', '?motion=deadlift', '?view=search', '?study=wrist-motion', '?area=calf'].includes(url.search) ||
+          !['', '?motion='+motion, '?view=search', '?study=wrist-motion', '?area=calf'].includes(url.search) ||
           /demo-probe|item=/.test(req.headers().referer ?? '')) {
         invalid++;
         return route.abort();
@@ -102,7 +102,7 @@ try {
     const hit = name => width < 1000 ? button(name).tap() : button(name).click();
     const fits = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const ready = page.locator('[data-testid="anatomy-viewer"][data-ready="true"]');
-    await page.goto(origin + (width===820 ? '/?motion=squat' : width===390 ? '/?motion=deadlift' : ''));
+    await page.goto(origin + '/?motion='+motion);
     await expect(page.getByRole('heading',{level:1})).toHaveText('운동해부학 랩');
     await page.locator('.atlas-canvas[data-ready=true]').waitFor();
     await fits();

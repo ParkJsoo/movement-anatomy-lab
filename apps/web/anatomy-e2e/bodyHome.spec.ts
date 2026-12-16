@@ -111,8 +111,11 @@ test('가로로 좁은 화면에서 WebGL 없이도 구조 안내와 조작 버�
   await page.goto('/anatomy');
   const panel=await selectHomeStructure(page,'오른쪽 위팔두갈래근 긴갈래');
   const control=panel.getByRole('button',{name:elbow});
+  const bench=panel.getByRole('link',{name:'전신 벤치프레스 열기'});
+  await expect(bench).toHaveAttribute('href','/?motion=bench-press&structure=FJ1478');
   async function checkClearance() {
     await expect(control).toBeInViewport({ratio:1});
+    expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     const heading=panel.getByRole('heading');
     await expect(heading).toBeInViewport({ratio:1});
     const title=(await heading.boundingBox())!;

@@ -32,6 +32,7 @@ export function standingBase(stance:number) {
 type Pose = ReturnType<ReturnType<typeof standingBase>> & {arm:number;lower:Vector3;head:number;deltoid:Vector3;deltoidSpread?:number};
 type Setup = {
   stance:number;
+  footPitch?:number;
   forearmPivot?:Vector3;
   chestWeight?:(x:number,y:number,z:number)=>number;
   // Fixed arm alignment relative to the shoulder, including axial rotation
@@ -145,7 +146,7 @@ function bindPoint<T>(part:Part, p:Vector3, setup:Setup, add:(
 }
 
 // A palette entry is shared across surfaces with the same two joint weights.
-function transform({stance,alignArm,forearmPivot}:Setup, side:number, joint:Joint, a:Angle|null, b:Angle|undefined, weight:number, splay:number, lift:string, anchor?:Anchor) {
+function transform({stance,alignArm,forearmPivot,footPitch=0}:Setup, side:number, joint:Joint, a:Angle|null, b:Angle|undefined, weight:number, splay:number, lift:string, anchor?:Anchor) {
   const rest = atSide(joint==='lower' && forearmPivot ? forearmPivot : pivots[joint],side);
   const offset = anchor && anchors[anchor][side<0 ? 0 : 1].clone().sub(rest);
   const shift = new Vector3();
@@ -155,7 +156,7 @@ function transform({stance,alignArm,forearmPivot}:Setup, side:number, joint:Join
   const target = new Vector3(), pivot = new Vector3();
   const spread = new Matrix4().makeRotationZ(side * stance * splay);
   return {rotation, update(pose:Pose) {
-    const start = a ? pose[a] : 0;
+    const start = a ? pose[a] : footPitch;
     const angle = b ? start + (pose[b]-start)*weight : start;
     rotation.makeRotationX(angle);
     if (alignment) rotation.multiply(alignment);
@@ -249,4 +250,17 @@ export function bindStanding(meshes:Mesh[],setup:Setup) {
     for (const entry of palette.values()) entry.update(pose);
     for (const update of apply) update(shape);
   };
+}
+
+// Work back from a supported pelvis instead of moving it relative to the
+// feet. Bake the stationary leg pose once, leaving arm motion independent.
+export function setLegSupport(meshes:Mesh[], stance:number, shin:number, thigh:number, footPitch:number) {
+  const legs = meshes.filter(m=>['hip','thigh','knee','calf','ankle-foot'].includes(m.userData.area));
+  const pose = standingBase(stance)(shin,thigh,0);
+  const shift = hip.clone().sub(pose.pelvis);
+  for (const point of [pose.foot,pose.leg,pose.pelvis]) point.add(shift);
+  const apply = bindStanding(legs,{stance,footPitch,alignArm:()=>new Matrix4()});
+  apply({...pose,arm:0,lower:elbow,head:0,deltoid:new Vector3()},
+    {glutes:0,hamstrings:0,quads:(shin-thigh)/(99*rad)});
+  return pose.foot;
 }

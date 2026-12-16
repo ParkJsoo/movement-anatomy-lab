@@ -58,7 +58,7 @@ try {
     const page = await context.newPage();
     const loadedRigs = new Set();
     page.on('request', request => {
-      const match = new URL(request.url()).pathname.match(/^\/assets\/(squat|deadlift)-[\w-]{8}\.js$/);
+      const match = new URL(request.url()).pathname.match(/^\/assets\/(squat|deadlift|benchPress)-[\w-]{8}\.js$/);
       if (match) loadedRigs.add(match[1]);
     });
     page.on('pageerror', () => blocked++);
@@ -82,20 +82,23 @@ try {
     await button('정적 장면 저장').click();
     await button('저장 장면 다시 열기').click();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    for (const path of ['/anatomy/atlas', '/anatomy/studies', '/unknown']) {
+    for (const [rig,label] of [['deadlift','데드리프트'],['benchPress','벤치프레스']]) {
+      await page.goto(origin + '/anatomy/studies');
+      await page.getByRole('link',{name:'전신 스쿼트'}).waitFor();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert(!loadedRigs.has(rig), 'Unexpected early load of ' + rig);
+      const entry = page.getByRole('link',{name:'전신 '+label});
+      if (width < 1000) await entry.tap();
+      else await entry.click();
+      const slider = page.getByLabel(label+' 재생 위치');
+      await slider.press('End');
+      assert.equal(await slider.inputValue(),'1000');
+      assert(loadedRigs.has(rig));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    for (const path of ['/anatomy/atlas', '/unknown']) {
       await page.goto(origin + path);
-      if (path === '/anatomy/studies') {
-        await page.getByRole('link',{name:'전신 스쿼트'}).waitFor();
-        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        assert(!loadedRigs.has('deadlift'), 'The directory eagerly loaded the deadlift rig');
-        const entry = page.getByRole('link',{name:'전신 데드리프트'});
-        if (width < 1000) await entry.tap();
-        else await entry.click();
-        const slider = page.getByLabel('데드리프트 재생 위치');
-        await slider.press('End');
-        assert.equal(await slider.inputValue(),'1000');
-        assert(loadedRigs.has('deadlift'));
-      } else await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
+      await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     assert(failed && blocked === 0, 'Unexpected request or application error');

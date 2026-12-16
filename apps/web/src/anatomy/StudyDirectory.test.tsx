@@ -74,6 +74,7 @@ describe('부위와 운동 탐색', () => {
     render(<StudyDirectory studies={[]} />);
     expect(screen.getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat');
     expect(screen.getByRole('link',{name:'전신 데드리프트'})).toHaveAttribute('href','/?motion=deadlift');
+    expect(screen.getByRole('link',{name:'전신 벤치프레스'})).toHaveAttribute('href','/?motion=bench-press');
     fireEvent.click(screen.getByRole('button',{name:'부위로 보기'}));
     fireEvent.click(screen.getByRole('button',{name:'팔꿈치'}));
     expect(screen.getByRole('link',{name:'상세 지도'})).toHaveAttribute('href','/anatomy/atlas?area=elbow');
@@ -144,8 +145,9 @@ it('운동 이름이나 ID가 같아도 판본이 다르면 부하 비교와 직
 it.each([
   {id:'squat',label:'스쿼트',terms:['전신 스퀏','전신 스쾃','전신 Squats','스쿼트']},
   {id:'deadlift',label:'데드리프트',terms:['전신 데드리프트','컨벤셔널 데드리프트','양손 바벨 데드리프트','데드 리프트','DEAD LIFT','conventional barbell deadlift']},
+  {id:'bench-press',label:'벤치프레스',terms:['벤치 프레스','전신 벤치프레스','플랫 바벨 벤치프레스','벤프','BENCH PRESS','flat barbell bench press']},
 ])('$label 한 항목에서 전신 재생과 기존 비교 클립에 각각 접근한다', ({id,label,terms}) => {
-  const catalog = [study(id,label,['knee'])];
+  const catalog = [study(id,label)];
   render(<StudyDirectory studies={catalog} />);
   for (const value of terms) {
     expect(searchExercises(value,catalog)).toMatchObject([{exact:true,href:'/?motion='+id}]);
@@ -156,6 +158,20 @@ it.each([
   expect(within(row).getByText('전신 3D')).toBeVisible();
   expect(within(row).getByRole('link',{name:'전신 '+label})).toHaveAttribute('href','/?motion='+id);
   expect(within(row).getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study='+id);
+});
+
+it('벤치프레스는 가슴·어깨·위팔·팔꿈치에서만 열리고 고른 큰가슴근을 이어받는다',()=>{
+  render(<StudyDirectory studies={[]} startWithExercises={false}/>);
+  const map = within(screen.getByRole('navigation',{name:'전신 부위'}));
+  const link = {name:'전신 벤치프레스'};
+  for (const name of ['가슴·흉곽','어깨·견갑대','위팔','팔꿈치']) {
+    fireEvent.click(map.getByRole('button',{name}));
+    expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion=bench-press');
+  }
+  fireEvent.click(map.getByRole('button',{name:'무릎'}));
+  expect(screen.queryByRole('link',link)).toBeNull();
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'오른쪽 큰가슴근 빗장부분'}});
+  expect(screen.getByRole('link',link)).toHaveAttribute('href','/?motion=bench-press&structure=FJ1447');
 });
 
 it('같은 부위의 다른 전신 운동은 개별 항목으로 두고 카탈로그는 ID별로 결합한다',()=>{

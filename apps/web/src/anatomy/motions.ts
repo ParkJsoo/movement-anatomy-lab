@@ -1,3 +1,4 @@
+import { BenchPressIcon } from './fullBody/BenchPressIcon';
 import { DeadliftIcon } from './fullBody/DeadliftIcon';
 import { SquatIcon } from './fullBody/SquatIcon';
 import type { MotionEntry } from './fullBody/types';
@@ -13,6 +14,10 @@ export const motions:readonly MotionEntry[] = __DEMO__ ? [] : [
     terms:['데드','컨벤셔널 데드리프트','바벨 데드리프트','컨벤셔널 바벨 데드리프트','양손 바벨 데드리프트',
       'deadlifts','conventional deadlift','barbell deadlift','conventional barbell deadlift','two-handed barbell deadlift'],
     Icon:DeadliftIcon, load:()=>import('./fullBody/deadlift') },
+  { id:'bench-press', label:'벤치프레스', areas:['chest','shoulder','upper-arm','elbow'] as const,
+    terms:['벤치','벤프','플랫 벤치프레스','바벨 벤치프레스','플랫 바벨 벤치프레스','바벨 플랫 벤치프레스',
+      'bench','flat bench press','barbell bench press','flat barbell bench press','barbell flat bench press'],
+    Icon:BenchPressIcon, load:()=>import('./fullBody/benchPress') },
 ];
 
 const key = (text:string) => text.normalize('NFKC').toLowerCase().replace(/[\s·-]/g,'');

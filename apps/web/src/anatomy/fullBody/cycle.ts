@@ -1,4 +1,5 @@
 import { MathUtils } from 'three';
+import type { MotionControl } from './types';
 
 export function cycle(phase:number) {
   return (1 - Math.cos(2 * Math.PI * MathUtils.clamp(phase,0,1))) / 2;
@@ -30,4 +31,15 @@ export function verticalTravel(height:(progress:number)=>number) {
     return (low+high)/2;
   }
   return {travel,drag};
+}
+
+export function barControl(height:(progress:number)=>number):MotionControl {
+  const {travel,drag} = verticalTravel(height);
+  const move = (phase:number,delta:number)=>delta ? phaseAt(drag(cycle(phase),delta),phase) : phase;
+  return {
+    axis:'y',label:'바벨을 위아래로 끌어 높이 조절',
+    travel,drag:move,
+    step:(phase,direction)=>move(phase,direction*.05),
+    toggle:phase=>cycle(phase)>.5 ? 0 : .5,
+  };
 }

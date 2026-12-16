@@ -27,14 +27,21 @@ export interface MotionControl {
 
 interface BaseRig {
   apply:(phase:number)=>void;
+  // Place the anatomical model (metres) in the stage (millimetres).
+  // Equipment belongs to the stage and stays put during solo viewing.
+  placement?:{origin:Vector3;rotation:Quaternion};
+  // Initial direction towards the camera in model space, before user orbit.
+  followDirection?:(mesh:Mesh)=>Vector3|undefined;
   // Absolute orientation of the reference segment in model space.
   orientation?:(mesh:Mesh)=>Quaternion|undefined;
   decoration?:Object3D;
+  // Keep close-ups free of equipment and its drag handle.
+  hideEquipmentOnFollow?:boolean;
   dispose?:()=>void;
 }
 
 export interface ControlledRig extends BaseRig {
-  // Return a point in local metres, given the unit vector toward the camera.
+  // Return a point in local metres, given the model-space unit vector toward the camera.
   anchor:(view:Vector3)=>Vector3;
 }
 

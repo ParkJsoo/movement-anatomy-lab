@@ -3,6 +3,25 @@ import { dragBar } from './dragBar';
 
 test.use({ reducedMotion:'reduce' });
 
+test('첫 조작 안내는 입력 방식에 맞고 조작을 시작해도 뷰어 크기가 바뀌지 않는다',async ({page,isMobile})=>{
+  await page.goto('/?motion=squat');
+  const guide = page.locator('.fb-gestures');
+  await expect(guide).toBeVisible({timeout:15000});
+  await expect(guide.getByText('빈 곳 끌어 회전')).toBeVisible();
+  await expect(guide.getByText(isMobile?'두 손가락 벌려 확대':'휠로 확대')).toBeVisible();
+  await expect(guide.getByText('골반 끌기')).toBeVisible();
+  const canvas = page.locator('.atlas-canvas canvas');
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x+40,box.y+box.height/2);
+  await expect(guide).toBeVisible();
+  if (isMobile) await dragBar(page.locator('.fb-handle'),true,50);
+  else await page.mouse.wheel(0,-100);
+  await expect(guide).toBeHidden();
+  expect(await canvas.boundingBox()).toEqual(box);
+  await page.getByRole('button',{name:'모형 정보'}).click();
+  await expect(page.getByText(/빈 곳을 끌면 시점/)).toBeVisible();
+});
+
 test('홈 검색에서 전신 스쿼트로 들어가 자세를 끌고 뼈를 따라간다', async ({page})=>{
   test.slow(); // Two atlas loads, multiple camera changes and a full interaction sequence.
   const button = (name:string)=>page.getByRole('button',{name,exact:true});
@@ -159,9 +178,11 @@ test('전신 스쿼트에서 3D 복구 후 컨트롤을 다시 쓸 수 있다',a
   await page.goto('/?motion=squat');
   await page.getByText('3D 복구').click();
   await expect(page.getByLabel('스쿼트 재생 위치')).toHaveCount(0);
+  await page.locator('.body-stage').dispatchEvent('wheel',{deltaY:100});
   await page.evaluate(()=>window.dispatchEvent(new Event('restore')));
   await page.getByRole('button',{name:'3D 다시 시도'}).click();
   await expect(page.getByLabel('스쿼트 재생 위치')).toHaveValue('0',{timeout:15000});
+  await expect(page.locator('.fb-gestures')).toBeVisible();
 });
 
 test('스쿼트에서 선택한 근육을 복구하지 못하면 전신 조작으로 돌아간다',async ({page})=>{

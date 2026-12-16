@@ -5,7 +5,7 @@ import type { MotionControl } from './types';
 
 function setup(axis:MotionControl['axis']) {
   const control:MotionControl = {
-    axis, label:'자세 조절', travel:1,
+    axis, part:'골반', label:'자세 조절', travel:1,
     drag:(phase,delta)=>phase+delta,
     step:(phase,direction)=>phase+direction/8,
     toggle:phase=>1-phase,

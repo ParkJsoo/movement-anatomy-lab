@@ -54,6 +54,10 @@ With an [indexed catalog](anatomy-authoring.md), select a structure on the map a
 
 Open **부위로 보기** (By body area) in the exercise directory or **부상과 증상 살펴보기** (Injuries and symptoms) in the body map. Explore the shoulder (SLAP and rotator cuff tears), elbow (tennis elbow, golfer’s elbow and olecranon bursitis), wrist and hand (carpal tunnel syndrome, de Quervain’s tenosynovitis and mallet finger), lumbar spine (herniated disc), hip (trochanteric bursitis), knee (meniscus and ACL tears, patellar tendinopathy and prepatellar bursitis) and foot and ankle (Achilles tendinopathy, plantar fasciitis and lateral ankle sprain). Play the sequence or select **정상과 비교** (Compare with baseline). Drag or use the zoom buttons to move both views together. The Achilles view reduces overlap in copies of the tendon, soleus and both gastrocnemius heads. The lumbar view fits the top and bottom of the disc to the adjacent vertebrae. The mallet finger view adjusts the right middle finger’s distal phalanx and shows the tip bending as the extensor tendon separates. Orange marks the area to observe. Small gaps or overlaps may remain. The baseline is the model before the example change. Magnitude and speed are illustrative. These scenes cannot diagnose an individual. Each view links to its sources.
 
+## Full-body controls
+
+When you open a full-body exercise, the hints below the title show how to rotate and zoom and which body part or equipment to drag. Drag the green handle to change the pose or drag empty space to rotate the view. After the hints disappear, open **모형 정보** (Model information) to review the controls.
+
 ## Full-body squat
 
 Select **스쿼트** in the home search field or search for “스쿼트” or “squat” to open the [3D scene](http://127.0.0.1:5173/?motion=squat). It uses WebGL 2 in development and standard static builds. Press Play if reduced motion is enabled. The separate demo build excludes this scene.

@@ -19,7 +19,7 @@ const squat = {
   ],
   control:{
     axis:'y',
-    followHandleLabel:'골반',
+    part:'골반',dockOnFollow:true,
     label:'골반을 위아래로 끌어 스쿼트 깊이 조절',
     travel:squatTravel,
     drag:(phase,delta)=>phaseAt(dragDepth(squatDepth(phase),delta),phase),

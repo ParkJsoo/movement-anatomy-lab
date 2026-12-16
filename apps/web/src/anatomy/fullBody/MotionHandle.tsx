@@ -88,7 +88,7 @@ export function MotionHandle({control,handle,player,onUndo}:Props) {
       if (!event.repeat && changed(phase,next)) onUndo(phase);
       seek(next);
     }}>
-    {control.followHandleLabel && <span aria-hidden="true">{control.followHandleLabel}</span>}
+    {control.dockOnFollow && <span aria-hidden="true">{control.part}</span>}
     {horizontal ? <ChevronsLeftRight size={19}/> : <ChevronsUpDown size={19}/>}
   </button>;
 }

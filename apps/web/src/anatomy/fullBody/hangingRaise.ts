@@ -29,7 +29,7 @@ export function hangingRaise(bent:boolean):MotionDefinition {
       latInfo,
     ],
     addSurfaces:addLats,
-    control:heightControl(height,part+'을 위아래로 끌어 높이 조절'),
+    control:heightControl(height,part),
     bind(meshes) {
       const rig = hang(meshes);
       const legs = bindRaisedLegs(meshes,bent);

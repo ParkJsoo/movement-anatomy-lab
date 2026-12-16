@@ -31,6 +31,10 @@
 .full-body .body-sheet input[type=range] { width:100%; accent-color:var(--pine); }
 @media (max-width:540px) {
   .fb-bar a span { display:none; }
+  .fb-bar { display:grid; grid-template-columns:minmax(44px,1fr) auto minmax(88px,1fr); }
+  .fb-bar a { justify-self:start; }
+  .fb-bar>div { justify-self:end; }
+  .fb-bar h1 { position:static; transform:none; max-width:none; font-size:18px; }
   .fb-actions { top:auto; bottom:5px; transform:none; }
   .fb-player { padding-inline:6px; }
 }
@@ -42,3 +46,24 @@
 }
 .full-body .fb-handle[data-axis="x"] { cursor:ew-resize; }
 .fb-track:not(:has(button)) { align-items:center; }
+
+/* Leave the camera and pointer target in place when the first gesture starts. */
+.fb-gestures {
+  display:flex; align-items:center; justify-content:center; gap:clamp(10px,4vw,24px);
+  min-height:26px; color:#42645d; font-size:14px; font-weight:550;
+}
+.fb-gestures[data-dismissed=true] { visibility:hidden; }
+.fb-gestures>span { display:inline-flex; align-items:center; gap:5px; }
+.fb-gestures svg { width:17px; height:17px; }
+.fb-gesture-part { color:var(--pine); font-weight:700; }
+.fb-gesture-part svg { color:white; background:var(--pine); border-radius:50%; padding:2px; width:19px; height:19px; }
+.fb-pinch { display:none; }
+@media (pointer:coarse) {
+  .fb-wheel { display:none; }
+  .fb-pinch { display:inline; }
+}
+@media (max-width:380px) {
+  .fb-gestures { font-size:13px; gap:10px; }
+  .fb-gestures>span:not(.fb-gesture-part) svg { display:none; }
+  .fb-gestures>span { gap:3px; }
+}

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
 import { LicenseLink } from '../../LicenseLink';
 import { AtlasView } from '../AtlasView';
 import { displayName, type Surface } from '../atlas';
@@ -42,6 +42,7 @@ function Session({motion,definition}:Props) {
     return ids.length===1 ? ids[0] : null;
   });
   const pendingEntry = useRef(entry);
+  const [explored,setExplored] = useState(false);
   const [chosen,setChosen] = useState<string|null>(null);
   const [follow,setFollow] = useState<string|null>(null);
   const [opacity,setOpacity] = useState(1);
@@ -79,6 +80,7 @@ function Session({motion,definition}:Props) {
     if (!closeUp && follow===item.id) return;
     setSolo(false);
     setReveal(closeUp);
+    setExplored(true);
     setChosen(item.id);
     setFollow(closeUp ? item.id : null);
     sheet.current?.close();
@@ -106,6 +108,7 @@ function Session({motion,definition}:Props) {
     }
     sheet.current?.close();
   }
+  const showHints = ready && !explored && !selected;
   const fallback = configuredCatalog && <CatalogLink id={id} label={label}/>;
   return <main className="body-home full-body">
     <header className="fb-bar">
@@ -116,13 +119,24 @@ function Session({motion,definition}:Props) {
         <button aria-label="모형 정보" title="모형 정보" onClick={()=>show('모형 정보')}><Info size={20}/></button>
       </div>
     </header>
-    <div className="body-stage" data-state={status}>
+    {ready && !selected && <div className="fb-gestures" data-dismissed={explored}>
+      <span><Rotate3D aria-hidden/>빈 곳 끌어 회전</span>
+      <span><ZoomIn aria-hidden/><span className="fb-wheel">휠로 확대</span><span className="fb-pinch">두 손가락 벌려 확대</span></span>
+      {control && <span className="fb-gesture-part">
+        {control.axis==='x' ? <ChevronsLeftRight aria-hidden/> : <ChevronsUpDown aria-hidden/>}
+        {control.part} 끌기
+      </span>}
+    </div>}
+    <div className="body-stage" data-state={status}
+      onPointerMoveCapture={showHints ? event=>{ if (event.buttons) setExplored(true); } : undefined}
+      onWheelCapture={showHints ? ()=>setExplored(true) : undefined}>
       <AtlasView focus={focus} zoomStep={zoom} selected={chosen} onLoad={next=>{
         setItems(next);
         // A retry can add a structure missing from the base atlas.
         const structure = pendingEntry.current && next.find(s=>s.id===pendingEntry.current);
         if (structure) {
           pendingEntry.current = null;
+          setExplored(true);
           setChosen(structure.id);
           setFollow(structure.id);
           setReveal(true);
@@ -136,11 +150,11 @@ function Session({motion,definition}:Props) {
         visible={surfaces.visible} display={surfaces.display}
         motion={{definition,label,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal,solo}}/>
       {ready && <>
-        {control && <MotionHandle control={control} handle={handle} player={player} onUndo={setUndo}/>}
+        {control && <MotionHandle control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
         <div className="fb-actions" ref={actions}>
           <button title="표시층" aria-label="표시층" onClick={()=>show('표시층')}><Layers size={20}/></button>
-          <button title="확대" aria-label="확대" onClick={()=>setZoom(z=>z+1)}><Plus size={20}/></button>
-          <button title="축소" aria-label="축소" onClick={()=>setZoom(z=>z-1)}><Minus size={20}/></button>
+          <button title="확대" aria-label="확대" onClick={()=>{setExplored(true);setZoom(z=>z+1);}}><Plus size={20}/></button>
+          <button title="축소" aria-label="축소" onClick={()=>{setExplored(true);setZoom(z=>z-1);}}><Minus size={20}/></button>
           <button title="전신 맞춤" aria-label="전신 맞춤" onClick={resetView}><Expand size={19}/></button>
           {undo!==undefined && <button title="자세 되돌리기" aria-label="자세 되돌리기" onClick={()=>{player.seek(undo);setUndo(undefined);}}><Undo2 size={20}/></button>}
         </div>
@@ -183,6 +197,7 @@ function Session({motion,definition}:Props) {
         <p>선택한 근육은 불투명하게 유지됩니다.</p>
       </>}
       {panel==='모형 정보' && <>
+        <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
         {definition.info.map(text=><p key={text}>{text}</p>)}
         <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.</p>
         <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 전신 지도의 자세와 표면을 실시간으로 변형했습니다.</p>

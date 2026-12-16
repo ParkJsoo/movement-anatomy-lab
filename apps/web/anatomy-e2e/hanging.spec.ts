@@ -20,6 +20,7 @@ for (const [query,id,label,cue,part] of [
     const slider = page.getByLabel(label+' 재생 위치',{exact:true});
     const handle = button(part ? part+'을 위아래로 끌어 높이 조절' : '골반을 위아래로 끌어 풀업 높이 조절');
     await expect(slider).toHaveValue('0',{timeout:20000});
+    await expect(page.getByText((part ?? '골반')+' 끌기',{exact:true})).toBeVisible();
     for (const [width,height] of (isMobile ? [[390,844]] : [[1440,960],[820,1080]])) {
       await page.setViewportSize({width,height});
       await expect(handle).toBeVisible();

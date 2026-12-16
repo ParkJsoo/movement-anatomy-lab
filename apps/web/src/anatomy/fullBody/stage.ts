@@ -88,7 +88,7 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
       const pixel = model.localToWorld(rig.anchor(view.applyQuaternion(inverse)).clone()).project(camera);
       // Keep the same pointer target throughout a close-up, even when the
       // anatomical anchor crosses the edge of the viewport during playback.
-      const docked = !!(frame.follow && definition.control.followHandleLabel);
+      const docked = !!(frame.follow && definition.control.dockOnFollow);
       button.toggleAttribute('data-docked',docked);
       const radius = button.offsetWidth/2;
       const halfHeight = button.offsetHeight/2;

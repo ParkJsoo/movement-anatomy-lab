@@ -76,7 +76,7 @@ it('오른팔 가로 조작을 같은 장면에 연결해 반대편과 양발을
   const arm:MotionDefinition = {
     initialFocus:()=>({center:[0,810,100],span:2000}),widthRatio:.5,durationMs:1800,
     cue:{label:'끝',phase:.3},info:[],
-    control:{axis:'x',label:'손목 이동',travel:.2,drag:(p,d)=>p+d,step:(p,d)=>p+d*.1,toggle:()=>.3},
+    control:{axis:'x',part:'손목',label:'손목 이동',travel:.2,drag:(p,d)=>p+d,step:(p,d)=>p+d*.1,toggle:()=>.3},
     bind(parts) {
       const start = new Matrix4();
       const bindings = parts.filter(({userData:p})=>p.side==='right' && ['forearm','wrist-hand'].includes(p.area))

@@ -21,7 +21,7 @@ export function pulling(straight:boolean):MotionDefinition {
       latInfo,
     ],
     addSurfaces:addLats,
-    control:heightControl(t=>-pullArms(t,straight).bar.y,'골반을 위아래로 끌어 풀업 높이 조절'),
+    control:heightControl(t=>-pullArms(t,straight).bar.y,'골반','풀업 높이 조절'),
     bind(meshes) {
       setLegSupport(meshes,0,20*rad,-5*rad,26*rad);
       const rig = hang(meshes,straight);

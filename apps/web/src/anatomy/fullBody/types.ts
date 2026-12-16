@@ -19,7 +19,8 @@ export interface MotionEntry {
 export interface MotionControl {
   axis:'x'|'y';
   label:string;
-  followHandleLabel?:string; // Keep a labeled handle at the edge while tracking a structure.
+  part:string;
+  dockOnFollow?:boolean;
   travel:number; // metres of motion per full gesture
   drag:(phase:number, displacement:number)=>number;
   step:(phase:number,direction:1|-1)=>number;

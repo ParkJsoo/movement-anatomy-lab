@@ -2,13 +2,15 @@
 
 [English](README.en.md) · [시연](#시연) · [기술적 난제와 해결 과정](#기술적-난제와-해결-과정) · [빠른 시작](#빠른-시작)
 
-**트레이너가 운동의 특정 순간을 멈춰 근육·힘줄·뼈의 관계를 설명할 수 있는 3D 해부학 도구입니다.**
+**움직이는 3D 인체를 돌려 보고, 궁금한 근육과 뼈를 확대하고, 직접 자세를 바꿔 보세요.**
+
+기본 설치에서 **전신 스쿼트**를 누르거나 첫 화면에서 ‘스쿼트’를 검색하세요. 골반 고리를 끌어 원하는 깊이에 멈추거나 검색으로 무릎뼈를 따라갈 수 있습니다. [조작과 모형의 한계](public-docs/ko/anatomy-guide.md#전신-스쿼트)
 
 ## 시연
 
 **손목을 16° 굽힌 채 두 근육을 비교해 보세요.** 청록색으로 표시된 근육이 바뀌는 순간, 손은 그대로 있고 굵은 화살표만 굽힘에서 폄으로 방향을 바꿉니다.
 
-> 기본 설치에는 전신 지도와 오른쪽 하지 상세 모형이 있습니다. 이 시연은 실제 앱에 별도 손목 자료를 연결해 촬영했습니다. 운동 카탈로그와 클립은 저장소에 포함되지 않습니다.
+> 기본 설치에는 전신 스쿼트, 전신 지도와 오른쪽 하지 상세 모형이 있습니다. 이 시연은 실제 앱에 별도 손목 자료를 연결해 촬영했습니다. 운동 카탈로그와 클립은 저장소에 포함되지 않습니다.
 
 <p align="center">
   <picture>
@@ -112,7 +114,7 @@ npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
 
 | 제공 범위 | 콘텐츠와 조건 |
 | --- | --- |
-| 기본 설치 | 전신 지도 376개 표면, 오른쪽 하지 상세 모형 34개 표면, 근육 깊이 비교, 부상 사례와 뒤꿈치 들기 단계별 설명 |
+| 기본 설치 | 전신 스쿼트 재생·깊이 조절(WebGL 2), 전신 지도 376개 표면, 오른쪽 하지 상세 모형 34개 표면, 근육 깊이 비교, 부상 사례와 뒤꿈치 들기 단계별 설명 |
 | 별도 운동 자료 | 전체 운동 카탈로그 기준 14개·28조건. 재생과 비교는 클립이 필요하며, 직접 조작은 호환되는 오른쪽 [팔꿈치](apps/web/src/anatomy/elbowPose.ts)와 [손목](apps/web/src/anatomy/wristPose.ts) 판본에서 지원 |
 | 실행 환경 | 한국어 웹 화면. PC·태블릿·휴대폰 크기에서 화면을 점검했으며 실제 태블릿·휴대폰의 성능은 미검증 |
 
@@ -142,8 +144,8 @@ npm audit --package-lock-only --include=dev --include=optional --include=peer --
 ### 화면 자료 출처와 라이선스
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Release 4.0의 표면을 선별·변환하고 일부 윤곽과 부착부를 조정했습니다. 손목 시연에는 오른팔과 손의 뼈 30개와 근육 5개를 사용했습니다. 뼈의 배치와 근육 표면을 조정하고 일부 힘줄 끝을 재구성해 손목 굽힘과 폄을 만들었습니다. 앱의 조작 영역을 잘라 GIF와 정지 화면으로 담았습니다. [자산 변환과 출처](public-docs/ko/anatomy-assets.md)
-- 스쿼트의 넙다리네갈래근·공통 힘줄·무릎인대는 Jeevaraaj N Vivekanandan과 Juliana Binti Usman의 [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7)에서 가져왔습니다. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 표면을 단순화하고 다른 표본의 뼈에 맞춰 윤곽과 움직임을 조정했습니다.
-- 종아리의 두 시작 자세와 뒤꿈치 들기, 팔꿈치 굽힘, 스쿼트의 일부 부착 위치를 정하거나 대조할 때 Gauthier Kervyn의 [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) 주석을 참고했습니다. Z-Anatomy가 밝힌 원모형은 Kousaku Okubo의 BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/)입니다. DBCLS에서 직접 받은 파일은 [공식 정정 안내](https://dbarchive.biosciencedbc.jp/update_histories/181)에 따라 CC BY 4.0을 적용합니다.
+- 별도 카탈로그 스쿼트의 넙다리네갈래근·공통 힘줄·무릎인대는 Jeevaraaj N Vivekanandan과 Juliana Binti Usman의 [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7)에서 가져왔습니다. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). 표면을 단순화하고 다른 표본의 뼈에 맞춰 윤곽과 움직임을 조정했습니다.
+- 종아리의 두 시작 자세와 뒤꿈치 들기, 팔꿈치 굽힘, 별도 카탈로그 스쿼트의 일부 부착 위치를 정하거나 대조할 때 Gauthier Kervyn의 [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) 주석을 참고했습니다. Z-Anatomy가 밝힌 원모형은 Kousaku Okubo의 BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/)입니다. DBCLS에서 직접 받은 파일은 [공식 정정 안내](https://dbarchive.biosciencedbc.jp/update_histories/181)에 따라 CC BY 4.0을 적용합니다.
 - 별도 시연 자료의 몸통 굽힘·회전에서는 Z-Anatomy의 근육·뼈·연골 표면을 단순화하고 위치와 부착부를 조정했습니다. 두 운동의 결합 모형에는 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)이 적용됩니다.
 
 전신 탐색에서 **더 보기 → 출처와 라이선스**를 열면 [자산 출처](http://127.0.0.1:5173/licenses.html)와 [웹 라이브러리 고지 전문](http://127.0.0.1:5173/third-party-licenses.txt)을 확인할 수 있습니다. 웹 빌드를 배포할 때는 `apps/web/dist`의 `licenses.html`과 `third-party-licenses.txt`를 함께 제공하세요.

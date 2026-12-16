@@ -2,13 +2,15 @@
 
 [한국어](README.md) · [Demo](#demo) · [Engineering challenges](#engineering-challenges) · [Quick start](#quick-start)
 
-**A 3D anatomy tool for coaches who want to pause an exercise and explain how muscles, tendons and bones work together.**
+**Rotate a moving 3D body, zoom in on a muscle or bone and change the pose yourself.**
+
+In the default installation, choose **전신 스쿼트** (Full-body squat) or search for “squat” on the home screen. Drag the hip handle to set the depth or search for the kneecap to follow it. [Controls and model limitations](public-docs/en/anatomy-guide.md#full-body-squat)
 
 ## Demo
 
 **Compare two muscles at 16° of wrist flexion.** Watch the hand stay still as the teal highlight moves to the other muscle and the bold arrow switches from flexion to extension.
 
-> The default installation includes the full-body atlas and a detailed right leg model. This recording shows the Korean interface with separate wrist data loaded. The repository does not include the exercise catalog or clips.
+> The default installation includes the full-body squat, the atlas and a detailed right leg model. This recording shows the Korean interface with separate wrist data loaded. The repository does not include the exercise catalog or clips.
 
 <p align="center">
   <picture>
@@ -112,7 +114,7 @@ npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
 
 | Availability | Content and requirements |
 | --- | --- |
-| Bundled | Full-body atlas with 376 surfaces, detailed right leg with 34 surfaces, muscle depth comparisons, injury examples and heel raise phase notes |
+| Bundled | Full-body squat playback and depth control (WebGL 2), full-body atlas with 376 surfaces, detailed right leg with 34 surfaces, muscle depth comparisons, injury examples and heel raise phase notes |
 | Separate exercise data | The full exercise catalog covers 14 exercises across 28 conditions. Playback and comparison require clips. Direct manipulation requires compatible versions of the right [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clips. |
 | Platform | Korean-language web interface checked at desktop, tablet and phone screen sizes. Performance on physical tablets and phones remains unverified. |
 
@@ -142,8 +144,8 @@ In addition to pushes and pull requests, [full verification](.github/workflows/v
 ### Visual credits and licenses
 
 - [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). We selected and converted Release 4.0 surfaces and adjusted some contours and attachments. The wrist demo uses 30 bones and five muscles from the right arm and hand. We adjusted bone positions and muscle surfaces, rebuilt parts of a tendon and animated wrist flexion and extension. The GIF and still show a crop of the app’s joint controls. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
-- The squat uses quadriceps, common tendon and patellar ligament surfaces from [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7) by Jeevaraaj N Vivekanandan and Juliana Binti Usman. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The surfaces were simplified and their contours and motion adapted to bones from another specimen.
-- We used annotations from Gauthier Kervyn’s [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) to locate or check selected attachments in the two calf starting poses, heel raises, elbow flexion and squats. Z-Anatomy credits Kousaku Okubo’s original model as BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Files obtained directly from DBCLS use CC BY 4.0 under its [official correction](https://dbarchive.biosciencedbc.jp/update_histories/181).
+- The separate catalog squat uses quadriceps, common tendon and patellar ligament surfaces from [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7) by Jeevaraaj N Vivekanandan and Juliana Binti Usman. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The surfaces were simplified and their contours and motion adapted to bones from another specimen.
+- We used annotations from Gauthier Kervyn’s [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) to locate or check selected attachments in the two calf starting poses, heel raises, elbow flexion and the separate catalog squats. Z-Anatomy credits Kousaku Okubo’s original model as BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Files obtained directly from DBCLS use CC BY 4.0 under its [official correction](https://dbarchive.biosciencedbc.jp/update_histories/181).
 - The separate trunk bending and rotation demos use simplified Z-Anatomy muscle, bone and cartilage surfaces with adjusted positions and attachments. The combined models for these two exercises are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 In the full-body explorer, open **더 보기 → 출처와 라이선스** (More → Credits and licenses) for [asset credits](http://127.0.0.1:5173/licenses.html) and [full web library notices](http://127.0.0.1:5173/third-party-licenses.txt). Include both `licenses.html` and `third-party-licenses.txt` from `apps/web/dist` when distributing the web build.

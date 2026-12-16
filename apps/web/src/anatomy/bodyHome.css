@@ -162,3 +162,12 @@
   .body-top h1 button { font-size:12px; gap:3px; }
   .body-related { gap:6px; }
 }
+
+.body-tools a.squat-start { color:white; background:var(--pine); white-space:nowrap; }
+.body-tools a.squat-start:hover { background:#0c4841; }
+@media (max-width:500px) {
+  .body-tools:has(.squat-start) { flex-wrap:wrap; }
+  .body-tools:has(.squat-start) :is(button,a) { padding-inline:6px; font-size:13px; }
+  .body-tools:has(.squat-start) svg { display:none; }
+  .body-tools:has(.squat-start)>div { padding-right:3px; }
+}

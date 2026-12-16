@@ -2,7 +2,7 @@
 
 [한국어](../ko/anatomy-guide.md) · [Movement Anatomy Lab](../../README.en.md)
 
-The full-body atlas and the detailed right leg are bundled. Exercise search, playback, comparisons and joint controls require separate, compatible data.
+The full-body squat, atlas and detailed right leg are bundled. Other exercise playback, two-condition comparisons and direct elbow and wrist controls require separate compatible data.
 
 ## Getting started
 
@@ -53,6 +53,14 @@ With an [indexed catalog](anatomy-authoring.md), select a structure on the map a
 ## Injury examples
 
 Open **부위로 보기** (By body area) in the exercise directory or **부상과 증상 살펴보기** (Injuries and symptoms) in the body map. Explore the shoulder (SLAP and rotator cuff tears), elbow (tennis elbow, golfer’s elbow and olecranon bursitis), wrist and hand (carpal tunnel syndrome, de Quervain’s tenosynovitis and mallet finger), lumbar spine (herniated disc), hip (trochanteric bursitis), knee (meniscus and ACL tears, patellar tendinopathy and prepatellar bursitis) and foot and ankle (Achilles tendinopathy, plantar fasciitis and lateral ankle sprain). Play the sequence or select **정상과 비교** (Compare with baseline). Drag or use the zoom buttons to move both views together. The Achilles view reduces overlap in copies of the tendon, soleus and both gastrocnemius heads. The lumbar view fits the top and bottom of the disc to the adjacent vertebrae. The mallet finger view adjusts the right middle finger’s distal phalanx and shows the tip bending as the extensor tendon separates. Orange marks the area to observe. Small gaps or overlaps may remain. The baseline is the model before the example change. Magnitude and speed are illustrative. These scenes cannot diagnose an individual. Each view links to its sources.
+
+## Full-body squat
+
+Choose **전신 스쿼트** on the home screen or search for “스쿼트” or “squat” to open the [3D scene](http://127.0.0.1:5173/?motion=squat). It uses WebGL 2 in development and standard static builds. Press Play if reduced motion is enabled. The separate demo build excludes this scene.
+
+- Drag the hip handle vertically or focus it and press the up and down arrow keys. The handle moves to the left when zoomed in or looking down from above. **최저점** pauses at the bottom.
+- Drag to rotate and use the wheel or pinch to zoom. Tap a surface and choose **따라가기** (Follow) or use **구조 찾기** (Find structure) to select “무릎뼈” (kneecap). The camera follows it during playback. Searching makes surrounding structures translucent. Use **선택만 보기** to isolate the selection or **표시층** to hide muscles.
+- This scene deforms the existing BodyParts3D atlas surfaces in real time. Depth follows one squat path. Individual joints cannot move independently. Joint motion and muscle deformation are approximate and surfaces may overlap or separate. Teal indicates selection. The separate catalog squat comparison still opens in its original scene.
 
 ## Finding exercises and selecting structures
 

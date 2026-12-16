@@ -151,6 +151,8 @@ export function StudyDirectory({ studies, catalogUrl, startWithExercises = true 
     </div>
     {byExercise ? <>
       <div className="joint-entries">
+        {!__DEMO__ && exercises.some(study=>study.id==='squat') &&
+          <a href="/?motion=squat" className="discovery-load"><Play size={17} aria-hidden/>전신 스쿼트</a>}
         {elbow && (!term || namedJoint || jointQuery || part || matches(elbow.label,aliases.get(elbow.id) ?? '')) &&
           <JointEntry study={elbow} url={catalogUrl} selected={part} autoOpen={direct==='elbow' || direct==='reach'} startReach={direct==='reach'} onReturn={finish} />}
         {wrist && (!term || namedJoint || jointQuery || handPart || matches(wrist.label,'손목 폄','wrist')) &&

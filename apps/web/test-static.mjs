@@ -61,6 +61,10 @@ try {
     await page.goto(origin + '/');
     await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '운동해부학 랩');
+    await page.getByRole('link',{name:'전신 스쿼트'}).click();
+    await button('최저점').click();
+    assert.equal(await page.getByLabel('스쿼트 재생 위치').inputValue(), '500');
+    await page.getByRole('link',{name:'전신 탐색으로'}).click();
     await button('더 보기').click();
     assert.equal(await page.getByRole('dialog').locator('a[href="/"]').count(), 0);
     await button(/골반·하지 종아리/).click();

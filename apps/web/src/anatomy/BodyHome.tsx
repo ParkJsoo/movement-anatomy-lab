@@ -279,7 +279,8 @@ export function BodyHome({configured,enter}:{configured:boolean; enter:()=>void}
           {bundled && <a href={motionUrl(bundled.id,selected.id)}>전신 {bundled.label} 열기 <ChevronRight size={15}/></a>}
           {exercise && <a href={studyPath+'?'+(match?.params ?? new URLSearchParams({study:exercise.id}))}>
             {exercise.label}{bundled ? ' 비교' : ''} 열기 <ChevronRight size={15}/></a>}
-          {region && nearby.length>1 && <a href={byArea(region)}>더 보기</a>}
+          {region && nearby.length>1 && <a href={byArea(region)+
+            (bundled && region===selected.area ? '&structure='+encodeURIComponent(selected.id) : '')}>더 보기</a>}
         </div>}
       </section>}
       {!selected && visit.active && <div hidden>{action}</div>}

@@ -89,6 +89,7 @@ test('부위별 탐색에서 상지의 지원 관절만 직접 조작하고 다�
   await choose('knee','무릎');
   await expect(page.getByRole('button',{name:/직접 움직이기/})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'전신 스쿼트'}).first()).toBeVisible();
+  await expect(page.getByRole('link',{name:'전신 데드리프트'})).toHaveAttribute('href','/?motion=deadlift');
   await page.getByRole('button',{name:'운동으로 보기'}).click();
   await expect(page.getByRole('searchbox')).toHaveValue('');
 });
@@ -107,7 +108,7 @@ test('목록 오류 때는 직접 조작을 표시하지 않고 유효한 판본
   await expect(retry).toHaveCount(0);
 });
 
-test('분류와 부위에서 14개 운동과 전신 구조를 탐색한다', async ({page},info)=>{
+test('분류와 부위에서 15개 운동과 전신 구조를 탐색한다', async ({page},info)=>{
   test.skip(!process.env.ANATOMY_DIRECTORY_TEST,'전체 14개 운동 카탈로그');
   test.setTimeout(90000);
   for (const width of (info.project.name==='anatomy-mobile' ? [390] : [1280,820])) {
@@ -121,11 +122,12 @@ test('분류와 부위에서 14개 운동과 전신 구조를 탐색한다', asy
     await capture('home');
     await page.getByRole('link',{name:'운동 찾기'}).click();
     const entries=page.locator('.motion-directory li');
-    await expect(entries).toHaveCount(14);
+    await expect(entries).toHaveCount(15);
+    await expect(entries.getByRole('link',{name:'전신 데드리프트'})).toHaveCount(1);
     await page.locator('.exercise-preview img').first().waitFor();
     await capture('exercises');
     const categories=page.getByRole('navigation',{name:'운동 분류'});
-    for(const [name,count] of [['골반·다리',5],['어깨·팔',3],['몸통',2],['손목·손',2],['발목·발',2],['전체',14]] as const){
+    for(const [name,count] of [['골반·다리',6],['어깨·팔',3],['몸통',2],['손목·손',2],['발목·발',2],['전체',15]] as const){
       if (width<=600) await categories.getByRole('combobox').selectOption(name==='전체'?'':name);
       else await categories.getByRole('button',{name:new RegExp(name)}).click();
       await expect(entries).toHaveCount(count);

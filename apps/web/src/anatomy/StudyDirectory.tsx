@@ -90,7 +90,13 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
   const [region,setRegion] = useState<string|null>(()=>saved?.region ?? new URLSearchParams(location.search).get('region'));
   const [filter,setFilter] = useState<string>(()=>saved?.filter ?? '');
   const [query,setQuery] = useState<string>(()=>direct ? '' : saved?.query ?? initialQuery());
-  const [inspection,setInspection] = useState<{id:string;bones:boolean}|undefined>(()=>saved?.inspection);
+  const [inspection,setInspection] = useState<{id:string;bones:boolean}|undefined>(()=>{
+    if (saved || byExercise || query) return saved?.inspection;
+    const ids = new URLSearchParams(location.search).getAll('structure');
+    if (ids.length===1 && surfaceIndex.some(({item})=>item.area===region && item.id===ids[0])) {
+      return {id:ids[0],bones:false};
+    }
+  });
   const search = useRef<HTMLInputElement>(null);
   const term = compact(query);
   const matches = (...names:string[])=>names.some(name=>compact(name).includes(term));

@@ -123,7 +123,7 @@ python3 scripts/fit-squat-surface.py deep /path/to/deep deep.npy
 
 ## 전신 3D 운동 추가
 
-기본 뷰어에서 전신으로 지원하는 운동은 스쿼트입니다. [스쿼트 정의](../../apps/web/src/anatomy/fullBody/squat.ts)와 [관절 및 근육 변형](../../apps/web/src/anatomy/squatRig.ts)이 한 운동을 구성합니다. 별도 카탈로그의 클립에는 전신 관절 경로와 근육 변형을 직접 작성해야 합니다.
+[스쿼트](../../apps/web/src/anatomy/fullBody/squat.ts)와 [데드리프트](../../apps/web/src/anatomy/fullBody/deadlift.ts)는 재생기와 [양발 지지 리그](../../apps/web/src/anatomy/fullBody/standingRig.ts)를 공유합니다. 발 간격, 팔 정렬과 관절 경로는 [스쿼트 리그](../../apps/web/src/anatomy/squatRig.ts)와 [데드리프트 리그](../../apps/web/src/anatomy/fullBody/deadliftRig.ts)에서 정합니다. 데드리프트는 처음에 손가락을 봉에 맞추고 매 프레임 양손과 바벨에 같은 높이를 적용합니다. 별도 카탈로그의 클립에는 전신 관절 경로와 근육 변형을 직접 작성해야 합니다.
 
 1. [MotionDefinition](../../apps/web/src/anatomy/fullBody/types.ts)을 구현한 모듈을 만듭니다. 한 주기의 길이 `durationMs`, 초기 카메라 `initialFocus`, 화면 폭에 따른 구도 `widthRatio`, 조작법과 모형의 한계 `info`를 지정합니다. 대표 자세 `cue`는 생략할 수 있습니다.
 2. `bind(meshes)`에서 장면별 상태를 한 번 준비합니다. `apply(phase)`는 0부터 1 사이의 어느 시점으로 이동해도 같은 자세를 재현해야 합니다. 0과 1은 동일한 자세입니다. [bindSurface](../../apps/web/src/anatomy/fullBody/bindSurface.ts)를 쓰면 뼈에 강체 변환을 적용하고, 근육의 정점마다 두 변환을 섞거나 모양을 바꿀 수 있습니다. 행렬은 같은 객체를 갱신합니다. 모형 내부 좌표와 고리 이동 거리는 m, 카메라와 장면 좌표는 mm 단위입니다.

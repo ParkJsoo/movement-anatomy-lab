@@ -1,3 +1,4 @@
+import { DeadliftIcon } from './fullBody/DeadliftIcon';
 import { SquatIcon } from './fullBody/SquatIcon';
 import type { MotionEntry } from './fullBody/types';
 import { aliases, exerciseList } from './exerciseGroups';
@@ -8,6 +9,10 @@ import type { Study } from './motion';
 export const motions:readonly MotionEntry[] = __DEMO__ ? [] : [
   { id:'squat', label:'스쿼트', areas:['hip','thigh','knee','ankle-foot'] as const, terms:['스쾃','스퀏','스쿼팅','squat','squats'],
     Icon:SquatIcon, load:()=>import('./fullBody/squat') },
+  { id:'deadlift', label:'데드리프트', areas:['hip','thigh','knee','lower-back'] as const,
+    terms:['데드','컨벤셔널 데드리프트','바벨 데드리프트','컨벤셔널 바벨 데드리프트','양손 바벨 데드리프트',
+      'deadlifts','conventional deadlift','barbell deadlift','conventional barbell deadlift','two-handed barbell deadlift'],
+    Icon:DeadliftIcon, load:()=>import('./fullBody/deadlift') },
 ];
 
 const key = (text:string) => text.normalize('NFKC').toLowerCase().replace(/[\s·-]/g,'');

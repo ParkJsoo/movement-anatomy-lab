@@ -56,9 +56,10 @@ try {
       return route.fulfill({ path: fileURLToPath(new URL(file.slice(1), root)) });
     });
     const page = await context.newPage();
-    let loadedRig = false;
+    const loadedRigs = new Set();
     page.on('request', request => {
-      if (new URL(request.url()).pathname.startsWith('/assets/squat-')) loadedRig = true;
+      const match = new URL(request.url()).pathname.match(/^\/assets\/(squat|deadlift)-[\w-]{8}\.js$/);
+      if (match) loadedRigs.add(match[1]);
     });
     page.on('pageerror', () => blocked++);
     const button = name => page.getByRole('button', { name });
@@ -67,10 +68,10 @@ try {
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '운동해부학 랩');
     assert.equal(await page.locator('footer a[href*="motion="]').count(),0);
     await page.getByRole('searchbox').fill('스쿼');
-    assert(!loadedRig, 'The home screen eagerly loaded a movement rig');
+    assert.equal(loadedRigs.size,0,'The home screen eagerly loaded a movement rig');
     await page.getByRole('list',{name:'운동 검색 결과'}).getByRole('link',{name:/스쿼트/}).click();
     await button('최저점').click();
-    assert(loadedRig, 'The selected movement did not load its own rig');
+    assert.deepEqual([...loadedRigs],['squat']);
     assert.equal(await page.getByLabel('스쿼트 재생 위치').inputValue(), '500');
     await page.getByRole('link',{name:'전신 탐색으로'}).click();
     await button('더 보기').click();
@@ -83,8 +84,18 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     for (const path of ['/anatomy/atlas', '/anatomy/studies', '/unknown']) {
       await page.goto(origin + path);
-      if (path === '/anatomy/studies') await page.getByRole('link',{name:'전신 스쿼트'}).waitFor();
-      else await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
+      if (path === '/anatomy/studies') {
+        await page.getByRole('link',{name:'전신 스쿼트'}).waitFor();
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert(!loadedRigs.has('deadlift'), 'The directory eagerly loaded the deadlift rig');
+        const entry = page.getByRole('link',{name:'전신 데드리프트'});
+        if (width < 1000) await entry.tap();
+        else await entry.click();
+        const slider = page.getByLabel('데드리프트 재생 위치');
+        await slider.press('End');
+        assert.equal(await slider.inputValue(),'1000');
+        assert(loadedRigs.has('deadlift'));
+      } else await page.locator('.atlas-canvas[data-ready="true"]').waitFor();
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     assert(failed && blocked === 0, 'Unexpected request or application error');

@@ -31,7 +31,7 @@ describe('부위와 운동 탐색', () => {
     render(<StudyDirectory studies={[...studies,study('knee-curl','무릎 굽히기',['knee'])]} />);
     const search = screen.getByRole('searchbox');
     const find = (value: string) => fireEvent.change(search, {target:{value}});
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getAllByRole('listitem')).toHaveLength(studies.length+1+motions.length);
     for (const query of ['레그 컬', 'LEG CURL', '무릎']) {
       find(query);
       expect(screen.getByRole('link',{ name:/무릎 굽히기/ })).toHaveAttribute('href','/anatomy/studies?study=knee-curl');
@@ -51,7 +51,7 @@ describe('부위와 운동 탐색', () => {
     find('없는운동');
     expect(screen.getByRole('status')).toHaveTextContent('일치하는 항목이 없습니다');
     find('');
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getAllByRole('listitem')).toHaveLength(studies.length+1+motions.length);
   });
   it('전신 지도 이름과 구용어 검색은 쪽과 판본이 일치하는 운동만 찾는다', () => {
     const rows = ['FJ1478', 'FJ1418', 'FJ1420', 'FJ1478'].map((id, i) => {
@@ -73,6 +73,7 @@ describe('부위와 운동 탐색', () => {
   it('운동 카탈로그를 읽지 못해도 내장 운동과 부위별 지도, 부상 안내를 찾는다', () => {
     render(<StudyDirectory studies={[]} />);
     expect(screen.getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat');
+    expect(screen.getByRole('link',{name:'전신 데드리프트'})).toHaveAttribute('href','/?motion=deadlift');
     fireEvent.click(screen.getByRole('button',{name:'부위로 보기'}));
     fireEvent.click(screen.getByRole('button',{name:'팔꿈치'}));
     expect(screen.getByRole('link',{name:'상세 지도'})).toHaveAttribute('href','/anatomy/atlas?area=elbow');
@@ -116,12 +117,12 @@ describe('부위와 운동 탐색', () => {
   });
   it('분류에 한 번만 표시하고 부위 미지정 운동도 기타에서 찾는다',()=>{
     render(<StudyDirectory studies={studies}/>);
-    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getAllByRole('listitem')).toHaveLength(studies.length+motions.length);
     fireEvent.click(screen.getByRole('button',{name:/기타/}));
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByRole('link',{name:/이전 카탈로그 운동/})).toHaveAttribute('href','/anatomy/studies?study=old%20%2F%20clip');
     fireEvent.click(screen.getByRole('button',{name:/전체/}));
-    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getAllByRole('listitem')).toHaveLength(studies.length+motions.length);
   });
 
   it('부위 분류가 없는 카탈로그는 운동 목록을 바로 연다', () => {
@@ -140,17 +141,21 @@ it('운동 이름이나 ID가 같아도 판본이 다르면 부하 비교와 직
   expect(screen.getByRole('link',{name:/팔꿈치 굽힘/})).toHaveAttribute('href','/anatomy/studies?study=elbow-flexion');
 });
 
-it('한 운동에서 전신 재생과 기존 비교 클립에 각각 접근한다', () => {
-  render(<StudyDirectory studies={[study('squat','스쿼트',['knee'])]} />);
-  for (const value of ['전신 스퀏','전신 스쾃','전신 Squats','스쿼트']) {
-    expect(searchExercises(value,[study('squat','스쿼트')])).toMatchObject([{exact:true,href:'/?motion=squat'}]);
+it.each([
+  {id:'squat',label:'스쿼트',terms:['전신 스퀏','전신 스쾃','전신 Squats','스쿼트']},
+  {id:'deadlift',label:'데드리프트',terms:['전신 데드리프트','컨벤셔널 데드리프트','양손 바벨 데드리프트','데드 리프트','DEAD LIFT','conventional barbell deadlift']},
+])('$label 한 항목에서 전신 재생과 기존 비교 클립에 각각 접근한다', ({id,label,terms}) => {
+  const catalog = [study(id,label,['knee'])];
+  render(<StudyDirectory studies={catalog} />);
+  for (const value of terms) {
+    expect(searchExercises(value,catalog)).toMatchObject([{exact:true,href:'/?motion='+id}]);
     fireEvent.change(screen.getByRole('searchbox'),{target:{value}});
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   }
   const row = screen.getByRole('listitem');
   expect(within(row).getByText('전신 3D')).toBeVisible();
-  expect(within(row).getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat');
-  expect(within(row).getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study=squat');
+  expect(within(row).getByRole('link',{name:'전신 '+label})).toHaveAttribute('href','/?motion='+id);
+  expect(within(row).getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study='+id);
 });
 
 it('같은 부위의 다른 전신 운동은 개별 항목으로 두고 카탈로그는 ID별로 결합한다',()=>{
@@ -173,6 +178,7 @@ it('탐색에서 패널에 고른 구조와 비교 판본을 각 링크에 전�
   render(<StudyDirectory studies={[squat]} startWithExercises={false}/>);
   fireEvent.change(screen.getByRole('searchbox'),{target:{value:'오른쪽 무릎뼈'}});
   expect(screen.getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat&structure=FJ3381');
+  expect(screen.getByRole('link',{name:'전신 데드리프트'})).toHaveAttribute('href','/?motion=deadlift&structure=FJ3381');
   expect(screen.getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href',
     '/anatomy/studies?study=squat&structure=FJ3381&variant='+'a'.repeat(64));
 });
@@ -185,4 +191,18 @@ it('운동 연결이 없는 근육 검색도 부위별 3D로 이어진다',()=>{
   expect(screen.getByRole('link',{name:'전신 스쿼트'})).toBeVisible();
   fireEvent.change(screen.getByRole('searchbox'),{target:{value:'손목 직접 움직이기'}});
   expect(screen.getByRole('region',{name:'손목·손 3D'})).toBeVisible();
+});
+
+it.each([
+  ['FJ3381','&structure=FJ3381'],['FJ3157',''],['unknown',''],['FJ3381&structure=FJ3381',''],
+])('홈에서 선택한 부위에 속하는 구조만 두 전신 운동에 전달한다 (%s)',(id,suffix)=>{
+  const previous = location.href;
+  try {
+    history.replaceState(null,'','/anatomy/studies?view=area&region=knee&structure='+id);
+    render(<StudyDirectory studies={[]} startWithExercises={false}/>);
+    expect(screen.getByRole('link',{name:'전신 데드리프트'})).toHaveAttribute('href','/?motion=deadlift'+suffix);
+    expect(screen.getByRole('link',{name:'전신 스쿼트'})).toHaveAttribute('href','/?motion=squat'+suffix);
+  } finally {
+    history.replaceState(null,'',previous);
+  }
 });

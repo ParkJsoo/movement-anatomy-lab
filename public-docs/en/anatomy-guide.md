@@ -2,7 +2,7 @@
 
 [한국어](../ko/anatomy-guide.md) · [Movement Anatomy Lab](../../README.en.md)
 
-The full-body squat, atlas and detailed right leg are bundled. Other exercise playback, two-condition comparisons and direct elbow and wrist controls require separate compatible data.
+The full-body squat and deadlift, atlas and detailed right leg are bundled. Other exercise playback, two-condition comparisons and direct elbow and wrist controls require separate compatible data.
 
 ## Getting started
 
@@ -63,13 +63,21 @@ Select **스쿼트** in the home search field or search for “스쿼트” or �
 - Select a thigh or hip muscle and choose **선택만 보기** to compensate for rotation of the femur or pelvis and compare changes in shape. **주변 복원** restores the surrounding anatomy and its motion.
 - This scene deforms the existing BodyParts3D atlas surfaces in real time. Depth follows one squat path. Individual joints cannot move independently. Joint motion and muscle deformation are approximate and surfaces may overlap or separate. Teal indicates selection. The separate catalog squat comparison still opens in its original scene.
 
+## Full-body deadlift
+
+Search for “데드리프트” or “deadlift” to open the [conventional barbell deadlift with a double overhand grip](http://127.0.0.1:5173/?motion=deadlift). It uses the same WebGL 2 setup as the squat. Restricted demos exclude it.
+
+- Pull up on the handle in the middle of the bar or focus it and use the up and down arrow keys. Choose **선 자세** (Standing) to pause at the top. The plates fade in side views to reveal the knees.
+- Use **구조 찾기** to find “반힘줄근” (semitendinosus) or “큰볼기근” (gluteus maximus). Choose **선택만 보기** and drag the timeline to see changes in shape with the barbell and surrounding anatomy hidden.
+- The scene deforms the existing BodyParts3D surfaces along a single path. The grip stays fixed. Muscles and bones may show local overlap or gaps. The model does not calculate load, force or muscle activation.
+
 ## Finding exercises and selecting structures
 
 Rotate the model and select a structure on it or with **구조 찾기** (Find a structure) to pause playback. Notes and references appear when available for the current phase. You can jump to other phases with notes. Muscles included in the model do not represent every muscle involved or a ranking of activation. Use **선택만 보기** (Isolate) or **전체화면** (Full screen) for a closer view. **부상과 증상** (Injuries and symptoms) opens a separate model. Select the **right long head of biceps brachii** in the body map or in an elbow flexion clip that includes this muscle to see the SLAP example at its shoulder attachment. **운동으로 돌아가기** (Return to exercise) preserves the paused frame, camera, selection and comparison. Regional links do not imply causation or risk.
 
-In **운동 찾기** (Find exercises), **운동으로 보기** (By exercise) lists each exercise in one category. Pick a category to narrow the list or **전체** (All) to reset it. Select the squat to open the full body. With comparison data connected, use the link under that entry to compare shallow and deep squats.
+In **운동 찾기** (Find exercises), **운동으로 보기** (By exercise) lists each exercise in one category. Pick a category to narrow the list or **전체** (All) to reset it. Select the squat or deadlift to open the full body. With comparison data connected, use the link under the squat entry to compare shallow and deep squats.
 
-In **부위로 보기** (By area), choose one of 16 regions. On narrow screens, use the dropdown. Rotate the model, use **뼈만** (Bones only) to hide muscles, or choose a name in **구조 선택** (Select structure). Follow **상세 지도** (Detailed map) to explore the selected structure. An exercise can appear under several relevant regions. Select a structure and open the squat to follow it in motion. Comparison clips keep the selection when the edition has a matching structure link. The search term stays in place when switching views.
+In **부위로 보기** (By area), choose one of 16 regions. On narrow screens, use the dropdown. Rotate the model, use **뼈만** (Bones only) to hide muscles, or choose a name in **구조 선택** (Select structure). Follow **상세 지도** (Detailed map) to explore the selected structure. An exercise can appear under several relevant regions. Select a structure and open the squat or deadlift to follow it in motion. Comparison clips keep the selection when the edition has a matching structure link. The search term stays in place when switching views.
 
 Search the exercise list by name, alias (such as leg curl), body area or injury. For exercises indexed to the body map, search by structure in Korean, English or older terminology such as 상완이두근 or 대둔근. Exercises and injury topics appear separately. Exercise previews use phase images when provided by the catalog.
 

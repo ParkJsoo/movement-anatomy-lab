@@ -1,35 +1,10 @@
-import { Color, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import type { Vector3 } from 'three';
+import { ground } from './ground';
+import { phaseAt } from './cycle';
+import { legOrientation } from './standingRig';
 import { bindSquat, dragDepth, squatDepth, squatTravel } from '../squatRig';
 import type { MotionDefinition } from './types';
 
-// Soft contact beneath each fixed foot. No shadow maps or external textures.
-function ground() {
-  const shadow = new Mesh(new PlaneGeometry(1100,1150),new ShaderMaterial({
-    transparent:true, depthWrite:false,
-    uniforms:{ink:{value:new Color(0x31594c)}},
-    vertexShader:`varying vec2 p;
-      void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 p;
-      uniform vec3 ink;
-      void main(){
-        vec2 d=vec2(abs(p.x)-141.,p.y);
-        float a=.22*exp(-dot(d*d,vec2(.00042,.00009)))+.11*exp(-dot(p,p)*.000012);
-        gl_FragColor=vec4(ink,a);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  shadow.rotation.x=-Math.PI/2;
-  shadow.position.set(0,-75,129);
-  return shadow;
-}
-
-// Invert the easing on the same leg of the movement.
-function phaseAt(depth:number, phase:number) {
-  const t = Math.acos(1-2*Math.max(0,Math.min(depth,1)))/(2*Math.PI);
-  return phase>.5 ? 1-t : t;
-}
-
-const axis = new Vector3(1,0,0);
 const squat = {
   durationMs:4000,
   initialFocus:()=>({
@@ -52,7 +27,7 @@ const squat = {
   },
   bind(meshes) {
     const apply = bindSquat(meshes);
-    const shadow = ground();
+    const shadow = ground(141);
     let pose:ReturnType<typeof apply>;
     return {
       apply(phase) { pose = apply(squatDepth(phase)); },
@@ -61,10 +36,7 @@ const squat = {
         point.x *= Math.tanh(view.x*6);
         return point;
       },
-      orientation({userData:{area,layer}}) {
-        if (layer!=='muscle' || (area!=='hip' && area!=='thigh')) return;
-        return new Quaternion().setFromAxisAngle(axis,area==='thigh' ? pose.thigh : pose.trunk);
-      },
+      orientation:mesh=>legOrientation(mesh,pose),
       decoration:shadow,
       dispose() { shadow.geometry.dispose(); shadow.material.dispose(); },
     };

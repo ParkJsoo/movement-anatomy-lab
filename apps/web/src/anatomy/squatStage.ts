@@ -1,4 +1,4 @@
-import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type OrthographicCamera, type Scene } from 'three';
+import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector3, type Group, type OrthographicCamera, type Scene } from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { bindSquat, squatPose, squatTravel } from './squatRig';
 
@@ -8,6 +8,7 @@ export interface SquatFrame {
   handle:{current:HTMLButtonElement|null};
   opacity:number;
   reveal:boolean;
+  solo:boolean;
 }
 
 // Soft contact beneath each fixed foot. No shadow maps or external textures.
@@ -31,34 +32,53 @@ function ground() {
   return shadow;
 }
 
-export function squatStage(scene:Scene, meshes:Mesh[], camera:OrthographicCamera, controls:OrbitControls) {
+export function squatStage(scene:Scene, model:Group, meshes:Mesh[], camera:OrthographicCamera, controls:OrbitControls) {
   const shadow = ground();
   scene.add(shadow);
   const apply = bindSquat(meshes);
   let depth = -1;
+  let pose = squatPose(0);
   let hip = new Vector3();
+  let reference:number|undefined;
   const top = squatPose(0).pelvis.y*1000;
   let last:string|null = null;
   const tracked = new Vector3();
   return {
     update(frame:SquatFrame) {
+      shadow.visible = !frame.solo;
+      if (reference!==undefined) {
+        model.rotation.x = 0;
+        model.position.set(0,0,0);
+      }
       if (frame.depth!==depth) {
-        hip = apply(frame.depth).pelvis.clone().multiplyScalar(1000);
+        pose = apply(frame.depth);
+        hip = pose.pelvis.clone().multiplyScalar(1000);
         depth = frame.depth;
         scene.updateMatrixWorld();
       }
       const target = frame.follow && meshes.find(m=>m.name===frame.follow);
+      if (!frame.solo || !target || last!==frame.follow) reference = undefined;
       if (target) {
         const sphere = target.geometry.boundingSphere!;
         const center = target.localToWorld(sphere.center.clone());
+        const {area,layer} = target.userData;
+        if (frame.solo && layer==='muscle' && (area==='thigh' || area==='hip')) {
+          // Remove the rotation shared with the femur or pelvis around the
+          // moving centre. Keep the entry angle and the user's camera orbit.
+          const angle = area==='thigh' ? pose.thigh : pose.trunk;
+          reference ??= angle;
+          model.rotation.x = reference-angle;
+          model.position.copy(center).sub(center.clone().applyQuaternion(model.quaternion));
+        }
         // Follow displacement only. Preserve the user's orbit, pan and zoom.
         const delta = center.clone().sub(last===frame.follow ? tracked : controls.target);
         if (last!==frame.follow) {
           const span = Math.min(camera.top-camera.bottom,camera.right-camera.left);
           camera.zoom = Math.min(7, span/Math.max(300,sphere.radius*2550));
-          const {label,area,side} = target.userData;
+          const {label,side} = target.userData;
           const back = /볼기근|오금근|장딴지|가자미근|아킬레스건|반막근|반힘줄근|넙다리두갈래근|등세모근/.test(label) || area.endsWith('-back');
-          const direction = new Vector3(side==='right'?-.63:side==='left'?.63:0,.15,back?-1:1);
+          const lateral = label==='가쪽넓은근' ? 2.5 : .63;
+          const direction = new Vector3(side==='right'?-lateral:side==='left'?lateral:0,.15,back?-1:1);
           camera.position.copy(controls.target).addScaledVector(direction.normalize(),3400);
           camera.updateProjectionMatrix();
         }

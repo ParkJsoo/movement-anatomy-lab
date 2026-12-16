@@ -29,6 +29,33 @@ it('골반을 끈 거리만큼 내려가고 시작과 최저점에서 멈춘다'
   expect(dragDepth(.9,1)).toBe(1);
 });
 
+// A closed mesh's signed volume and distances across its belly do not change
+// under rigid motion. Use them together so translation alone cannot pass.
+function measureShape(mesh:Mesh) {
+  const positions = mesh.geometry.getAttribute('position');
+  const faces = mesh.geometry.index!;
+  const a=new Vector3(), b=new Vector3(), c=new Vector3();
+  const bounds = mesh.geometry.boundingBox!;
+  const mid = (bounds.min.y+bounds.max.y)/2;
+  const belt = (bounds.max.y-bounds.min.y)*.1;
+  const ids = Array.from({length:positions.count},(_,i)=>i).filter(i=>Math.abs(positions.getY(i)-mid)<belt);
+  const pick = (n:number) => ids[Math.floor(n*ids.length/32)];
+  return () => {
+    let volume = 0;
+    for (let i=0;i<faces.count;i+=3) {
+      a.fromBufferAttribute(positions,faces.getX(i));
+      b.fromBufferAttribute(positions,faces.getX(i+1));
+      c.fromBufferAttribute(positions,faces.getX(i+2));
+      volume += a.dot(b.cross(c));
+    }
+    const widths:number[]=[];
+    for (let i=0;i<32;i++) for (let j=0;j<i;j++) {
+      widths.push(a.fromBufferAttribute(positions,pick(i)).distanceTo(b.fromBufferAttribute(positions,pick(j))));
+    }
+    return {volume:Math.abs(volume)/6,widths};
+  };
+}
+
 it('전신 376개 표면에서 발바닥 고정, 좌우 연결, 근육 변형과 원위치 복귀를 검증한다', async () => {
   const meshes:Mesh[] = [];
   for (const name of ['body','body-extra']) {
@@ -54,10 +81,23 @@ it('전신 376개 표면에서 발바닥 고정, 좌우 연결, 근육 변형과
   const feet = meshes.filter(m=>m.userData.area==='ankle-foot' && m.userData.layer!=='band');
   expect(feet.length).toBe(58);
   apply(0);
+  const labels = ['넙다리곧은근','가쪽넓은근','중간넓은근','안쪽넓은근','큰볼기근','반막근','반힘줄근','넙다리두갈래근 긴갈래'];
+  const shapes = meshes.filter(m=>labels.includes(m.userData.label)).map(mesh=>{
+    const measure = measureShape(mesh);
+    return {measure,base:measure(),label:mesh.userData.label};
+  });
+  expect(shapes).toHaveLength(16);
   const soles = feet.map(m=>m.matrix.clone());
   const rest = muscle.array.slice();
   for (const t of [.25,.5,.75,1,.5,0]) {
     const pose = apply(t);
+    for (const {measure,base,label} of shapes) {
+      const {volume,widths} = measure();
+      expect(Math.abs(volume/base.volume-1),label).toBeLessThan(.05);
+      const change = Math.sqrt(widths.reduce((sum,v,i)=>sum+(v-base.widths[i])**2,0)/widths.length);
+      if (t===1) expect(change,label).toBeGreaterThan(.00065);
+      if (t===0) expect(change,label).toBe(0);
+    }
     expect(feet.every((m,i)=>m.matrix.equals(soles[i]))).toBe(true);
     for (const side of [-1,1]) {
       const matrix = (label:string) => meshes.find(m=>m.userData.label===label && m.userData.side===(side<0?'right':'left'))!.matrix;
@@ -68,6 +108,18 @@ it('전신 376개 표면에서 발바닥 고정, 좌우 연결, 근육 변형과
       for (const [a,b,r1,r2,l1,l2] of links) {
         const gap = vertex(a,side<0?r1:l1).distanceTo(vertex(b,side<0?r2:l2));
         expect(gap,a+'–'+b+' at '+t).toBeLessThan(.003);
+      }
+      if (t===1) {
+        const center = (label:string) => {
+          const m = meshes.find(m=>m.userData.label===label && m.userData.side===(side<0?'right':'left'))!;
+          return m.geometry.boundingSphere!.center.clone().applyMatrix4(m.matrix);
+        };
+        const wrist = center('알머리뼈');
+        expect(Math.abs(wrist.y-pose.upper.y)).toBeLessThan(.02);
+        expect(wrist.z-pose.upper.z).toBeGreaterThan(.42);
+        const palm = center('검지 첫마디뼈').sub(center('새끼손가락 첫마디뼈'))
+          .cross(center('중지 첫마디뼈').sub(wrist)).normalize();
+        expect(palm.x).toBeGreaterThan(.85);
       }
       const match = (a:Matrix4,b:Matrix4, xyz:Vector3) =>
         expect(xyz.clone().applyMatrix4(a).distanceTo(xyz.applyMatrix4(b))).toBeLessThan(1e-6);

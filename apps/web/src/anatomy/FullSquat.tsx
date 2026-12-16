@@ -12,8 +12,8 @@ import './bodyHome.css';
 import './fullSquat.css';
 
 const initial = ():Focus => ({
-  center:[0,765,207], span:1860,
-  camera:{position:[2860,1140,2044],target:[0,765,207],zoom:1},
+  center:[0,765,299], span:1860,
+  camera:{position:[2860,1140,2136],target:[0,765,299],zoom:1},
 });
 type Drag = {id:number; y:number; phase:number; travel:number; playing:boolean};
 type Panel = '구조 찾기'|'표시층'|'모형 정보';
@@ -76,6 +76,11 @@ export default function FullSquat() {
     setFollow(null);
     setFocus(initial());
   }
+  function isolate(item:Surface) {
+    if (!solo) setFollow(item.id);
+    setReveal(false);
+    setSolo(!solo);
+  }
   function hideMuscles() {
     setReveal(false);
     setOpacity(0);
@@ -130,7 +135,7 @@ export default function FullSquat() {
         if (!next.some(s=>s.id===chosen)) { setChosen(null); setFollow(null); setReveal(false); }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        squat={{depth:squatDepth(player.phase),follow,handle,opacity,reveal}}/>
+        squat={{depth:squatDepth(player.phase),follow,handle,opacity,reveal,solo}}/>
       {ready && <>
         <button className="squat-handle" aria-label="골반을 위아래로 끌어 스쿼트 깊이 조절" ref={handle}
           title="위아래로 끌거나 방향키로 자세 조절"
@@ -180,7 +185,7 @@ export default function FullSquat() {
       {selected && <div className="squat-picked">
         <strong>{displayName(selected)}</strong>
         <button onClick={()=>follow ? resetView():setFollow(selected.id)}>{follow?'전신':'따라가기'}</button>
-        <button aria-pressed={solo} onClick={()=>{setReveal(false);setSolo(!solo);}}>{solo?'주변 복원':'선택만 보기'}</button>
+        <button aria-pressed={solo} onClick={()=>isolate(selected)}>{solo?'주변 복원':'선택만 보기'}</button>
         <button aria-label="선택 해제" onClick={()=>{setChosen(null);setSolo(false); if (follow) resetView();}}><X size={17}/></button>
       </div>}
       <div role="group" aria-label="스쿼트 재생" className="squat-player">
@@ -213,6 +218,7 @@ export default function FullSquat() {
       </>}
       {panel==='모형 정보' && <>
         <p>골반의 고리를 위아래로 끌면 전신이 스쿼트 경로를 따라 움직입니다. 확대하거나 위에서 볼 때는 화면 왼쪽의 고리를 끌어 보세요. 고리에 초점을 두고 위아래 방향키를 사용해도 됩니다.</p>
+        <p>허벅지와 엉덩이 근육을 고르고 ‘선택만 보기’를 누르면 뼈가 돌아가는 만큼 시점을 맞춰 근육 모양을 비교할 수 있습니다.</p>
         <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.</p>
         <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 전신 지도의 자세와 표면을 실시간으로 변형했습니다.</p>
         {fallback}

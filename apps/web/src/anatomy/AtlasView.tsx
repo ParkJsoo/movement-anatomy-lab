@@ -159,7 +159,7 @@ export function AtlasView(props: Props) {
       rim.position.set(4,1,-3);
       data.scene.scale.setScalar(1000);
       world.add(data.scene, light, rim, new THREE.HemisphereLight(0xffffff,0x777e80,1.65));
-      const squat = latest.current.squat ? squatStage(world,meshes,camera,controls) : null;
+      const squat = latest.current.squat ? squatStage(world,data.scene,meshes,camera,controls) : null;
       if (squat) cleanup.push(squat.dispose);
       const pins = [meshPin(container), meshPin(container)];
       cleanup.push(() => pins.forEach(pin => pin.dispose()));
@@ -241,7 +241,7 @@ export function AtlasView(props: Props) {
       const size = () => {
         const w = container.clientWidth / (split ? 2 : 1), h = container.clientHeight;
         if (!w || !h || !focus) return;
-        const widthRatio = squat ? .62 : focus.span > 1500 ? .39 : 1;
+        const widthRatio = squat ? .66 : focus.span > 1500 ? .39 : 1;
         const height = focus.span * Math.max(1, widthRatio * h / w);
         camera.right = height * w / h / 2; camera.left = -camera.right;
         camera.top = height / 2; camera.bottom = -camera.top;

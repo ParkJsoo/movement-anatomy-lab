@@ -2,51 +2,58 @@
 
 [한국어](README.md) · [Quick start](#quick-start) · [User guide](public-docs/en/anatomy-guide.md)
 
-**Movement Anatomy Lab is a 3D web app that shows how muscles and bones move during exercise.**
+**Movement Anatomy Lab is a 3D web app where you can drag the pelvis or barbell to change a pose and follow individual muscles and bones.**
 
-Where does the kneecap go as a squat gets deeper? The project brings the whole-body movement you see in an exercise video and the individual structures you see in an anatomy atlas into the same scene.
+It brings the movement you see in an exercise video and the detail of an anatomy atlas into one scene. You can follow the kneecap as you change squat depth or isolate the latissimus dorsi during a pull-up. The interface is in Korean.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: no-preference)" srcset="public-docs/media/full-body.gif">
-    <img src="public-docs/media/full-body.png" width="1000" alt="From left to right, a squat, a deadlift, a bench press and a pull-up. Green handles mark where to drag.">
+    <img src="public-docs/media/full-body.png" width="1000" alt="From left to right, a squat, a deadlift, a bench press and a pull-up. Green handles mark where to drag the pelvis or barbell.">
   </picture>
 </p>
 
-[Squat · Deadlift · Bench press · Pull-up](public-docs/media/full-body.gif) · [Still image](public-docs/media/full-body.png)
+Squat · Deadlift · Bench press · Pull-up — Green handles mark where you can drag. The app shows one exercise at a time. This montage fits one cycle of each movement into the same time span.
 
-This montage fits one cycle of each movement into the same time span. The app shows one exercise at a time.
-
-## From a full squat to a single bone
-
-The camera can track a single bone through a squat. With the surrounding muscles translucent, you can raise and lower the pelvis and see how the kneecap moves from different angles.
-
-| Full-body atlas | Right kneecap at the bottom of a squat |
-| --- | --- |
-| [![Body map with the exercise search field and directory button](public-docs/media/home.png)](public-docs/media/home.png) | [![Right kneecap in close-up with the pelvis handle on the left](public-docs/media/knee.png)](public-docs/media/knee.png) |
+[Watch four exercises · GIF, 4 seconds, about 4 MB](public-docs/media/full-body.gif) · [Still image](public-docs/media/full-body.png)
 
 The app includes **seven full-body exercises**. Alongside the four shown above are the scapular pull-up, hanging knee raise and hanging leg raise. The atlas also lets you compare superficial and deeper muscles and find exercises by body region.
 
+## Following the kneecap through a squat
+
+As the pelvis moves down and back up, the camera keeps the right kneecap centered. Teal marks the selection. The model approximates kneecap motion along one squat path.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: no-preference)" srcset="public-docs/media/squat-track.gif">
+    <img src="public-docs/media/squat-track.png" width="640" loading="lazy" alt="The right kneecap in teal while standing and at the bottom of a squat. The animation pairs a drag of the pelvis with the corresponding knee close-up.">
+  </picture>
+</p>
+
+[Watch the squat in close-up · GIF, 4.75 seconds, about 3.5 MB](public-docs/media/squat-track.gif) · [Standing vs. bottom](public-docs/media/squat-track.png) · [Kneecap tracking guide](public-docs/en/anatomy-guide.md#full-body-squat)
+
+The GIF pairs full-body and close-up views of the same poses. A yellow dot marks the pointer dragging the pelvis. The still compares standing (left) with the bottom of the squat (right).
+
 ## Technical highlights
 
-During a deadlift, the bar passes the same height twice. The app remembers whether the bar was rising or falling. If you adjust its height mid-movement and resume playback, the bar continues in the original direction.
-
-The browser moves bones along exercise-specific joint paths and reshapes muscle surfaces in real time.
+- [Direct manipulation and playback](apps/web/src/anatomy/fullBody/cycle.ts) — Move the bar to another intermediate height during a deadlift and resume playback. The bar continues to rise or fall in its original direction. [Direction tests](apps/web/src/anatomy/fullBody/deadlift.test.ts)
+- [Fixed grip](apps/web/src/anatomy/fullBody/hanging.ts) — During a pull-up the body shifts relative to the midpoint between the hands to keep them on the bar. [Grip tests](apps/web/src/anatomy/fullBody/hanging.test.ts)
+- [Real-time deformation](apps/web/src/anatomy/fullBody/bindSurface.ts) — Bones retain their shape. In some muscles, different regions deform as the joints move. [Surface tests](apps/web/src/anatomy/fullBody/bindSurface.test.ts)
 
 **Tech stack**　TypeScript · React · Three.js · Vite
 
 ## Quick start
 
-Use Node.js 22.12 or later, npm and a browser with WebGL 2. Run from the repository root.
+Node.js 24 is recommended. Use npm and a browser with WebGL 2. Run from the repository root.
 
 ```sh
 npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 
-[Open the local app](http://127.0.0.1:5173/) · [View the squat](http://127.0.0.1:5173/?motion=squat)
+On the device running the development server, open the [local app](http://127.0.0.1:5173/) or [follow the right kneecap in a squat](http://127.0.0.1:5173/?motion=squat&structure=FJ3381).
 
-The interface is in Korean. All seven exercises are bundled. Comparing conditions and controlling the elbow or wrist directly require an [exercise catalog and clips](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) that are separate from this repository.
+All seven exercises are bundled. Comparing conditions and controlling the elbow or wrist directly require an [exercise catalog and clips](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) that are separate from this repository.
 
 The model illustrates approximate movement. It does not measure muscle activation or force. External anatomical review and clinical validation are still pending.
 
@@ -61,7 +68,7 @@ The project's own code has no designated public license. Third-party assets and 
 <details>
 <summary>Model credits and modifications</summary>
 
-- We selected and converted Release 4.0 surfaces and adjusted some contours and attachments. The full-body montage combines cropped app views of joint motion and muscle deformation, resampled to a common cycle length. The hanging exercises use additional approximate latissimus dorsi surfaces. The home and knee views are app screenshots. The wrist demo uses 30 bones and five muscles from the right arm and hand. We adjusted bone positions and muscle surfaces, rebuilt parts of a tendon and animated wrist flexion and extension. The GIF and still show a crop of the app’s joint controls. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
+- We selected and converted Release 4.0 surfaces and adjusted some contours and attachments. The full-body montage combines cropped app views of joint motion and muscle deformation, resampled to a common cycle length. The hanging exercises use additional approximate latissimus dorsi surfaces. The squat demo adds a pointer dot to the drag and combines cropped app views at matching playback positions. The still compares standing and bottom poses at the same angle and zoom. The wrist demo uses 30 bones and five muscles from the right arm and hand. We adjusted bone positions and muscle surfaces, rebuilt parts of a tendon and animated wrist flexion and extension. The GIF and still show a crop of the app’s joint controls. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
 - The separate catalog squat uses quadriceps, common tendon and patellar ligament surfaces from [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7) by Jeevaraaj N Vivekanandan and Juliana Binti Usman. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The surfaces were simplified and their contours and motion adapted to bones from another specimen.
 - We used annotations from Gauthier Kervyn’s [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) to locate or check selected attachments in the two calf starting poses, heel raises, elbow flexion and the separate catalog squats. Z-Anatomy credits Kousaku Okubo’s original model as BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Files obtained directly from DBCLS use CC BY 4.0 under its [official correction](https://dbarchive.biosciencedbc.jp/update_histories/181).
 - The separate trunk bending and rotation demos use simplified Z-Anatomy muscle, bone and cartilage surfaces with adjusted positions and attachments. The combined models for these two exercises are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

@@ -8,7 +8,7 @@ The bundled models include the full-body squat, deadlift, bench press, pull-up, 
 
 ## Getting started
 
-With Node.js 22.12 or newer, run these commands from the repository root. Anatomy exploration does not require the Python API.
+Node.js 24 is recommended. Run these commands from the repository root. Anatomy exploration does not require the Python API.
 
 ```sh
 npm --prefix apps/web ci --ignore-scripts
@@ -47,9 +47,13 @@ When you open a full-body exercise, the hints below the title show how to rotate
 
 Available on the development server and in regular static builds. The filtered demo excludes this scene.
 
+[Follow the right kneecap](http://127.0.0.1:5173/?motion=squat&structure=FJ3381) opens the squat with the bone selected. To find it from the home screen, use these steps.
+
 1. Type **squat** on the [home screen](http://127.0.0.1:5173/) and press Enter, or [open the squat](http://127.0.0.1:5173/?motion=squat).
 2. Select **최저점** (Bottom). Open **구조 찾기** (the magnifier at the top right), search for “patella” and select **오른쪽 무릎뼈** (right kneecap). The bone turns teal and the surrounding surfaces become translucent.
 3. Drag **골반** (Pelvis) up on the left to stand. Drag empty space to rotate the view. Select **전신 맞춤** (Fit body) and press Play to watch the whole movement again.
+
+[Home screen with Find exercises](../media/home.png) · [Right kneecap close-up](../media/knee.png) · [Visual credits](../../README.en.md#visual-credits-and-licenses)
 
 - If the handle is hidden or **선택만 보기** (Isolate) is on, adjust the pose with the playback slider.
 - Zoom with the wheel or a pinch gesture. If you selected a surface directly, choose **따라가기** (Follow) to track it.

@@ -15,7 +15,7 @@
 
 ### 운동별 구현 예시
 
-[스쿼트](../../apps/web/src/anatomy/fullBody/squat.ts)와 [데드리프트](../../apps/web/src/anatomy/fullBody/deadlift.ts)는 재생기와 [양발 지지 리그](../../apps/web/src/anatomy/fullBody/standingRig.ts)를 공유합니다. 발 간격, 팔 정렬과 관절 경로는 [스쿼트 리그](../../apps/web/src/anatomy/squatRig.ts)와 [데드리프트 리그](../../apps/web/src/anatomy/fullBody/deadliftRig.ts)에서 정합니다. 데드리프트는 처음에 손가락을 봉에 맞추고 매 프레임 양손과 바벨에 같은 높이를 적용합니다. 별도 카탈로그의 클립에는 전신 관절 경로와 근육 변형을 직접 작성해야 합니다.
+[스쿼트](../../apps/web/src/anatomy/fullBody/squat.ts)와 [데드리프트](../../apps/web/src/anatomy/fullBody/deadlift.ts)는 재생기와 [양발 지지 리그](../../apps/web/src/anatomy/fullBody/standingRig.ts)를 공유합니다. 발 간격, 팔 정렬과 관절 경로는 [스쿼트 리그](../../apps/web/src/anatomy/squatRig.ts)와 [데드리프트 리그](../../apps/web/src/anatomy/fullBody/deadliftRig.ts)에서 정합니다. 데드리프트는 처음에 손가락을 봉에 맞추고 매 프레임 양손과 바벨에 같은 높이를 적용합니다. 별도 카탈로그의 클립은 장면에 포함할 구조별 움직임을 미리 제작합니다.
 
 [벤치프레스](../../apps/web/src/anatomy/fullBody/benchPress.ts)는 같은 재생기, 다리 리그와 데드리프트의 손가락 정렬·바벨·높이 조작을 사용합니다. 누운 자세는 `placement`에 장면 원점(mm)과 회전 쿼터니언을 지정합니다. 관절·근육 변형과 `anchor`는 모형 좌표를 유지하고, 기구는 장면 좌표로 배치합니다. `followDirection(mesh)`은 구조를 처음 따라갈 때 모형에서 카메라를 향하는 방향을 정합니다. 기구가 근접 시야를 가리면 `hideEquipmentOnFollow`로 기구와 고리를 함께 숨길 수 있습니다.
 

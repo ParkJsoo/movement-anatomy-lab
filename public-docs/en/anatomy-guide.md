@@ -23,6 +23,8 @@ Full-body exercises require WebGL 2. Press Play if reduced motion is enabled.
 
 If WebGL 2 is unavailable, direct joint manipulation renders the same 3D surfaces on the CPU. Lighting and transparency are simplified and interaction may be slower. Other views offer reference images and structure lists where available. If the problem persists in Chrome, check graphics acceleration in Settings → System. Save your work before changing settings and restarting the browser.
 
+We checked desktop, tablet and phone layouts. Performance on physical tablets and phones remains unverified.
+
 ## Full-body controls
 
 When you open a full-body exercise, the hints below the title show how to rotate and zoom and which body part or equipment to drag. Drag the green handle to change the pose or drag empty space to rotate the view. After the hints disappear, open **모형 정보** (Model information) to review the controls.
@@ -31,12 +33,26 @@ When you open a full-body exercise, the hints below the title show how to rotate
 - **Structures and camera** — Tap a surface to pause, select **따라가기** (Follow) and resume playback. Choosing a name in **구조 찾기** (Find a structure) zooms in directly. **전신 맞춤** fits the body back into view.
 - **Layers** — Lowering opacity leaves the selected muscle opaque. **근육 숨기기** (Hide muscles) hides all muscles and clears any muscle selection and tracking. Teal marks the selection and conveys no measurement of muscle activity or force.
 
+| Exercise | Drag | Pose shortcut |
+| --- | --- | --- |
+| [Squat](#full-body-squat) | Pelvis | 최저점 (bottom) |
+| [Deadlift](#full-body-deadlift) | Bar | 선 자세 (standing) |
+| [Bench press](#full-body-bench-press) | Bar | 가슴 앞 (at chest) |
+| [Pull-up](#pull-ups-and-scapular-pull-ups) | Pelvis | 턱이 봉 위로 (chin above bar) |
+| [Scapular pull-up](#pull-ups-and-scapular-pull-ups) | Pelvis | 어깨 내리기 (shoulders down) |
+| [Hanging knee raise](#hanging-knee-and-leg-raises) | Knees | 무릎 위로 (knees up) |
+| [Hanging leg raise](#hanging-knee-and-leg-raises) | Ankles | 다리 위로 (legs up) |
+
 ### Full-body squat
 
-Select **스쿼트** in the home search field or search for “스쿼트” or “squat” to open the [3D scene](http://127.0.0.1:5173/?motion=squat). It uses WebGL 2 in development and standard static builds. Press Play if reduced motion is enabled. The separate demo build excludes this scene.
+Available on the development server and in regular static builds. The filtered demo excludes this scene.
 
-- Drag the pelvis handle vertically or focus it and press the up and down arrow keys. While following a structure, drag **골반** (Pelvis) on the left to adjust the pose. Drag empty space to rotate the view. If the handle is out of view or **선택만 보기** (Selection only) is on, drag the playback bar below to change the pose. **최저점** pauses at the bottom.
-- Drag to rotate and use the wheel or pinch to zoom. Tap a surface and choose **따라가기** (Follow) or use **구조 찾기** (Find structure) to select “무릎뼈” (kneecap). The camera follows it during playback. Searching makes surrounding structures translucent. Use **선택만 보기** to isolate the selection or **표시층** to hide muscles.
+1. Type **squat** on the [home screen](http://127.0.0.1:5173/) and press Enter, or [open the squat](http://127.0.0.1:5173/?motion=squat).
+2. Select **최저점** (Bottom). Open **구조 찾기** (the magnifier at the top right), search for “patella” and select **오른쪽 무릎뼈** (right kneecap). The bone turns teal and the surrounding surfaces become translucent.
+3. Drag **골반** (Pelvis) up on the left to stand. Drag empty space to rotate the view. Select **전신 맞춤** (Fit body) and press Play to watch the whole movement again.
+
+- If the handle is hidden or **선택만 보기** (Isolate) is on, adjust the pose with the playback slider.
+- Zoom with the wheel or a pinch gesture. If you selected a surface directly, choose **따라가기** (Follow) to track it.
 - Select a thigh or hip muscle and choose **선택만 보기** to compensate for rotation of the femur or pelvis and compare changes in shape. **주변 복원** restores the surrounding anatomy and its motion.
 - This scene deforms the existing BodyParts3D atlas surfaces in real time. Depth follows one squat path. Individual joints cannot move independently. Joint motion and muscle deformation are approximate and surfaces may overlap or separate. Teal indicates selection. The separate catalog squat comparison still opens in its original scene.
 
@@ -113,7 +129,7 @@ The [authoring guide](anatomy-authoring.md) covers editing attachment regions, j
 
 The clips and joint controls below require separate data. [Compare two conditions](#comparing-squat-depths) · [Save a scene](#phase-links-and-saved-scenes) · [Control a joint](#direct-joint-controls) · [Ask a question](#scene-questions-and-the-local-model)
 
-The demo catalog and clips are not distributed with this repository. Replace the example URL with the compatible catalog you host and start the web server from the repository root.
+The separate exercise catalog (14 exercises across 28 conditions) and clips are not distributed with this repository. Replace the example URL with the compatible catalog you host and start the web server from the repository root.
 
 Pass settings directly to the process starting the development server. The web app does not automatically load `.env` files. Use a trusted HTTPS URL, loopback HTTP URL or same-origin JSON path starting with `/`. Omit credentials, queries and fragments. All settings and files sent to the browser are readable.
 

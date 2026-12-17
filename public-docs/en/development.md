@@ -4,6 +4,14 @@
 
 Install web dependencies using the [quick start](../../README.en.md#quick-start). Run commands from the repository root unless indicated.
 
+## How the movements work
+
+- **Playback and dragging** — The [full-body player](../../apps/web/src/anatomy/fullBody/FullBodyPlayer.tsx) uses one cycle position for both. When the bar passes the same height twice, the [height control](../../apps/web/src/anatomy/fullBody/cycle.ts) finds the time that matches the current ascent or descent.
+- **Support and equipment** — [Squats and deadlifts](../../apps/web/src/anatomy/fullBody/standingRig.ts) use both feet as reference points. [Hanging movements](../../apps/web/src/anatomy/fullBody/hanging.ts) reposition the body to keep the midpoint between the hands on the bar.
+- **Bones and muscles** — The [surface code](../../apps/web/src/anatomy/fullBody/bindSurface.ts) moves bones as rigid objects and changes muscle shape by blending transforms with different weights at each vertex.
+
+The web app uses React, TypeScript and Three.js with Vite. Optional [typed questions](anatomy-guide.md#scene-questions-and-the-local-model) about catalog clips use Python, FastAPI and a local model.
+
 ## Run modes
 
 The [full-body explorer](http://127.0.0.1:5173/) opens at the root URL. The existing `/anatomy` link opens the same map. Both the map and the [detailed atlas](http://127.0.0.1:5173/anatomy/atlas) work without the Python API.

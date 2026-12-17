@@ -4,6 +4,14 @@
 
 먼저 [빠른 시작](../../README.md#빠른-시작)에 따라 웹 의존성을 설치하세요. 아래 명령은 별도 표시가 없으면 저장소 루트에서 실행합니다.
 
+## 동작을 구현하는 방법
+
+- **재생과 직접 조작** — [전신 재생기](../../apps/web/src/anatomy/fullBody/FullBodyPlayer.tsx)는 재생과 드래그에 같은 주기 위치를 씁니다. [바벨 높이 계산](../../apps/web/src/anatomy/fullBody/cycle.ts)은 같은 높이를 두 번 지날 때 현재 상승·하강 방향에 맞는 시점을 찾습니다.
+- **지지점과 기구** — [스쿼트와 데드리프트](../../apps/web/src/anatomy/fullBody/standingRig.ts)는 양발을 기준으로 하체를 움직입니다. [철봉 운동](../../apps/web/src/anatomy/fullBody/hanging.ts)은 양손의 중점이 봉에 남도록 몸 전체의 위치를 조절합니다.
+- **뼈와 근육** — [표면 변형 코드](../../apps/web/src/anatomy/fullBody/bindSurface.ts)는 뼈를 하나의 단단한 물체로 이동시키고, 근육은 정점마다 서로 다른 비율로 변환을 섞어 모양을 바꿉니다.
+
+웹 앱은 React·TypeScript·Three.js를 사용하며 Vite로 빌드합니다. 별도 운동 클립에 대한 [직접 질문](anatomy-guide.md#장면-질문과-로컬-모델)은 선택 사항으로 Python·FastAPI와 로컬 모델을 사용합니다.
+
 ## 실행 방식
 
 기본 주소 [전신 탐색](http://127.0.0.1:5173/)과 [상세 지도](http://127.0.0.1:5173/anatomy/atlas)는 Python API 없이 열립니다. 기존 경로 `/anatomy`에서도 같은 전신 지도를 볼 수 있습니다.

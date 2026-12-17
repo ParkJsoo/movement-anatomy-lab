@@ -1,10 +1,31 @@
-# Editing and capturing anatomy authoring sources
+# Authoring full-body movements and anatomy clips
 
-[한국어](../ko/anatomy-authoring.md)
+[한국어](../ko/anatomy-authoring.md) · [Movement Anatomy Lab](../../README.en.md)
 
-This development tool records attachment regions, joint frames, and contact proxies on the 34 bundled right-leg surfaces for editing in Blender. It does not automatically generate a movement rig or reviewed clip, enable playback in the web viewer, or select a runtime engine.
+For movements calculated at runtime, start with [adding a full-body movement](#adding-a-full-body-3d-movement). To edit the right leg in Blender, see [project setup](#start). For precomputed clips, see [clip formats](development.md#catalogs-and-clips).
+
+## Adding a full-body 3D movement
+
+1. Export a [MotionDefinition](../../apps/web/src/anatomy/fullBody/types.ts) from a local module. Supply the cycle length in `durationMs`, the starting camera in `initialFocus`, the framing ratio in `widthRatio` and controls and model limitations in `info`. The named pose `cue` is optional.
+2. Prepare per-scene state once in `bind(meshes)`. Calling `apply(phase)` must reproduce the same pose after seeking to any point between 0 and 1. Both endpoints represent the same pose. [bindSurface](../../apps/web/src/anatomy/fullBody/bindSurface.ts) supports rigid bone transforms, blending two transforms per muscle vertex and local shape offsets. Update the matrices in place. Model coordinates and handle travel use metres. Camera and scene coordinates use millimetres.
+3. For direct manipulation, provide both `control` and `anchor(view)`. Map horizontal or vertical displacement and arrow keys to playback phase. To stabilize an isolated structure, return its reference bone’s current rotation as a quaternion from `orientation(mesh)`. Release additional scene resources in `dispose()`.
+4. Register the unique ID, label, body areas, search terms and local module loader `load` in the [movement list](../../apps/web/src/anatomy/motions.ts). Pass the selected structure with a URL such as `/?motion=squat&structure=FJ3381`. Comparison clips with the same ID retain their own links and editions. Restricted demos exclude full-body movements.
+
+Run `npm --prefix apps/web test -- fullBody` from the repository root. The registry tests check model coordinates, loop boundaries and control ranges. Check joint continuity, support contacts and muscle deformation separately for each movement, including at playback speed and in close-up views.
+
+### Examples by exercise
+
+The [squat](../../apps/web/src/anatomy/fullBody/squat.ts) and [deadlift](../../apps/web/src/anatomy/fullBody/deadlift.ts) share a player and a [rig for movements with planted feet](../../apps/web/src/anatomy/fullBody/standingRig.ts). The [squat rig](../../apps/web/src/anatomy/squatRig.ts) and [deadlift rig](../../apps/web/src/anatomy/fullBody/deadliftRig.ts) define stance, arm alignment and joint paths. The deadlift sets the finger grip once and keeps both hands and the bar at the same height on each frame. Movements from a separate clip catalog require their own full-body joint paths and muscle deformation.
+
+The [bench press](../../apps/web/src/anatomy/fullBody/benchPress.ts) reuses the player, leg rig and the deadlift’s finger alignment, barbell and height control. For a supine pose, set the model origin in stage millimetres and its rotation quaternion in `placement`. Keep joint transforms, muscle deformation and `anchor` in model space. Place equipment in stage space. Use `followDirection(mesh)` to set the initial model-space direction toward the camera when following a structure. If equipment blocks close-ups, use `hideEquipmentOnFollow` to hide it along with its handle.
+
+[Hanging movements](../../apps/web/src/anatomy/fullBody/hanging.ts) hold the midpoint between the hands fixed and update `placement.origin` each frame. Add motion-specific meshes in `addSurfaces` to use the atlas selection, tracking and disposal routines without changing the atlas files.
+
+[Hanging raises](../../apps/web/src/anatomy/fullBody/hangingRaise.ts) set the hands and arms once and animate the legs with the shared `bindLegs` function. Update `placement.rotation` and `placement.origin` together when pivoting around the bar. Return a local orientation for isolation so the player can compose it with the body rotation.
 
 ## Start
+
+This development tool records attachment regions, joint frames, and contact proxies on the 34 bundled right-leg surfaces for editing in Blender. It does not automatically generate a movement rig or reviewed clip, enable playback in the web viewer, or select a runtime engine.
 
 Use Python 3.11 or newer and a separately installed Blender 4.5 LTS from the repository root. `blender` below denotes that executable. See the [Python setup guide](anatomy-guide.md#python) for dependency installation and [anatomy assets](anatomy-assets.md) for source rights, structure, and conversion.
 
@@ -120,20 +141,3 @@ The three functions return candidate offsets for one pose. Compare landmarks and
 
 - Pass a frames × vertices × 3 track, triangles, marker vertex indices and one radius in mm per marker to `refine_attachment_patch(track, faces, markers, radii)`. Edge fractions stay constant throughout the cycle. Adjacent faces share new vertices. The function returns the expanded track, new triangles and the original face index for each triangle. Existing vertex indices remain valid. Subdivision preserves the surface. Adjust marker trajectories afterward and recheck distances and intersections on both sides of the attachment.
 - `principal_stretches(rest, pose, faces)` returns the minimum and maximum length ratios relative to the starting pose, in that order, for each corresponding triangle. Use the same vertex correspondence and face list for both poses. Group subdivided faces by original face index so small triangles remain in the comparison. Check orientation reversals separately.
-
-## Adding a full-body 3D movement
-
-The [squat](../../apps/web/src/anatomy/fullBody/squat.ts) and [deadlift](../../apps/web/src/anatomy/fullBody/deadlift.ts) share a player and a [rig for movements with planted feet](../../apps/web/src/anatomy/fullBody/standingRig.ts). The [squat rig](../../apps/web/src/anatomy/squatRig.ts) and [deadlift rig](../../apps/web/src/anatomy/fullBody/deadliftRig.ts) define stance, arm alignment and joint paths. The deadlift sets the finger grip once and keeps both hands and the bar at the same height on each frame. Movements from a separate clip catalog require their own full-body joint paths and muscle deformation.
-
-The [bench press](../../apps/web/src/anatomy/fullBody/benchPress.ts) reuses the player, leg rig and the deadlift’s finger alignment, barbell and height control. For a supine pose, set the model origin in stage millimetres and its rotation quaternion in `placement`. Keep joint transforms, muscle deformation and `anchor` in model space. Place equipment in stage space. Use `followDirection(mesh)` to set the initial model-space direction toward the camera when following a structure. If equipment blocks close-ups, use `hideEquipmentOnFollow` to hide it along with its handle.
-
-[Hanging movements](../../apps/web/src/anatomy/fullBody/hanging.ts) hold the midpoint between the hands fixed and update `placement.origin` each frame. Add motion-specific meshes in `addSurfaces` to use the atlas selection, tracking and disposal routines without changing the atlas files.
-
-[Hanging raises](../../apps/web/src/anatomy/fullBody/hangingRaise.ts) set the hands and arms once and animate the legs with the shared `bindLegs` function. Update `placement.rotation` and `placement.origin` together when pivoting around the bar. Return a local orientation for isolation so the player can compose it with the body rotation.
-
-1. Export a [MotionDefinition](../../apps/web/src/anatomy/fullBody/types.ts) from a local module. Supply the cycle length in `durationMs`, the starting camera in `initialFocus`, the framing ratio in `widthRatio` and controls and model limitations in `info`. The named pose `cue` is optional.
-2. Prepare per-scene state once in `bind(meshes)`. Calling `apply(phase)` must reproduce the same pose after seeking to any point between 0 and 1. Both endpoints represent the same pose. [bindSurface](../../apps/web/src/anatomy/fullBody/bindSurface.ts) supports rigid bone transforms, blending two transforms per muscle vertex and local shape offsets. Update the matrices in place. Model coordinates and handle travel use metres. Camera and scene coordinates use millimetres.
-3. For direct manipulation, provide both `control` and `anchor(view)`. Map horizontal or vertical displacement and arrow keys to playback phase. To stabilize an isolated structure, return its reference bone’s current rotation as a quaternion from `orientation(mesh)`. Release additional scene resources in `dispose()`.
-4. Register the unique ID, label, body areas, search terms and local module loader `load` in the [movement list](../../apps/web/src/anatomy/motions.ts). Pass the selected structure with a URL such as `/?motion=squat&structure=FJ3381`. Comparison clips with the same ID retain their own links and editions. Restricted demos exclude full-body movements.
-
-Run `npm --prefix apps/web test -- fullBody` from the repository root. The registry tests check model coordinates, loop boundaries and control ranges. Check joint continuity, support contacts and muscle deformation separately for each movement, including at playback speed and in close-up views.

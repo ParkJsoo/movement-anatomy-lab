@@ -1,10 +1,31 @@
-# 해부학 저작본 편집과 추출
+# 전신 운동과 해부학 클립 제작
 
-[English](../en/anatomy-authoring.md)
+[English](../en/anatomy-authoring.md) · [Movement Anatomy Lab](../../README.md)
 
-이 도구는 배포된 오른쪽 하지 34개 표면에 부착영역·관절 좌표계·접촉 근사면을 기록하고 Blender에서 편집하는 개발용 도구입니다. 운동 리그나 검수된 클립을 자동 생성하지 않습니다. 웹 뷰어의 운동 재생을 활성화하지 않으며 실행 엔진을 결정하지 않습니다.
+전신 운동은 웹 앱이 재생 시점마다 자세를 계산합니다. 아래 [전신 운동 추가](#전신-3d-운동-추가)부터 시작하세요. 오른쪽 하지 모형을 Blender에서 편집하려면 [저작본 준비](#시작)를, 미리 만든 클립을 연결하려면 [클립 형식](development.md#카탈로그와-클립)을 참고하세요.
+
+## 전신 3D 운동 추가
+
+1. [MotionDefinition](../../apps/web/src/anatomy/fullBody/types.ts)을 구현한 모듈을 만듭니다. 한 주기의 길이 `durationMs`, 초기 카메라 `initialFocus`, 화면 폭에 따른 구도 `widthRatio`, 조작법과 모형의 한계 `info`를 지정합니다. 대표 자세 `cue`는 생략할 수 있습니다.
+2. `bind(meshes)`에서 장면별 상태를 한 번 준비합니다. `apply(phase)`는 0부터 1 사이의 어느 시점으로 이동해도 같은 자세를 재현해야 합니다. 0과 1은 동일한 자세입니다. [bindSurface](../../apps/web/src/anatomy/fullBody/bindSurface.ts)를 쓰면 뼈에 강체 변환을 적용하고, 근육의 정점마다 두 변환을 섞거나 모양을 바꿀 수 있습니다. 행렬은 같은 객체를 갱신합니다. 모형 내부 좌표와 고리 이동 거리는 m, 카메라와 장면 좌표는 mm 단위입니다.
+3. 직접 조작하려면 `control`과 `anchor(view)`를 함께 제공합니다. 가로 또는 세로로 끈 거리와 방향키 입력을 재생 위치로 바꿉니다. 선택한 구조의 회전을 상쇄하려면 `orientation(mesh)`에서 기준 뼈의 현재 회전을 쿼터니언으로 반환합니다. 추가한 장면 자원은 `dispose()`에서 해제합니다.
+4. [운동 목록](../../apps/web/src/anatomy/motions.ts)에 고유 ID, 이름, 관련 부위, 검색어와 로컬 모듈을 불러오는 `load`를 등록합니다. `/?motion=squat&structure=FJ3381`처럼 선택한 구조를 전달할 수 있습니다. 같은 ID의 비교 자료는 기존 판본과 링크를 유지합니다. 제한 데모는 전신 운동을 포함하지 않습니다.
+
+저장소 루트에서 `npm --prefix apps/web test -- fullBody`를 실행합니다. 등록별 검사는 모델 좌표와 반복 경계, 조작 범위를 확인합니다. 운동별 관절 연결, 지지면, 근육 변형은 따로 검사하고 실제 속도와 근접 시점에서도 확인하세요.
+
+### 운동별 구현 예시
+
+[스쿼트](../../apps/web/src/anatomy/fullBody/squat.ts)와 [데드리프트](../../apps/web/src/anatomy/fullBody/deadlift.ts)는 재생기와 [양발 지지 리그](../../apps/web/src/anatomy/fullBody/standingRig.ts)를 공유합니다. 발 간격, 팔 정렬과 관절 경로는 [스쿼트 리그](../../apps/web/src/anatomy/squatRig.ts)와 [데드리프트 리그](../../apps/web/src/anatomy/fullBody/deadliftRig.ts)에서 정합니다. 데드리프트는 처음에 손가락을 봉에 맞추고 매 프레임 양손과 바벨에 같은 높이를 적용합니다. 별도 카탈로그의 클립에는 전신 관절 경로와 근육 변형을 직접 작성해야 합니다.
+
+[벤치프레스](../../apps/web/src/anatomy/fullBody/benchPress.ts)는 같은 재생기, 다리 리그와 데드리프트의 손가락 정렬·바벨·높이 조작을 사용합니다. 누운 자세는 `placement`에 장면 원점(mm)과 회전 쿼터니언을 지정합니다. 관절·근육 변형과 `anchor`는 모형 좌표를 유지하고, 기구는 장면 좌표로 배치합니다. `followDirection(mesh)`은 구조를 처음 따라갈 때 모형에서 카메라를 향하는 방향을 정합니다. 기구가 근접 시야를 가리면 `hideEquipmentOnFollow`로 기구와 고리를 함께 숨길 수 있습니다.
+
+[철봉 동작](../../apps/web/src/anatomy/fullBody/hanging.ts)은 양손 중점을 고정하고 매 프레임 `placement.origin`을 갱신합니다. `addSurfaces`에서 해당 운동에만 쓰는 표면을 추가하면 지도와 함께 선택·추적·해제됩니다. 기본 지도 파일은 그대로 유지합니다.
+
+[행잉 레이즈](../../apps/web/src/anatomy/fullBody/hangingRaise.ts)는 손과 팔을 한 번 배치하고 공통 하체 변형 함수 `bindLegs`로 다리를 움직입니다. 봉을 축으로 기울 때는 `placement.rotation`과 `placement.origin`을 함께 갱신하세요. 단독 보기에는 부위의 로컬 방향을 반환하면 재생기가 몸통 회전을 합성합니다.
 
 ## 시작
+
+이 도구는 배포된 오른쪽 하지 34개 표면에 부착영역·관절 좌표계·접촉 근사면을 기록하고 Blender에서 편집하는 개발용 도구입니다. 운동 리그나 검수된 클립을 자동 생성하지 않습니다. 웹 뷰어의 운동 재생을 활성화하지 않으며 실행 엔진을 결정하지 않습니다.
 
 저장소 루트에서 Python 3.11 이상과 별도로 설치한 Blender 4.5 LTS를 사용합니다. 아래 `blender`는 해당 실행 파일입니다. 의존성 설치는 [Python 설치 안내](anatomy-guide.md#python)를 참고하세요. 원본의 권리·구조·변환은 [해부 자산 안내](anatomy-assets.md)에 있습니다.
 
@@ -120,20 +141,3 @@ python3 scripts/fit-squat-surface.py deep /path/to/deep deep.npy
 
 - `refine_attachment_patch(track, faces, markers, radii)`에 프레임 수 × 정점 수 × 3 좌표 배열, 삼각형, 표지 정점 번호, 표지별 반경(mm)을 전달합니다. 각 모서리에서 한 주기 동안 같은 비율로 나눕니다. 인접한 면은 새 정점을 공유합니다. 반환값은 확장한 좌표 배열, 새 삼각형, 각 삼각형의 원래 면 번호입니다. 기존 정점 번호는 유지됩니다. 이 단계는 표면을 그대로 세분화합니다. 이후에 표지의 궤적을 조정하고 부착부 양쪽의 거리와 교차를 다시 확인하세요.
 - `principal_stretches(rest, pose, faces)`는 대응하는 삼각형마다 시작 자세에 대한 최소·최대 길이 비율을 순서대로 반환합니다. 두 자세의 정점 대응과 면 목록이 같아야 합니다. 세분화한 면을 비교할 때는 원래 면 번호로 묶어 작은 면이 검사에서 빠지지 않게 하세요. 방향 반전은 별도로 확인해야 합니다.
-
-## 전신 3D 운동 추가
-
-[스쿼트](../../apps/web/src/anatomy/fullBody/squat.ts)와 [데드리프트](../../apps/web/src/anatomy/fullBody/deadlift.ts)는 재생기와 [양발 지지 리그](../../apps/web/src/anatomy/fullBody/standingRig.ts)를 공유합니다. 발 간격, 팔 정렬과 관절 경로는 [스쿼트 리그](../../apps/web/src/anatomy/squatRig.ts)와 [데드리프트 리그](../../apps/web/src/anatomy/fullBody/deadliftRig.ts)에서 정합니다. 데드리프트는 처음에 손가락을 봉에 맞추고 매 프레임 양손과 바벨에 같은 높이를 적용합니다. 별도 카탈로그의 클립에는 전신 관절 경로와 근육 변형을 직접 작성해야 합니다.
-
-[벤치프레스](../../apps/web/src/anatomy/fullBody/benchPress.ts)는 같은 재생기, 다리 리그와 데드리프트의 손가락 정렬·바벨·높이 조작을 사용합니다. 누운 자세는 `placement`에 장면 원점(mm)과 회전 쿼터니언을 지정합니다. 관절·근육 변형과 `anchor`는 모형 좌표를 유지하고, 기구는 장면 좌표로 배치합니다. `followDirection(mesh)`은 구조를 처음 따라갈 때 모형에서 카메라를 향하는 방향을 정합니다. 기구가 근접 시야를 가리면 `hideEquipmentOnFollow`로 기구와 고리를 함께 숨길 수 있습니다.
-
-[철봉 동작](../../apps/web/src/anatomy/fullBody/hanging.ts)은 양손 중점을 고정하고 매 프레임 `placement.origin`을 갱신합니다. `addSurfaces`에서 해당 운동에만 쓰는 표면을 추가하면 지도와 함께 선택·추적·해제됩니다. 기본 지도 파일은 그대로 유지합니다.
-
-[행잉 레이즈](../../apps/web/src/anatomy/fullBody/hangingRaise.ts)는 손과 팔을 한 번 배치하고 공통 하체 변형 함수 `bindLegs`로 다리를 움직입니다. 봉을 축으로 기울 때는 `placement.rotation`과 `placement.origin`을 함께 갱신하세요. 단독 보기에는 부위의 로컬 방향을 반환하면 재생기가 몸통 회전을 합성합니다.
-
-1. [MotionDefinition](../../apps/web/src/anatomy/fullBody/types.ts)을 구현한 모듈을 만듭니다. 한 주기의 길이 `durationMs`, 초기 카메라 `initialFocus`, 화면 폭에 따른 구도 `widthRatio`, 조작법과 모형의 한계 `info`를 지정합니다. 대표 자세 `cue`는 생략할 수 있습니다.
-2. `bind(meshes)`에서 장면별 상태를 한 번 준비합니다. `apply(phase)`는 0부터 1 사이의 어느 시점으로 이동해도 같은 자세를 재현해야 합니다. 0과 1은 동일한 자세입니다. [bindSurface](../../apps/web/src/anatomy/fullBody/bindSurface.ts)를 쓰면 뼈에 강체 변환을 적용하고, 근육의 정점마다 두 변환을 섞거나 모양을 바꿀 수 있습니다. 행렬은 같은 객체를 갱신합니다. 모형 내부 좌표와 고리 이동 거리는 m, 카메라와 장면 좌표는 mm 단위입니다.
-3. 직접 조작하려면 `control`과 `anchor(view)`를 함께 제공합니다. 가로 또는 세로로 끈 거리와 방향키 입력을 재생 위치로 바꿉니다. 선택한 구조의 회전을 상쇄하려면 `orientation(mesh)`에서 기준 뼈의 현재 회전을 쿼터니언으로 반환합니다. 추가한 장면 자원은 `dispose()`에서 해제합니다.
-4. [운동 목록](../../apps/web/src/anatomy/motions.ts)에 고유 ID, 이름, 관련 부위, 검색어와 로컬 모듈을 불러오는 `load`를 등록합니다. `/?motion=squat&structure=FJ3381`처럼 선택한 구조를 전달할 수 있습니다. 같은 ID의 비교 자료는 기존 판본과 링크를 유지합니다. 제한 데모는 전신 운동을 포함하지 않습니다.
-
-저장소 루트에서 `npm --prefix apps/web test -- fullBody`를 실행합니다. 등록별 검사는 모델 좌표와 반복 경계, 조작 범위를 확인합니다. 운동별 관절 연결, 지지면, 근육 변형은 따로 검사하고 실제 속도와 근접 시점에서도 확인하세요.

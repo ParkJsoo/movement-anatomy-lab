@@ -1,87 +1,21 @@
 # Movement Anatomy Lab
 
-[한국어](README.md) · [Demo](#demo) · [Engineering challenges](#engineering-challenges) · [Quick start](#quick-start)
+[한국어](README.md) · [Quick start](#quick-start) · [Exercise controls](#seven-full-body-exercises) · [User guide](public-docs/en/anatomy-guide.md)
 
-**Rotate a moving 3D body, zoom in on a muscle or bone and change the pose yourself.**
+**Pause a squat and zoom in on the kneecap. Drag the pelvis to change the depth while the camera follows the bone.**
 
-Choose **운동 찾기** (Find exercises) on the home screen or type an exercise name and press Enter. Drag the pelvis up in a [pull-up](public-docs/en/anatomy-guide.md#pull-ups-and-scapular-pull-ups). Lower the bar toward the chest in the [bench press](public-docs/en/anatomy-guide.md#full-body-bench-press), lift the bar in the [deadlift](public-docs/en/anatomy-guide.md#full-body-deadlift) or drag the hip to set the depth of the [squat](public-docs/en/anatomy-guide.md#full-body-squat).
-
-## Demo
-
-**Compare two muscles at 16° of wrist flexion.** Watch the hand stay still as the teal highlight moves to the other muscle and the bold arrow switches from flexion to extension.
-
-> The default installation includes the full-body squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise, the atlas and a detailed right leg model. This recording shows the Korean interface with separate wrist data loaded. The repository does not include the exercise catalog or clips.
+Movement Anatomy Lab is a 3D viewer for exploring muscles and bones during seven full-body exercises in a browser. All four movements below come with the app. The interface is in Korean.
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: no-preference)" srcset="public-docs/media/wrist.gif">
-    <img src="public-docs/media/wrist.png" width="400" alt="Right wrist held at 16° of flexion with the extensor carpi radialis longus in teal and the bold arrow pointing toward the back of the hand.">
+    <source media="(prefers-reduced-motion: no-preference)" srcset="public-docs/media/full-body.gif">
+    <img src="public-docs/media/full-body.png" width="1000" alt="From left to right, a squat, a deadlift, a bench press and a pull-up. Green handles mark where to drag.">
   </picture>
 </p>
 
-[Watch the GIF · 705 KB](public-docs/media/wrist.gif) · [Still at 16°](public-docs/media/wrist.png) · [Visual credits and licenses](#visual-credits-and-licenses)
+From left to right, **squat, deadlift, bench press and pull-up**. This montage fits one cycle of each movement into the same time span. In the app you control one exercise at a time.
 
-1. In the full-body explorer, select 오른쪽 손배뼈 (right scaphoid) in **구조 목록** (Structures). Open **오른쪽 손목 움직이기** (Move the right wrist) and select **노쪽손목굽힘근** (flexor carpi radialis).
-2. Drag the ring on the hand to **16° 굽힘** (16° of flexion). For 1° steps, focus the ring and press the Up arrow.
-3. Under **같은 자세에서 구조 바꾸기** (Switch structures in the same pose), select **긴노쪽손목폄근** (extensor carpi radialis longus). The bold arrow shows the direction the muscle assists. Neither color nor arrow size measures muscle activity or force.
-
-## Key features
-
-- **Joint controls** · Hold the right elbow or wrist at a chosen angle to inspect muscle attachments and paths. For a fingertip target, the model calculates the flexion angles of both joints.
-- **Scene restoration** · Exercise favorites reopen the frame, selection, camera view and comparison in the same browser. Manually adjusted joint angles are temporary.
-
-### Follow a structure from the atlas into an exercise
-
-| Full-body explorer | Long head of the right biceps |
-| --- | --- |
-| [![Default front view with controls for the structure list and layers](public-docs/media/atlas.png)](public-docs/media/atlas.png) | [![Close-up of the upper arm with the selected long head highlighted in teal](public-docs/media/biceps.png)](public-docs/media/biceps.png) |
-
-Search by name or select a surface on the full-body atlas. Teal marks the selected structure. If an exercise maps that structure’s ID to its model, the player keeps it selected. Where available, phase notes highlight what to observe and link to the source.
-
-### Compare two variations at the same phase
-
-With the squat clips loaded, turn on **두 조건 비교** (Compare both variations), then choose **단계 이동 → 최저점** (Jump to phase → Bottom). Both squats pause at their respective lowest positions. Select the right kneecap and use the side view to compare thigh angle and pelvic height.
-
-With compatible exercise data, choose a topic under **비교 질문** (Comparison questions) to open both conditions at the same phase. In the heel raise, **근육과 힘줄** follows the soleus and Achilles tendon during descent. **힘줄과 뼈** follows the tendon and heel bone. Elbow flexion and squats also have guided comparisons. Saving the scene keeps the question, its limitations and the adjusted view. The close-ups are for visual inspection and cannot measure attachment area or force.
-
-At the bottom, open **운동 단계 → 다른 단계의 생리 설명** (Movement phases → Physiology from other phases) to read about the descent or ascent while keeping the pose. Select **운동 장면으로 돌아가기** (Return to exercise) to see both models again.
-
-## Engineering challenges
-
-### 1. Returning to the same elbow pose from either direction
-
-Flexion and extension can run at different speeds, so frame numbers alone are a poor guide to joint angle. The [elbow model](apps/web/src/anatomy/elbowPose.ts) centers the ulna vertices and fits their rotation by least squares. The forearm and hand bones rotate around the joint axis. [Cubic Hermite interpolation](apps/web/src/anatomy/angularSamples.ts) reconstructs muscle surfaces between poses sampled at uneven angle intervals.
-
-[Tests with a synthetic clip](apps/web/src/anatomy/elbowPose.test.ts) check the angles of all 121 frames and sample coordinates on five muscle surfaces after reversing direction and returning to the same angle.
-
-### 2. Handling a fingertip target beyond reach
-
-In a side view of the palm-up right arm model, wrist flexion shortens the projected distance from the elbow to the center of the middle finger's distal phalanx. The [inverse kinematics solver](apps/web/src/anatomy/handIK.ts) uses bisection to recover wrist flexion from that distance. It then subtracts the wrist's contribution to the target direction to find elbow flexion.
-
-If the target is out of reach, the solver prioritizes direction and the viewer marks the target and modeled fingertip separately. A [browser test](apps/web/anatomy-e2e/handTarget.spec.ts) drags the target out of reach and back, checking that the elbow returns to 35° and the wrist to 13°.
-
-### 3. Matching phases across clips of different lengths
-
-The same frame number can fall on the way down in one clip and on the way up in another. The [player](apps/web/src/anatomy/motion.ts) maps progress within the current phase to the corresponding phase in the other clip. In a [synthetic example with 30 and 37 frames](apps/web/src/anatomy/motion.test.ts), the player pairs the start of phase three at indices 14 and 7, and the end at 19 and 9. Frame indices start at zero.
-
-### 4. Keeping a saved pose paired with its original explanation
-
-Changing phase boundaries or notes can change the meaning of a saved frame. [Scene restoration](apps/web/src/anatomy/motionScene.ts) checks the asset, motion and explanation versions of both clips, consulting registered archives if necessary. If no edition matches or the [archive catalog fails its hash check](apps/web/src/anatomy/motionArchive.test.ts), the app stops loading and keeps the saved scene intact.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    A["Full-body GLB · Leg JSON"] --> B["React · TypeScript"]
-    C["External exercise catalog"] --> D["Clip version · SHA-256 checks"]
-    D --> B
-    B --> E["Three.js viewer"]
-    B <--> F["Browser favorites"]
-```
-
-- **Full-body movements** · The [registration and implementation guide](public-docs/en/anatomy-authoring.md#adding-a-full-body-3d-movement) explains how to connect joint and muscle motion to the shared player. The squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise share a full-body model.
-- **Authoring** · The [Python converter](scripts/build-body-atlas.py) maps structure IDs and names to atlas surfaces. The [Blender tools](public-docs/en/anatomy-authoring.md) let authors edit attachment regions, joint frames and contact surfaces on the right leg and export poses. Each exercise requires its own deformation work.
-- **Runtime** · The web app uses Vite for builds and renders 3D scenes in the browser. A Python and FastAPI service handles optional [scene questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model).
+[Watch the 4-second GIF · 4 MB](public-docs/media/full-body.gif) · [Still image](public-docs/media/full-body.png) · [Visual credits and licenses](#visual-credits-and-licenses)
 
 ## Quick start
 
@@ -92,59 +26,55 @@ npm --prefix apps/web ci --ignore-scripts
 npm --prefix apps/web run dev
 ```
 
-The [full-body explorer](http://127.0.0.1:5173/) opens at the root URL. The existing `/anatomy` link opens the same map. Both the map and the [detailed atlas](http://127.0.0.1:5173/anatomy/atlas) work without the Python API.
+Full-body playback requires WebGL 2. You can try these movements without Python, Blender or a separate exercise catalog.
 
-If you have compatible exercise data, set `VITE_ANATOMY_STUDIES_URL` to the [catalog URL](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) when starting the server.
+1. Type **squat** on the [home screen](http://127.0.0.1:5173/) and press Enter, or [open the squat](http://127.0.0.1:5173/?motion=squat).
+2. Select **최저점** (Bottom). Open **구조 찾기** (the magnifier at the top right), search for “patella” and select **오른쪽 무릎뼈** (right kneecap). The bone turns teal and the surrounding surfaces become translucent.
+3. Drag **골반** (Pelvis) up on the left to stand. Drag empty space to rotate the view. Select **전신 맞춤** (Fit body) and press Play to watch the whole movement again.
 
-`npm --prefix apps/web run build` creates a static anatomy viewer. In `npm --prefix apps/web run preview`, the root route `/` opens the full-body explorer. The static build verifies the [bundled files](apps/web/static-files.json). Separate exercise catalogs, typed questions and API forwarding are available only on the development server above. With Playwright Chromium installed, run `npm --prefix apps/web run test:static` to check the static viewer.
-
-### Preview a filtered demo
-
-Each `npm --prefix apps/web run build:demo` creates a new `apps/web/build/demo-<id>/site` with the full-body map, original right leg and notices. It excludes calf starting poses, injury examples, default fallback images and archived editions. The adjacent `inventory.json` records file sizes and SHA-256 hashes outside the site.
-
-If you have the separate files, set `DEMO_WRIST_DIR` in the build process to the absolute path of the folder containing the source catalog. Only wrist flexion and extension, their phase images and explanations from the [pinned edition](apps/web/demoPolicy.ts) are added. These files are not in the repository. A version or checksum mismatch stops the build. Searches stay in the tab and favorites are saved in the browser.
-
-Replace `<id>` below with the value printed by the build. The test uses Playwright Chromium and a temporary loopback server. Preview at `http://127.0.0.1:5173/`.
-
-```sh
-npm --prefix apps/web run test:demo -- build/demo-<id>
-npm --prefix apps/web run preview -- --outDir build/demo-<id>/site
-```
-
-## Scope and limitations
-
-| Availability | Content and requirements |
+| Find an exercise on the home screen | Track the kneecap at the bottom of a squat |
 | --- | --- |
-| Bundled | Full-body squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise playback and direct control (WebGL 2), full-body atlas with 376 surfaces, detailed right leg with 34 surfaces, muscle depth comparisons, injury examples and heel raise phase notes |
-| Separate exercise data | The full exercise catalog covers 14 exercises across 28 conditions. Playback and comparison require clips. Direct manipulation requires compatible versions of the right [elbow](apps/web/src/anatomy/elbowPose.ts) or [wrist](apps/web/src/anatomy/wristPose.ts) clips. |
-| Platform | Korean-language web interface checked at desktop, tablet and phone screen sizes. Performance on physical tablets and phones remains unverified. |
+| [![Body map with the exercise search field and directory button](public-docs/media/home.png)](public-docs/media/home.png) | [![Right kneecap in close-up with the pelvis handle on the left](public-docs/media/knee.png)](public-docs/media/knee.png) |
 
-With compatible wrist clips loaded, choose **별도 모형에서 조작** in the wrist deviation exercise. In comparison view, the button shows the last selected condition. The flexion and extension model opens at the selected condition’s hand angle and highlights the selected structure. Carpal alignment and tendon paths differ between the two models. Choose **원래 장면으로** to return to the paused exercise.
+## Seven full-body exercises
+
+Choose **운동 찾기** (Find exercises) or search by the English name below. Drag the green handle or focus it and press the Up and Down arrows. If the handle is hidden, use the playback slider.
+
+| Exercise | Drag | Pose shortcut |
+| --- | --- | --- |
+| [Squat](public-docs/en/anatomy-guide.md#full-body-squat) | Pelvis | 최저점 (bottom) |
+| [Deadlift](public-docs/en/anatomy-guide.md#full-body-deadlift) | Bar | 선 자세 (standing) |
+| [Bench press](public-docs/en/anatomy-guide.md#full-body-bench-press) | Bar | 가슴 앞 (at chest) |
+| [Pull-up](public-docs/en/anatomy-guide.md#pull-ups-and-scapular-pull-ups) | Pelvis | 턱이 봉 위로 (chin above bar) |
+| [Scapular pull-up](public-docs/en/anatomy-guide.md#pull-ups-and-scapular-pull-ups) | Pelvis | 어깨 내리기 (shoulders down) |
+| [Hanging knee raise](public-docs/en/anatomy-guide.md#hanging-knee-and-leg-raises) | Knees | 무릎 위로 (knees up) |
+| [Hanging leg raise](public-docs/en/anatomy-guide.md#hanging-knee-and-leg-raises) | Ankles | 다리 위로 (legs up) |
+
+- **Isolate a muscle** — Select it, choose **선택만 보기** (Isolate) and move the slider. **주변 복원** restores surrounding structures.
+- **Start from a body region** — Open **더 보기 → 상세 지도 열기** (More → Detailed atlas). Choose a structure and open a related exercise. The top-left arrow returns to the atlas.
+- **Explore other views** — The app also includes [muscle depth comparisons](public-docs/en/anatomy-guide.md#detailed-atlas-and-muscle-depth), [injury examples](public-docs/en/anatomy-guide.md#injury-examples) and [calf and ankle views](public-docs/en/anatomy-guide.md#calf-and-ankle-details).
+
+## Bundled and optional content
+
+Each exercise follows a predefined path. The atlas has 376 surfaces and the detailed right leg has 34. We checked desktop, tablet and phone layouts. Performance on physical tablets and phones remains unverified.
+
+**Separate data is required** to compare two conditions, save exercise clips to favorites or control the elbow and wrist directly. You can change squat depth in the bundled viewer. [Side-by-side squats](public-docs/en/anatomy-guide.md#comparing-squat-depths) require compatible clips. The catalog of 14 exercises across 28 conditions and its clips are separate from the repository. [Connect a catalog](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) · [Wrist demo at 16°](public-docs/en/anatomy-guide.md#wrist-and-forearm)
 
 Attachments and deformation are illustrative approximations. Some surfaces may overlap or have gaps. Angles describe the model's range. The app does not measure individual range of motion, muscle activation or force. External anatomical review and validation of learning or clinical outcomes remain outstanding.
 
-## Documentation and credits
+## How the movements work
 
-[Anatomy guide](public-docs/en/anatomy-guide.md) · [Asset conversion](public-docs/en/anatomy-assets.md) · [Blender authoring](public-docs/en/anatomy-authoring.md)
+- **Playback and dragging** — The [full-body player](apps/web/src/anatomy/fullBody/FullBodyPlayer.tsx) uses one cycle position for both. When the bar passes the same height twice, the [height control](apps/web/src/anatomy/fullBody/cycle.ts) finds the time that matches the current ascent or descent.
+- **Support and equipment** — [Squats and deadlifts](apps/web/src/anatomy/fullBody/standingRig.ts) use both feet as reference points. [Hanging movements](apps/web/src/anatomy/fullBody/hanging.ts) reposition the body to keep the midpoint between the hands on the bar.
+- **Bones and muscles** — The [surface code](apps/web/src/anatomy/fullBody/bindSurface.ts) moves bones as rigid objects and changes muscle shape by blending transforms with different weights at each vertex.
 
-Run `npm --prefix apps/web test` for web unit tests and `npm --prefix apps/web run build` for a production build. Some [browser tests](public-docs/en/anatomy-guide.md#browser-tests) require separate exercise data.
+The web app uses React, TypeScript and Three.js with Vite. Optional [typed questions](public-docs/en/anatomy-guide.md#scene-questions-and-the-local-model) about catalog clips use Python, FastAPI and a local model.
 
-Run `python3 -I -B scripts/check_security.py` with Python 3.11+ to check the Git index for sensitive files and dependency lock consistency offline. To run it before each commit, first check for existing hooks, then use `git config --local core.hooksPath .githooks`. Check a web build separately with `python3 -I -B scripts/check_security.py --dist apps/web/dist`. These checks do not query vulnerability databases.
+[User guide](public-docs/en/anatomy-guide.md) · [Build and test](public-docs/en/development.md) · [Create movements and clips](public-docs/en/anatomy-authoring.md) · [Model sources and conversion](public-docs/en/anatomy-assets.md)
 
-CI runs `python3 -I -B scripts/check_security.py --python-advisories` before installation. After the index checks pass, this option uses the authenticated GitHub CLI (`gh`) to send package names and versions from the Python lock file and build requirements to GitHub. CI stops if a GitHub-reviewed advisory applies or if the lookup fails. Withdrawn advisories are excluded.
+## Visual credits and licenses
 
-Before installing web dependencies, CI checks the lockfile against [npm advisories](https://docs.npmjs.com/cli/v11/commands/npm-audit/). The command below overrides offline mode and sends package names and versions, including development, optional and peer dependencies, to the official npm registry. A `high` or `critical` finding or a failed lookup stops verification.
-
-```sh
-cd apps/web
-npm audit --package-lock-only --include=dev --include=optional --include=peer --ignore-scripts --offline=false --audit-level=high --registry=https://registry.npmjs.org
-```
-
-In addition to pushes and pull requests, [full verification](.github/workflows/verify.yml) is scheduled on the default branch every Monday at 00:27 UTC (09:27 Korea time). [GitHub scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can be delayed, and GitHub can disable schedules in public repositories after 60 days of inactivity.
-
-### Visual credits and licenses
-
-- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). We selected and converted Release 4.0 surfaces and adjusted some contours and attachments. The wrist demo uses 30 bones and five muscles from the right arm and hand. We adjusted bone positions and muscle surfaces, rebuilt parts of a tendon and animated wrist flexion and extension. The GIF and still show a crop of the app’s joint controls. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
+- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html), © The Database Center for Life Science licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). We selected and converted Release 4.0 surfaces and adjusted some contours and attachments. The full-body montage combines cropped app views of joint motion and muscle deformation, resampled to a common cycle length. The hanging exercises use additional approximate latissimus dorsi surfaces. The home and knee views are app screenshots. The wrist demo uses 30 bones and five muscles from the right arm and hand. We adjusted bone positions and muscle surfaces, rebuilt parts of a tendon and animated wrist flexion and extension. The GIF and still show a crop of the app’s joint controls. [Asset conversion and sources](public-docs/en/anatomy-assets.md)
 - The separate catalog squat uses quadriceps, common tendon and patellar ligament surfaces from [A Three-Dimensional Lower Extremity Musculoskeletal Geometry Model of An Asian Male](https://doi.org/10.22452/RD/5T6TZ7) by Jeevaraaj N Vivekanandan and Juliana Binti Usman. Universiti Malaya Research Data Repository, 2026, v1.3, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The surfaces were simplified and their contours and motion adapted to bones from another specimen.
 - We used annotations from Gauthier Kervyn’s [Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0](https://github.com/Z-Anatomy/Models-of-human-anatomy#license) to locate or check selected attachments in the two calf starting poses, heel raises, elbow flexion and the separate catalog squats. Z-Anatomy credits Kousaku Okubo’s original model as BodyParts3D - The Database Center for Life Science - [CC-BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Files obtained directly from DBCLS use CC BY 4.0 under its [official correction](https://dbarchive.biosciencedbc.jp/update_histories/181).
 - The separate trunk bending and rotation demos use simplified Z-Anatomy muscle, bone and cartilage surfaces with adjusted positions and attachments. The combined models for these two exercises are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
@@ -154,7 +84,7 @@ In the full-body explorer, open **더 보기 → 출처와 라이선스** (More 
 The project's own code has no designated public license. Third-party assets and libraries retain their respective terms.
 
 <details>
-<summary>Icon notices for the wrist demo · Lucide / Feather</summary>
+<summary>Icon notices for app screenshots · Lucide / Feather</summary>
 
 ISC License
 

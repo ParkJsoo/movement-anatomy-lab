@@ -99,3 +99,22 @@ def test_required_check_enforces_every_job_and_scope():
     for job in ("AUDIT", "TESTS", "BUILD", "ANATOMY"):
         for status in ("cancelled", "failure", "skipped", ""):
             assert not passes(**{job: status})
+
+
+def test_static_and_demo_checks_cover_both_scopes():
+    tests, build = WORKFLOW.split("\n  tests:\n")[1].split("\n  build:\n")
+    build = build.split("\n  anatomy:\n")[0]
+
+    def commands(job, scope):
+        return {
+            line.strip()
+            for step in job.split("\n      - ")
+            if f"if: needs.audit.outputs.scope == '{scope}'" in step
+            for line in step.splitlines()
+        }
+
+    assert "npm run test:static -- --desktop" in commands(tests, "full")
+    assert "npm run test:static -- --touch" in commands(build, "full")
+    assert "npm run test:demo -- build/demo-*" in commands(build, "full")
+    assert "npm run test:static -- --files-only" in commands(build, "quick")
+    assert "npm run test:demo -- build/demo-* --files-only" in commands(build, "quick")

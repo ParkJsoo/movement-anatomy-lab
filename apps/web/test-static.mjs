@@ -31,10 +31,20 @@ for (const file of [...Object.keys(reference), 'index.html', 'third-party-licens
   assert(allowed.has('/' + file), 'Incomplete static build');
 }
 
+const mode = process.argv[2];
+assert(process.argv.length <= 3 && [undefined, '--files-only', '--desktop', '--touch'].includes(mode),
+  'Expected no option, --files-only, --desktop or --touch');
+if (mode === '--files-only') {
+  console.log('Static files OK');
+  process.exit(0);
+}
+const viewports = [[1280, 900], [820, 1100], [390, 844]].filter(([width]) =>
+  !mode || (width < 1000 ? mode === '--touch' : mode === '--desktop'));
+assert(viewports.length > 0);
 const origin = 'https://viewer.invalid';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
-  for (const [width, height] of [[1280, 900], [820, 1100], [390, 844]]) {
+  for (const [width, height] of viewports) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 1000, serviceWorkers: 'block' });
     let blocked = 0;
     let failed = false;

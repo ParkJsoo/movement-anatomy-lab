@@ -49,7 +49,7 @@ CI는 설치 전에 `python3 -I -B scripts/check_security.py --python-advisories
 (cd apps/web && npm audit --package-lock-only --include=dev --include=optional --include=peer --ignore-scripts --offline=false --audit-level=high --registry=https://registry.npmjs.org)
 ```
 
-[검증 워크플로](../../.github/workflows/verify.yml)는 푸시와 풀 리퀘스트에서 설치 전 보안 검사 후 단위 테스트, 일반·제한 데모 빌드와 산출물 검사, 브라우저 검사를 병렬로 실행합니다. 3D 검사는 별도 실행 환경 네 곳에 나누고 각 환경에서 한 번에 한 테스트만 실행합니다. 필수 검사 `verify`가 결과를 종합합니다.
+[검증 워크플로](../../.github/workflows/verify.yml)는 푸시와 풀 리퀘스트에서 설치 전 보안 검사 후 단위 테스트, 일반·제한 데모 빌드와 산출물 검사, 브라우저 검사를 병렬로 실행합니다. 3D 검사는 별도 실행 환경 네 곳에 나누고 각 환경에서 한 번에 한 테스트만 실행합니다. 필수 검사 `verify`가 결과를 종합합니다. 정적 뷰어는 PC와 터치 화면 검사를 두 환경에 나눕니다. 브라우저 검사를 생략해도 일반 빌드와 제한 데모의 파일 목록과 해시를 검사합니다.
 
 브라우저 검사는 같은 저장소에서 24시간 이내 시작한 전체 푸시 검증이 성공한 경우에 한해 두 가지 상황에서 생략합니다. `main` 푸시는 커밋 해시가 일치해야 합니다. 다른 브랜치 푸시는 직전 부모 커밋에 대한 검증이 있고 변경이 공개 문서와 안내 이미지에 한정돼야 합니다. 선행 결과를 확인할 수 없거나 워크플로 전체 재실행·풀 리퀘스트·예약 실행인 경우 전체를 검사합니다.
 

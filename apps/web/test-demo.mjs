@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 import { extname, join, relative, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 
-assert(process.argv.length === 3, 'Supply a single demo build directory.');
+const filesOnly = process.argv.length === 4 && process.argv[3] === '--files-only';
+assert(process.argv.length === 3 || filesOnly, 'Supply one demo build directory and optionally --files-only.');
 const root = resolve(process.argv[2]);
 const site = join(root, 'site');
 const inventory = JSON.parse(readFileSync(join(root, 'inventory.json')));
@@ -53,6 +54,10 @@ if (wrist) {
 for (const name of files.keys()) assert(allowed.has(name) || /^\/assets\/[\w-]+-[\w-]{8}\.(js|css)$/.test(name));
 for (const name of allowed) assert(files.has(name));
 
+if (filesOnly) {
+  console.log('Demo files OK');
+  process.exit(0);
+}
 const mime = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.json':'application/json', '.jpg':'image/jpeg' };
 const pages = new Set(['/', '/anatomy', '/anatomy/studies', '/anatomy/atlas']);
 let fail, invalid = 0;

@@ -78,6 +78,13 @@ jobs:
       - name: 실제 API와 브라우저 종단 검증
         if: needs.audit.outputs.scope == 'full'
         run: bash scripts/ci_browser.sh e2e
+      - name: 정적 뷰어 PC 검증
+        if: needs.audit.outputs.scope == 'full'
+        working-directory: apps/web
+        run: |
+          npm run build
+          python3 -I -B ../../scripts/check_security.py --dist dist
+          npm run test:static -- --desktop
 
   build:
     needs: audit
@@ -100,12 +107,18 @@ jobs:
         if: needs.audit.outputs.scope == 'full'
         working-directory: apps/web
         run: ./node_modules/.bin/playwright install --with-deps chromium
-      - name: 정적 뷰어와 제한 데모의 파일 및 네트워크 경계 검증
+      - name: 정적 뷰어 터치 기기 및 제한 데모 검증
         if: needs.audit.outputs.scope == 'full'
         working-directory: apps/web
         run: |
-          npm run test:static
+          npm run test:static -- --touch
           npm run test:demo -- build/demo-*
+      - name: 브라우저 검사 재사용 시에도 두 빌드의 파일 목록과 해시 검증
+        if: needs.audit.outputs.scope == 'quick'
+        working-directory: apps/web
+        run: |
+          npm run test:static -- --files-only
+          npm run test:demo -- build/demo-* --files-only
 
   anatomy:
     needs: audit

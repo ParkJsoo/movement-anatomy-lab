@@ -23,6 +23,25 @@ The [bench press](../../apps/web/src/anatomy/fullBody/benchPress.ts) reuses the 
 
 [Hanging raises](../../apps/web/src/anatomy/fullBody/hangingRaise.ts) set the hands and arms once and animate the legs with the shared `bindLegs` function. Update `placement.rotation` and `placement.origin` together when pivoting around the bar. Return a local orientation for isolation so the player can compose it with the body rotation.
 
+## Editing muscles across exercises in Blender
+
+The [shared authoring tool](../../apps/web/author-muscles.mjs) lets you edit both latissimi dorsi and both teres major muscles for pull-ups and scapular pull-ups in one scene. The torso stays fixed, with scapulae, humeri, clavicles and ribs as guides. Each exercise applies its own weights to the same meshes and shapes. The default app and public catalog remain unchanged.
+
+From the repository root, use Node.js 22.12 or newer, dependencies installed with `npm --prefix apps/web ci`, and Blender 4.5 LTS. Set `BLENDER_BIN` to the executable path or put `blender` on your PATH. Use only trusted files you created and a fresh output directory for each run.
+
+```sh
+node apps/web/author-muscles.mjs build .local/shoulder-v1
+node apps/web/author-muscles.mjs export .local/shoulder-check .local/edited.blend
+node apps/web/author-muscles.mjs build .local/shoulder-v2 .local/edited.blend
+```
+
+1. Run the first command and open `.local/shoulder-v1/source.blend`. At 30 fps the pull-up occupies frames 1–127 (peak 64) and the scapular pull-up 128–218 (peak 173).
+2. Select a muscle and open Data Properties → Shape Keys. Choose `Edit.All` (whole cycle), `Edit.Hang`, `Edit.Mid` (both directions) or `Edit.Top`. For normalized height t the respective displacement weights are 1, 1−t, 4t(1−t) and t. Move vertices in Edit Mode. The latissimus has Trunk, Fold and Arm selection groups. Anchor groups mark reference vertices on the existing model. Use X-Ray selection to move coincident vertices on the teres major together.
+3. Preserve vertex order, faces, guides, Basis, Motion, key settings and curves. Unpin shape keys, switch to Object Mode, save as `.local/edited.blend` and run the second command.
+4. The third command transfers only the four Edit offsets onto fresh motion paths if the structure set and initial geometry match. To add a compatible movement, register its ID and module in `exercises` and check timing, peak, progress and landmarks. Current support covers bar movements that peak halfway through a cycle.
+
+Each command creates `muscles.glb` and `report.json`. Three.js reloads the GLB and checks muscle vertex playback error at every 30 fps sample (under 0.1 mm). Landmark changes over 0.1 mm or loop gaps over 0.02 mm block output. The report records mesh volume relative to the start in `volumeRange` and overlapping triangle pairs with same-side bones at five poses in `overlapPairs`. Inspect those frames to distinguish contact from penetration. These [review assets](anatomy-assets.md) retain existing overlaps and an illustrative latissimus. Attachment surfaces, tendons, force and anatomical accuracy require separate validation.
+
 ## Start
 
 This development tool records attachment regions, joint frames, and contact proxies on the 34 bundled right-leg surfaces for editing in Blender. It does not automatically generate a movement rig or reviewed clip, enable playback in the web viewer, or select a runtime engine.

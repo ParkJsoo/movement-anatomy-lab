@@ -23,6 +23,25 @@
 
 [행잉 레이즈](../../apps/web/src/anatomy/fullBody/hangingRaise.ts)는 손과 팔을 한 번 배치하고 공통 하체 변형 함수 `bindLegs`로 다리를 움직입니다. 봉을 축으로 기울 때는 `placement.rotation`과 `placement.origin`을 함께 갱신하세요. 단독 보기에는 부위의 로컬 방향을 반환하면 재생기가 몸통 회전을 합성합니다.
 
+## Blender에서 여러 운동의 근육을 함께 편집하기
+
+[공통 제작 도구](../../apps/web/author-muscles.mjs)는 풀업과 견갑 풀업의 양쪽 넓은등근(광배근)과 큰원근을 한 장면에서 편집합니다. 몸통을 고정하고 어깨뼈·위팔뼈·빗장뼈와 갈비뼈를 기준으로 표시합니다. 운동별로 같은 메시와 변형 형태를 서로 다른 가중치로 재생합니다. 기본 앱과 공개 카탈로그는 그대로 유지됩니다.
+
+저장소 루트에서 Node.js 22.12 이상, `npm --prefix apps/web ci`로 설치한 의존성, Blender 4.5 LTS를 사용합니다. 실행 파일은 `blender` 또는 환경 변수 `BLENDER_BIN`에 지정한 경로입니다. 직접 제작한 신뢰할 수 있는 원본과 매번 새 출력 폴더를 사용하세요.
+
+```sh
+node apps/web/author-muscles.mjs build .local/shoulder-v1
+node apps/web/author-muscles.mjs export .local/shoulder-check .local/edited.blend
+node apps/web/author-muscles.mjs build .local/shoulder-v2 .local/edited.blend
+```
+
+1. 첫 명령으로 만든 `.local/shoulder-v1/source.blend`를 엽니다. 30 fps에서 풀업은 1–127(최고점 64), 견갑 풀업은 128–218(최고점 173)입니다.
+2. 근육을 선택하고 데이터 속성 → 셰이프 키에서 `Edit.All`(전체), `Edit.Hang`(매달림), `Edit.Mid`(양방향 중간), `Edit.Top`(최고점) 중 하나를 고릅니다. 상승 진행률을 t로 두면 각 변위의 가중치는 1, 1−t, 4t(1−t), t입니다. 편집 모드에서 정점을 이동하세요. 광배근의 Trunk·Fold·Arm 그룹으로 영역을 고를 수 있습니다. Anchor 그룹은 기존 모형에서 비교할 표지입니다. 큰원근은 같은 위치에 정점이 여러 개 있을 수 있습니다. 투과 선택으로 겹친 점을 함께 옮기세요.
+3. 정점 순서·면·기준 뼈·Basis·Motion·키 설정과 곡선을 유지하세요. 셰이프 키 고정을 끄고 오브젝트 모드에서 `.local/edited.blend`로 다른 이름으로 저장한 뒤 두 번째 명령을 실행합니다.
+4. 세 번째 명령은 운동 경로가 바뀌어도 구조와 기본 메시가 동일하면 네 Edit 키의 변위만 새 원본으로 옮깁니다. 다른 설정은 옮기지 않습니다. 같은 구조를 쓰는 운동을 추가할 때는 도구의 `exercises`에 모듈과 ID를 등록하고 주기·최고점·진행률과 표지를 다시 검사하세요. 현재는 한 주기의 중간이 최고점인 철봉 동작을 지원합니다.
+
+각 명령은 `muscles.glb`와 `report.json`을 만듭니다. GLB를 Three.js로 다시 읽어 30 fps의 모든 표본에서 근육 정점 재생 오차를 검사합니다(0.1 mm 미만). 기준 대비 표지 변화가 0.1 mm 초과이거나 시작·끝 차이가 0.02 mm 초과이면 출력을 중단합니다. 보고서의 `volumeRange`는 시작 대비 메시 부피 범위, `overlapPairs`는 다섯 자세에서 같은 쪽 뼈와 겹치는 삼각형 쌍의 수입니다. 부착부 접촉과 관통을 구분하려면 해당 프레임을 직접 확인하세요. 기존 겹침과 근사 광배근이 포함된 [검수용 자료](anatomy-assets.md)입니다. 실제 부착면·힘줄·근력·해부학적 정확성은 별도 검증이 필요합니다.
+
 ## 시작
 
 이 도구는 배포된 오른쪽 하지 34개 표면에 부착영역·관절 좌표계·접촉 근사면을 기록하고 Blender에서 편집하는 개발용 도구입니다. 운동 리그나 검수된 클립을 자동 생성하지 않습니다. 웹 뷰어의 운동 재생을 활성화하지 않으며 실행 엔진을 결정하지 않습니다.

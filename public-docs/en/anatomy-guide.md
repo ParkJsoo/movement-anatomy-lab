@@ -80,6 +80,8 @@ Search for “벤치프레스” or “bench press” to open the [flat barbell 
 
 Search for “턱걸이” or “pull-up” to open the [pull-up](http://127.0.0.1:5173/?motion=pull-up). Drag the handle at the pelvis up to lift the body with both hands on the fixed bar. In a [scapular pull-up](http://127.0.0.1:5173/?motion=scapular-pull-up), the shoulders move through a short range with straight elbows.
 
+In **구조 찾기** (Find structures), select one scapula (어깨뼈) and scrub the motion from a rear view. As the body rises, the lower tip of the scapula moves toward the midline of the back. Select the humerus (위팔뼈) on the same side to see its elbow end descend alongside the torso. The joint paths are illustrative fits to this model.
+
 Use **구조 찾기** to select 광배근 (latissimus dorsi), 등세모근 (trapezius) or 위팔두갈래근 (biceps brachii). The bar hides when following a structure. Choose **전신 맞춤** to return. Both latissimus surfaces are illustrations created for these movements and are absent from the base atlas. Local gaps and overlaps may occur. The model does not calculate activation or force.
 
 ### Hanging knee and leg raises

@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Triangle, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { axis, center } from './barGrip';
 import { pullArms } from './pullArms';
@@ -35,6 +35,49 @@ it.each([false,true])('어깨부터 양손까지 이어지고 매달린 자세�
       expect(grip.distanceTo(bar.clone().setX(.345*sign))).toBeLessThan(1e-9);
       expect(atSide(axis,sign).transformDirection(hand).x).toBeCloseTo(-sign,9);
       for (const bone of [upper,ulna,radius,hand,scapula,clavicle]) expect(bone.determinant()).toBeCloseTo(1,9);
+    }
+  }
+});
+
+it('풀업 상승이 끝날 때까지 몸통 기준 위팔 축이 다시 들리지 않는다',()=>{
+  const axis = new Vector3(.211,1.0395,.0765).sub(shoulder);
+  for (const side of ['left','right'] as const) {
+    const direction = atSide(axis,side==='left' ? 1 : -1);
+    let previous = Infinity;
+    for (let i=0;i<=200;i++) {
+      const y = direction.clone().transformDirection(pullArms(i/200)[side].upper).y;
+      expect(y).toBeLessThan(previous);
+      previous = y;
+    }
+  }
+});
+
+it('매달림에서 어깨뼈 아래끝이 갈비뼈에서 멀리 뜨지 않는다',async()=>{
+  const meshes = await atlasMeshes();
+  const tri = new Triangle(), nearest = new Vector3();
+  for (const side of ['left','right'] as const) {
+    const bones = meshes.filter(m=>m.userData.side===side);
+    const blade = bones.find(m=>m.userData.label==='어깨뼈')!.geometry.getAttribute('position');
+    const ribs = bones.filter(m=>m.userData.label.startsWith('갈비뼈'));
+    expect(ribs).toHaveLength(12);
+    // Track the same atlas vertex throughout. These bounds describe this
+    // mesh fit, not clinical reference values for the inferior angle.
+    let low = 0;
+    for (let i=1;i<blade.count;i++) if (blade.getY(i)<blade.getY(low)) low=i;
+    for (const straight of [false,true]) for (const t of [0,.25,.5,.75,1]) {
+      const tip = new Vector3().fromBufferAttribute(blade,low).applyMatrix4(pullArms(t,straight)[side].scapula);
+      let gap = Infinity;
+      for (const {geometry} of ribs) {
+        const p = geometry.getAttribute('position'), faces = geometry.index!;
+        for (let i=0;i<faces.count;i+=3) {
+          tri.a.fromBufferAttribute(p,faces.getX(i));
+          tri.b.fromBufferAttribute(p,faces.getX(i+1));
+          tri.c.fromBufferAttribute(p,faces.getX(i+2));
+          gap = Math.min(gap,tri.closestPointToPoint(tip,nearest).distanceTo(tip));
+        }
+      }
+      expect(gap).toBeGreaterThan(.005);
+      expect(gap).toBeLessThan(.03);
     }
   }
 });

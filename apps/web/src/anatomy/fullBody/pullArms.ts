@@ -20,18 +20,25 @@ export function pullArms(progress:number,straight=false) {
   const bend = straight ? 0 : t*(1+.75*(1-t));
   // A straight-arm pull lowers the shoulder girdle without drawing the
   // elbows down beside the trunk. Both paths start in the same hang.
-  const elevation = straight ? 14*(1-.8*t) : 14*(1-bend);
-  const upward = straight ? 10-2*t : 10*(1-bend);
-  const clavicle = pivot(sternum,new Matrix4().makeRotationZ(elevation*rad));
-  // Tilt the lower tip towards the outer ribs only as the blade rises.
-  const tilt = -4*rad*((upward+elevation)/24)**3;
-  const blade = new Matrix4().makeRotationZ(upward*rad).multiply(new Matrix4().makeRotationX(tilt));
+  const elevation = straight ? 14-12.5*t : 14*(1-bend);
+  // Let the clavicle lower first, then unwind the blade around the
+  // acromion as the elbows approach the trunk.
+  const upward = straight ? 4*(1-.2*t) : (4+8*bend)*(1-bend);
+  const clavicle = pivot(sternum,new Matrix4().makeRotationZ(elevation*rad)
+    .multiply(new Matrix4().makeRotationY(2*rad*elevation/14)));
+  // Atlas fit around the acromion. Turn the medial border clear of the
+  // ribs as the inferior angle tilts towards them in the overhead hang.
+  const overhead = straight ? 1-.55*t : 1-bend;
+  const blade = new Matrix4().makeRotationZ(upward*rad)
+    .multiply(new Matrix4().makeRotationY(-4*rad*overhead))
+    .multiply(new Matrix4().makeRotationX(-8*rad*overhead**3));
   const scapula = clavicle.clone().multiply(pivot(acromion,blade));
   const socket = shoulder.clone().applyMatrix4(scapula);
 
-  // The model moves behind a stationary bar. Leave room for the face to
-  // pass behind the shaft as the elbows approach the ribs.
-  const turn = (131+29*bend-16*bend**10)*rad;
+  // Ease forearm rotation earlier so the fixed grip doesn't draw the
+  // upper arm back up just before the chin clears the bar.
+  const turn = (131+29*bend-16*bend**6)*rad;
+  // Move behind the fixed shaft to leave clearance for the face.
   const z = .120+.115*(1-Math.cos(bend*Math.PI))/2;
   const arms = armChain(fit,socket,130*rad*bend,turn,{z});
   const left:PullArm = {...arms.left,clavicle,scapula};

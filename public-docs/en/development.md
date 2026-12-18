@@ -49,7 +49,11 @@ Before installing web dependencies, CI checks the lockfile against [npm advisori
 (cd apps/web && npm audit --package-lock-only --include=dev --include=optional --include=peer --ignore-scripts --offline=false --audit-level=high --registry=https://registry.npmjs.org)
 ```
 
-In addition to pushes and pull requests, [full verification](../../.github/workflows/verify.yml) is scheduled on the default branch every Monday at 00:27 UTC (09:27 Korea time). [GitHub scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can be delayed, and GitHub can disable schedules in public repositories after 60 days of inactivity.
+[CI](../../.github/workflows/verify.yml) checks security before installation on pushes and pull requests, then runs unit tests, regular and restricted demo builds with output checks, and browser tests in parallel. Four separate runners share the 3D suite, each running one test at a time. The required `verify` check aggregates their results.
+
+CI skips browser tests only when a successful full push run started in the same repository within the past 24 hours. A push to `main` must match that exact commit. On other branches the run must cover the first parent, and changes must be limited to public documentation and guide images. Missing evidence, full workflow reruns, pull requests, and scheduled runs trigger the full suite.
+
+Full verification is also scheduled on the default branch every Monday at 00:27 UTC (09:27 Korea time). [GitHub scheduled runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) can be delayed, and GitHub can disable schedules in public repositories after 60 days of inactivity.
 
 ## Browser tests
 

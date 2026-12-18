@@ -9,71 +9,142 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright
 jobs:
-  verify:
+  audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: 설치 전 추적 파일·잠금 파일 및 Python 보안 권고 검사
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -I -B scripts/check_security.py --python-advisories
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: requirements.lock
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-          cache: npm
+          # 설치하지 않는 audit가 새 잠금 파일의 캐시를 먼저 저장하지 않게 한다.
+          package-manager-cache: false
+          cache: ${{ github.job != 'audit' && 'npm' || '' }}
           cache-dependency-path: apps/web/package-lock.json
       - name: 설치 전 npm 보안 권고 검사
         working-directory: apps/web
         run: npm audit --package-lock-only --include=dev --include=optional --include=peer --ignore-scripts --offline=false --audit-level=high --registry=https://registry.npmjs.org
-      - run: python -m venv .venv
-      - run: .venv/bin/python -m pip install --no-deps -r requirements.lock
-      - run: .venv/bin/python -m pip check
+      - id: scope
+        name: 브라우저 검증 범위 결정
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B scripts/ci_scope.py
+
+  tests:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - *node
+      - &venv
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --no-deps -r requirements.lock
+          .venv/bin/python -m pip check
       - run: .venv/bin/python -m pytest
-      - run: npm ci --ignore-scripts --no-audit
+      - &web
+        run: npm ci --ignore-scripts --no-audit
         working-directory: apps/web
       - run: npm test
         working-directory: apps/web
+      - name: 브라우저 설치
+        if: needs.audit.outputs.scope == 'full'
+        working-directory: apps/web
+        run: ./node_modules/.bin/playwright install --with-deps chromium webkit firefox
+      - name: 실제 API와 브라우저 종단 검증
+        if: needs.audit.outputs.scope == 'full'
+        run: bash scripts/ci_browser.sh e2e
+
+  build:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *node
+      - *web
       - run: npm run build
         working-directory: apps/web
       - name: 빌드 파일 검사
-        run: python -I -B scripts/check_security.py --dist apps/web/dist
-      - run: ./node_modules/.bin/playwright install --with-deps chromium webkit firefox
+        run: python3 -I -B scripts/check_security.py --dist apps/web/dist
+      - run: npm run build:demo
         working-directory: apps/web
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright
-      - name: 정적 뷰어의 파일과 네트워크 경계 검증
+      - name: 제한 데모 파일 검사
+        run: python3 -I -B scripts/check_security.py --dist apps/web/build/demo-*/site
+      - &chromium
+        name: Chromium 설치
+        if: needs.audit.outputs.scope == 'full'
+        working-directory: apps/web
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: 정적 뷰어와 제한 데모의 파일 및 네트워크 경계 검증
+        if: needs.audit.outputs.scope == 'full'
+        working-directory: apps/web
         run: |
           npm run test:static
-          npm run build:demo
-          python -I -B ../../scripts/check_security.py --dist build/demo-*/site
           npm run test:demo -- build/demo-*
-        working-directory: apps/web
+
+  anatomy:
+    needs: audit
+    if: needs.audit.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - *checkout
+      - *python
+      - *node
+      - *venv
+      - *web
+      - *chromium
+      - name: 3D 해부학 검증
+        run: bash scripts/ci_browser.sh anatomy "${{ matrix.shard }}/${{ strategy.job-total }}"
+
+  # main의 필수 검사 이름을 유지하고 예기치 않은 생략도 실패로 처리한다.
+  verify:
+    if: always()
+    needs: [audit, tests, build, anatomy]
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: 필수 검사 결과 확인
         env:
-          PLAYWRIGHT_BROWSERS_PATH: .cache/ms-playwright
-      - name: 실제 API와 브라우저 종단 검증
-        shell: bash
+          SCOPE: ${{ needs.audit.outputs.scope }}
+          AUDIT: ${{ needs.audit.result }}
+          TESTS: ${{ needs.tests.result }}
+          BUILD: ${{ needs.build.result }}
+          ANATOMY: ${{ needs.anatomy.result }}
         run: |
-          umask 077
-          .venv/bin/python -m uvicorn services.api.app:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers > /tmp/anatomy-api.log 2>&1 &
-          api_pid=$!
-          npm --prefix apps/web run dev > /tmp/anatomy-web.log 2>&1 &
-          web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
-          for attempt in {1..30}; do
-            if curl -fsS http://127.0.0.1:8001/health > /dev/null && curl -fsS http://127.0.0.1:5173 > /dev/null; then break; fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:8001/health > /dev/null
-          curl -fsS http://127.0.0.1:5173 > /dev/null
-          cd apps/web
-          PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:e2e
-          PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright npm run test:anatomy
+          echo "scope=$SCOPE audit=$AUDIT tests=$TESTS build=$BUILD anatomy=$ANATOMY"
+          [[ "$AUDIT" == success && "$TESTS" == success && "$BUILD" == success ]] || exit 1
+          case "$SCOPE/$ANATOMY" in
+            full/success|quick/skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac

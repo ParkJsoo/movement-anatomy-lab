@@ -264,6 +264,8 @@ python3 -m venv .venv
 
 The optional `POST /v1/anatomy/questions` endpoint looks up explanations for the current study. Start the API with `ANATOMY_CATALOG` set to the absolute path of a local copy of the same catalog served to the web app. Install Ollama and [Qwen3 4B](https://ollama.com/library/qwen3:4b) on the same machine. The model digest must match the one in the [server code](../../services/api/scene_questions.py). `ANATOMY_OLLAMA_PORT` defaults to 11434. The endpoint returns 503 when unconfigured or unable to verify the model. The question and scene context are used for local inference. Bind the server to localhost and omit personal information.
 
+To compare classifiers, set `ANATOMY_SCENE_ROUTING=topic` only when starting the API. In this experimental mode the model selects one topic and the server resolves the target and phase. It may restrict a general question or match a request for individual advice to an unrelated explanation. Restart the API without this variable to return to the default mode.
+
 Replace the file path and URL with the local and served copies of the same catalog. Run the two commands in separate terminals from the repository root.
 
 ```sh

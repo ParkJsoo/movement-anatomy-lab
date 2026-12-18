@@ -24,7 +24,6 @@ export function pulling(straight:boolean):MotionDefinition {
   return {
     ...playback(straight),
     comparison:{id:straight?'pull-up':'scapular-pull-up',...playback(!straight)},
-    priority:['넓은등근','어깨뼈','위팔뼈'],
     initialFocus:()=>({
       center:[0,1040,0],span:2540,
       camera:{position:[1650,1170,-3150],target:[0,1040,0],zoom:1},

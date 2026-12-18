@@ -5,10 +5,11 @@ import { JointEntry, elbowSelection } from './ElbowEntry';
 import { supportsElbow } from './elbowPose';
 import { useEffect, useRef, useState } from 'react';
 import { BODY_GROUPS, type BodyAreaId } from './bodyAreas';
-import { atlasPath, type Surface } from './atlas';
-import { findSurfaces, indexSurfaces } from './atlasSearch';
+import { surfaceIndex, structureRank } from './motionStructures';
+import { atlasPath } from './atlas';
+import { findSurfaces } from './atlasSearch';
 import { previousVisit, rememberVisit, studiesFor } from './structureLinks';
-import { motions, motionTerms, motionUrl, searchBoneViews, studyUrl } from './motions';
+import { motions, motionTerms, motionUrl, searchStructures, studyUrl } from './motions';
 import { conditions } from './conditions';
 import { loadPreview, type Study } from './motion';
 import { ArrowLeft, Search, ChevronRight, Play, Scale, Layers, PersonStanding, X } from 'lucide-react';
@@ -32,9 +33,6 @@ function initialQuery() {
   }
   return params.get('q') ?? '';
 }
-
-declare const __ATLAS_NAMES__: Omit<Surface, 'fit'>[];
-const surfaceIndex = indexSurfaces(__ATLAS_NAMES__);
 
 const topicAliases = new Map([
   ['slap','슬랩'], ['carpal','수근관증후군'], ['mallet','망치손가락'],
@@ -109,13 +107,17 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
   const surfaces = term ? findSurfaces(surfaceIndex,query).map(({item})=>item) : [];
   const linked = new Set(surfaces.flatMap(item=>studiesFor(studies,item.id).map(match=>match.study)));
   const all = exerciseList(studies,motions);
-  const views = searchBoneViews(query);
-  const viewOnly = views.length>0 && !surfaces.length && !regions.length;
+  const views = searchStructures(query);
+  const viewOnly = views.some(row=>row.sceneOnly) && !surfaces.length && !regions.length;
   const exercises = all.filter(({id,label,study,areas,full})=>jointQuery
     ? study && ((jointQuery[1]!=='손목' && supportsElbow(study)) || (jointQuery[1]!=='팔꿈치' && supportsWrist(study)))
     : !term || matches(label,id,aliases.get(id) ?? '') ||
       (study && (linked.has(study) || matches(study.label,study.region,...study.clips.map(c=>c.label)))) ||
       (full && (views.some(view=>view.id===id) || matches(...motionTerms(full)))) || regions.some(a=>areas.includes(a.id)));
+  if (views.length) {
+    const rank = new Map(views.map((row,i)=>[row.id,i]));
+    exercises.sort((a,b)=>(rank.get(a.id) ?? views.length)-(rank.get(b.id) ?? views.length));
+  }
   const allInjuries = !__DEMO__ && ['부상','증상','부상과증상'].includes(term);
   const injuries = term ? conditions.filter(c=>allInjuries || matches(c.title,c.location,c.overlay,topicAliases.get(c.id) ?? '') ||
     regions.some(a=>a.id===c.area)) : [];
@@ -126,8 +128,8 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
   const options = regions.length ? regions : related;
   const active = options.find(a=>a.id===region) ?? options.find(a=>a.label.split('·').includes(term)) ??
     options.find(a=>a.id===surfaces[0]?.area) ?? options.find(a=>a.id==='knee') ?? options[0];
-  const groups = viewOnly && exercises.length===views.length
-    ? [{name:'이 근육을 볼 수 있는 운동',rows:exercises}]
+  const groups = views.length>0 && exercises.length===views.length
+    ? [{name:viewOnly?'이 근육을 볼 수 있는 운동':'이 구조를 볼 수 있는 운동',rows:exercises}]
     : categories.map(name=>({name,rows:exercises.filter(row=>category(row)===name)}))
     .filter(group=>group.rows.length);
   // Full-body is a filter across regions, not an extra shelf in the unfiltered list.
@@ -135,14 +137,17 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
   const filters = fullRows.length && fullRows.length<exercises.length
     ? [{name:'전신 3D',rows:fullRows},...groups] : groups;
   const current = filters.find(g=>g.name===filter);
-  const rows = byExercise || viewOnly ? current?.rows ?? exercises : active && !allInjuries ? all.filter(row=>row.areas.includes(active.id)) : [];
-  const candidates = availableJoints(rows.flatMap(row=>row.study ?? []));
-  const elbow = jointTerm==='손목' ? undefined : candidates.elbow;
-  const wrist = jointTerm==='팔꿈치' ? undefined : candidates.wrist;
+
   const autoSelected = !regions.length && surfaces.find(item=>item.area===active?.id);
   const chosen = inspection?.id ?? (autoSelected ? autoSelected.id : undefined);
   const ids = !byExercise && chosen ? [chosen] : surfaces.map(item=>item.id);
   const selected = !byExercise && chosen ? surfaceIndex.find(row=>row.item.id===chosen)?.item : undefined;
+  const rows = byExercise || viewOnly ? current?.rows ?? exercises :
+    active && !allInjuries ? all.filter(row=>row.areas.includes(active.id) ||
+      (selected && row.full && structureRank(row.full,selected)>=0)) : [];
+  const candidates = availableJoints(rows.flatMap(row=>row.study ?? []));
+  const elbow = jointTerm==='손목' ? undefined : candidates.elbow;
+  const wrist = jointTerm==='팔꿈치' ? undefined : candidates.wrist;
   const left = selected ? selected.side==='left' : /^(?:왼쪽|왼|좌측|left)/.test(term);
   const part = (selected || !namedJoint) && elbow ? elbowSelection(elbow,ids) : undefined;
   const handPart = (selected || !namedJoint) && wrist ? wristSelection(wrist,ids) : undefined;
@@ -230,7 +235,7 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
         {filters.map(g=><button key={g.name} aria-pressed={current===g} onClick={()=>setFilter(g.name)}>
           {g.name} <span>{g.rows.length}</span></button>)}
       </nav>}
-      {!(rows.length || injuries.length) && (active ?
+      {!rows.length && (!injuries.length || regions.length>0) && (active ?
         <div className="directory-empty" role="status">
           <p>이 검색어에 연결된 운동이 없어요.</p>
           <button onClick={()=>setMode(false)}>{active.label} 3D로 보기</button>
@@ -238,6 +243,8 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
       {(current ? [current] : groups).map(g=><section key={g.name} className="exercise-group" aria-label={g.name}>
         <h2>{g.name} <small>{g.rows.length}</small></h2>{list(g.rows)}
       </section>)}
+      {!!rows.length && views.length>0 && !viewOnly && active && surfaces.length>0 &&
+        <button className="structure-area" onClick={()=>setMode(false)}>{active.label} 3D로 보기</button>}
       {!!injuries.length && <section className="injury-results"><h2>부상과 증상</h2>
         {injuryLinks(injuries)}
       </section>}

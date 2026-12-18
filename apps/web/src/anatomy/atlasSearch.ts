@@ -43,6 +43,9 @@ export function alternativeName(label: string) {
   return name === label ? '' : name;
 }
 
+export const quadriceps = ['넙다리곧은근','가쪽넓은근','안쪽넓은근','중간넓은근'];
+export const hamstrings = ['넙다리두갈래근','반힘줄근','반막근'];
+
 const synonyms = new Map(Object.entries({
   '자쪽손목폄근(일부)': '척측수근신근', '긴엄지굽힘근(발)': '장무지굴근',
   고리뼈: '목뼈1|경추1|C1', 중쇠뼈: '목뼈2|경추2|C2', 아킬레스건: 'Achilles tendon|종골건',
@@ -58,6 +61,13 @@ export function indexSurfaces<T extends Omit<Surface, 'fit'>>(items: T[]) {
     const alternative = alternativeName(item.label);
     const names = [item.label, alternative, item.en, item.en.replace(/\b(left|right) /, ''),
       ...(synonyms.get(item.label)?.split('|') ?? [])];
+    const root = item.label.split(' ')[0];
+    if (quadriceps.includes(root))
+      names.push('대퇴사두근','넙다리네갈래근','quadriceps');
+    if (hamstrings.includes(root))
+      names.push('햄스트링','hamstrings');
+    if (root==='넓은등근') names.push('lats');
+    if (item.label!==root) names.push(root,alternativeName(root));
     if (item.layer === 'disc') names.push(item.label.split(' ')[1], '디스크');
     const aliases = /^([^()]+)\(([^()]+)\)$/.exec(item.label);
     if (aliases) names.push(aliases[1], aliases[2]);

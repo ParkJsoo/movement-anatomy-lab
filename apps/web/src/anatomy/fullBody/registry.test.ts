@@ -38,6 +38,14 @@ it.each(motions)('$id 등록 정보, 조작 범위와 실제 모델의 반복 �
   const unit = (n:number)=>n>=0 && n<=1;
   if (def.cue) expect(unit(def.cue.phase)).toBe(true);
   const {meshes} = await atlas(def);
+  expect(entry.structures.length).toBeGreaterThan(0);
+  expect(new Set(entry.structures).size).toBe(entry.structures.length);
+  const roots = new Set(meshes.map(mesh=>mesh.userData.label.split(' ')[0]));
+  for (const name of entry.structures) expect(roots.has(name),name).toBe(true);
+  for (const {id,...metadata} of entry.additionalStructures ?? [])
+    expect(meshes.find(mesh=>mesh.name===id)?.userData).toMatchObject(metadata);
+  for (const id of entry.boneView?.muscles ?? [])
+    expect(meshes.some(mesh=>mesh.name===id && mesh.userData.layer==='muscle'),id).toBe(true);
   const rig = def.bind(meshes);
   rig.apply(0);
   const start = meshes.map(m=>({matrix:m.matrix.clone(),vertices:m.geometry.getAttribute('position').array.slice()}));

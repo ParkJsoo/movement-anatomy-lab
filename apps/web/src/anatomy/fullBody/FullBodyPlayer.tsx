@@ -5,6 +5,7 @@ import { AtlasView } from '../AtlasView';
 import { cameFrom, cameFromDirectory } from '../structureLinks';
 import { atlasPath, displayName, type Surface } from '../atlas';
 import { findSurfaces, indexSurfaces } from '../atlasSearch';
+import { observation, structureRank } from '../motionStructures';
 import { motions, studyUrl } from '../motions';
 import { MotionHandle } from './MotionHandle';
 import type { MotionDefinition, MotionEntry } from './types';
@@ -43,13 +44,14 @@ export default function FullBodyPlayer(props:Props) {
 }
 
 function Session({motion,definition}:Props) {
-  const {initialFocus,comparison,priority} = definition;
+  const {initialFocus,comparison} = definition;
   const [alternate,setAlternate] = useState(false);
   const pair = useMemo(()=>comparison
     ? motions.filter(m=>m.id===motion.id || m.id===comparison.id) : [],[motion.id,comparison]);
   const active = alternate && comparison ? comparison : definition;
   const {control,cue} = active;
-  const {label,id,boneView} = alternate ? pair.find(m=>m.id!==motion.id) ?? motion : motion;
+  const current = alternate ? pair.find(m=>m.id!==motion.id) ?? motion : motion;
+  const {label,id,boneView} = current;
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
   const ready = status==='ready';
   const player = useMotionPlayback(ready,active.durationMs);
@@ -69,10 +71,13 @@ function Session({motion,definition}:Props) {
     const params = new URLSearchParams(location.search);
     const ids = params.getAll('structure'), views = params.getAll('view');
     return {
-      structure:ids.length===1 ? ids[0] : null,
+      params,structure:ids.length===1 ? ids[0] : null,
       bones:!ids.length && views.length===1 && views[0]===boneView?.id,
     };
   });
+  const [observing,setObserving] = useState(entry.params.has('observe'));
+  const observed = useMemo(()=>observing ? observation(motion,entry.params,items,pair) : undefined,
+    [observing,motion,entry,items,pair]);
   const pendingEntry = useRef(entry.structure);
   const [explored,setExplored] = useState(false);
   const [chosen,setChosen] = useState<string|null>(null);
@@ -91,17 +96,17 @@ function Session({motion,definition}:Props) {
   const picked = useRef<HTMLDivElement>(null);
   const index = useMemo(()=>{
     const rows = indexSurfaces(items);
-    if (!priority) return rows;
     const rank = (item:Surface)=>{
-      const i = priority.indexOf(item.label);
-      return i<0 ? priority.length*2 : i*2+Number(item.side==='right');
+      const i = structureRank(current,item);
+      return i<0 ? current.structures.length*2 : i*2+Number(item.side==='right');
     };
     return rows.sort((a,b)=>rank(a.item)-rank(b.item));
-  },[items,priority]);
+  },[items,current]);
   const results = useMemo(()=>query.trim()?findSurfaces(index,query):index,[index,query]);
   const selected = items.find(s=>s.id===chosen);
   const available = useMemo(()=>hasBonesAndMuscles(items,boneView),[boneView,items]);
   const highlighted = available && previous ? boneView?.muscles : undefined;
+  const group = highlighted ? undefined : observed;
   const surfaces = useMemo(()=>{
     const visible = new Set<string>(), faded:string[]=[];
     for (const s of items) {
@@ -110,12 +115,17 @@ function Session({motion,definition}:Props) {
         if (s.layer==='bone' || highlighted.includes(s.id)) visible.add(s.id);
         continue;
       }
+      if (group) {
+        visible.add(s.id);
+        if (!group.ids.includes(s.id)) faded.push(s.id);
+        continue;
+      }
       const outside = s.layer==='muscle' && s.id!==chosen;
       if (!outside || opacity>0) visible.add(s.id);
       if ((outside && opacity<1) || (reveal && s.id!==chosen)) faded.push(s.id);
     }
     return {visible,display:{hidden:[],faded}};
-  },[items,chosen,opacity,solo,reveal,highlighted]);
+  },[items,chosen,opacity,solo,reveal,highlighted,group]);
 
   function toggleBones() {
     // Keep the transport and free camera independent of the temporary view.
@@ -146,7 +156,10 @@ function Session({motion,definition}:Props) {
     player.pause();
     if (!closeUp && follow===item.id) return;
     const inView = highlighted && (item.layer==='bone' || highlighted.includes(item.id));
-    if (!inView) setPrevious(undefined);
+    if (!inView) {
+      setObserving(false);
+      setPrevious(undefined);
+    }
     setSolo(false);
     setReveal(closeUp && !inView);
     setExplored(true);
@@ -167,6 +180,7 @@ function Session({motion,definition}:Props) {
     setSolo(!solo);
   }
   function hideMuscles() {
+    setObserving(false);
     pendingEntry.current = null;
     setPrevious(undefined);
     setReveal(false);
@@ -182,7 +196,7 @@ function Session({motion,definition}:Props) {
   const [returnLabel] = useState(()=>{
     if (cameFromDirectory()) return '목록';
     if (cameFrom(atlasPath)) return '상세 지도';
-    if (entry.bones && (cameFrom('') || cameFrom('/anatomy')) &&
+    if ((entry.bones || entry.structure || entry.params.has('observe')) && (cameFrom('') || cameFrom('/anatomy')) &&
         !new URL(document.referrer).searchParams.has('motion')) return '검색';
     return null;
   });
@@ -240,7 +254,7 @@ function Session({motion,definition}:Props) {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        motion={{definition,label,alternate,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal,solo,highlighted}}/>
+        motion={{definition,label,alternate,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
       {ready && <>
         {control && <MotionHandle key={id} control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
         <div className="fb-actions" ref={actions}>
@@ -254,6 +268,10 @@ function Session({motion,definition}:Props) {
     </div>
     {status==='failed' && fallback}
     {ready && <div className="fb-console">
+      {group && <div className="fb-picked" ref={picked}>
+        <strong>{group.label} · {group.ids.length}개</strong>
+        <button onClick={()=>setObserving(false)}>강조 해제<X size={16}/></button>
+      </div>}
       {selected && <div className="fb-picked" ref={picked}>
         <strong>{displayName(selected)}</strong>
         <button onClick={()=>follow ? resetView():setFollow(selected.id)}>{follow?'전신':'따라가기'}</button>
@@ -285,9 +303,9 @@ function Session({motion,definition}:Props) {
       {panel==='표시층' && <>
         {highlighted && <button onClick={()=>{toggleBones();sheet.current?.close();}}>이전 보기로 돌아가기</button>}
         <label>근육 불투명도<input type="range" min="0" max="100" value={highlighted?0:Math.round(opacity*100)}
-          onChange={e=>{setPrevious(undefined);setReveal(false);setSolo(false);setOpacity(e.currentTarget.valueAsNumber/100);}}/></label>
+          onChange={e=>{setObserving(false);setPrevious(undefined);setReveal(false);setSolo(false);setOpacity(e.currentTarget.valueAsNumber/100);}}/></label>
         <button onClick={hideMuscles}>근육 숨기기</button>
-        <button onClick={()=>{setPrevious(undefined);setReveal(false);setOpacity(1);setSolo(false);sheet.current?.close();}}>모두 표시</button>
+        <button onClick={()=>{setObserving(false);setPrevious(undefined);setReveal(false);setOpacity(1);setSolo(false);sheet.current?.close();}}>모두 표시</button>
         <p>{highlighted?'불투명도를 바꾸면 광배근과 뼈 보기가 끝납니다.':'불투명도를 조절하면 선택한 근육은 그대로 보입니다. 근육 숨기기는 선택한 근육도 숨깁니다.'}</p>
       </>}
       {panel==='모형 정보' && <>

@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { searchStructures } from './motions';
 import { Search } from 'lucide-react';
 import { displayName, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
 
-export function AtlasSearchInput({ items, pick, query, setQuery }: {
+export function AtlasSearchInput({ items, pick, query, setQuery, leave }: {
+  leave?:()=>void;
   items: Surface[]; pick: (item: Surface) => void; query: string; setQuery: (text: string) => void;
 }) {
   const id = useId();
@@ -13,7 +15,8 @@ export function AtlasSearchInput({ items, pick, query, setQuery }: {
   const [active, setActive] = useState(0);
   const index = useMemo(() => indexSurfaces(items), [items]);
   const matches = useMemo(() => findSurfaces(index, query), [index, query]);
-  const expanded = open && !!query.trim();
+  const links = useMemo(()=>matches.length ? [] : searchStructures(query),[query,matches]);
+  const expanded = !links.length && open && !!query.trim();
   const current = matches[active] ? active : 0;
 
   useEffect(() => {
@@ -62,5 +65,9 @@ export function AtlasSearchInput({ items, pick, query, setQuery }: {
         </li>)}
       </ul>
     </div>}
+    {links.length>0 && <section className="atlas-motions">
+      <h2>운동에서 보기</h2>
+      <div>{links.map(row=><a key={row.id} href={row.href} onClick={leave}>{row.label} · {row.detail}</a>)}</div>
+    </section>}
   </div>;
 }

@@ -31,7 +31,7 @@ const definition:MotionDefinition = {
   info:[],cue:{phase:.3,label:'팔 펴기'},bind:()=>({apply:vi.fn()}),
 };
 const entry:MotionEntry = {
-  id:'test-arm',label:'팔 동작',terms:[],areas:['elbow'],load:async()=>({default:definition}),
+  id:'test-arm',structures:[],label:'팔 동작',terms:[],areas:['elbow'],load:async()=>({default:definition}),
 };
 
 it('고리가 없는 전신 운동도 대표 지점과 재생 막대를 사용하고 운동을 바꾸면 상태가 초기화된다',()=>{

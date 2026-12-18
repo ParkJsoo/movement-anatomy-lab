@@ -48,3 +48,49 @@ test('광배근 검색에서 두 풀업의 뼈 보기를 열고 검색으로 돌
   await expect(search).toHaveValue('넓은등근');
   await expect(page.getByRole('link',{name:'전신 풀업 광배근과 뼈 보기'})).toBeVisible();
 });
+
+test('운동 검색은 양쪽을 함께 보여 주고 부위와 쪽까지 지정하면 그 구조만 따라간다',async ({page})=>{
+  test.slow();
+  const button = (name:string)=>page.getByRole('button',{name,exact:true});
+  const search = page.getByRole('searchbox');
+  await page.goto('/');
+  await search.fill('대흉근');
+  await page.getByRole('link',{name:'벤치프레스 큰가슴근'}).click();
+  await expect(page.locator('.fb-picked')).toContainText('큰가슴근 · 6개',{timeout:20000});
+  await button('가슴 앞').click();
+  await button('강조 해제').click();
+  await expect(page.getByRole('slider')).toHaveValue('500');
+  await button('검색으로 돌아가기').click();
+  await expect(search).toHaveValue('대흉근',{timeout:20000});
+  await page.getByRole('link',{name:'운동 찾기'}).click();
+  await search.fill('오른쪽 대흉근 쇄골부');
+  await page.getByRole('link',{name:/전신 벤치프레스 오른쪽 큰가슴근/}).click();
+  await expect(page.locator('.fb-picked')).toContainText('오른쪽 큰가슴근 빗장부분',{timeout:20000});
+  await button('목록으로 돌아가기').click();
+  await search.fill('견갑골');
+  await page.getByRole('link',{name:'전신 풀업 어깨뼈',exact:true}).click();
+  await expect(page.locator('.fb-picked')).toContainText('어깨뼈 · 2개',{timeout:20000});
+  await button('견갑 풀업').click();
+  await expect(page.locator('.fb-picked')).toContainText('어깨뼈 · 2개');
+  await button('광배근과 뼈 보기').click();
+  await expect(page.locator('.fb-picked')).toHaveCount(0);
+  await button('광배근과 뼈 보기').click();
+  await expect(page.locator('.fb-picked')).toContainText('어깨뼈 · 2개');
+});
+
+test('묶음 강조에서 뼈 보기를 거쳐 다른 근육을 고르면 새 선택만 남는다',async ({page})=>{
+  test.slow();
+  const button = (name:string)=>page.getByRole('button',{name,exact:true});
+  await page.goto('/anatomy/studies');
+  await page.getByRole('searchbox').fill('상완이두근');
+  await page.getByRole('link',{name:'전신 풀업 위팔두갈래근'}).click();
+  await button('견갑 풀업').click();
+  await page.reload();
+  await expect(page.locator('.fb-picked')).toContainText('위팔두갈래근 · 4개',{timeout:20000});
+  await button('광배근과 뼈 보기').click();
+  await button('구조 찾기').click();
+  await page.getByRole('button',{name:/왼쪽 큰원근/}).click();
+  await expect(page.locator('.fb-picked')).toHaveCount(1);
+  await expect(page.locator('.fb-picked')).toContainText('왼쪽 큰원근');
+  await expect(button('광배근과 뼈 보기')).toHaveAttribute('aria-pressed','false');
+});

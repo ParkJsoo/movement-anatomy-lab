@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import type { Group, Mesh, Object3D, Quaternion, Vector3 } from 'three';
-import type { Focus } from '../atlas';
+import type { Focus, Surface } from '../atlas';
 import type { BodyAreaId } from '../bodyAreas';
 
 // Only this inexpensive entry belongs in navigation. The definition and
@@ -10,6 +10,8 @@ export interface MotionEntry {
   label:string;
   areas:readonly BodyAreaId[];
   terms:readonly string[];
+  structures:readonly string[];
+  additionalStructures?:readonly Omit<Surface,'fit'>[];
   boneView?:{
     id:string; label:string; area:BodyAreaId;
     terms:readonly string[]; muscles:readonly string[];
@@ -60,7 +62,6 @@ type Playback = {
 export type MotionDefinition = Playback & {
   // A paired exercise shares this rig, camera and normalized cycle.
   comparison?:Playback & {id:string;control:MotionControl};
-  priority?:readonly string[];
   // Optional motion-specific surfaces join picking and disposal with the atlas.
   addSurfaces?:(model:Group)=>void;
   initialFocus:()=>Focus;

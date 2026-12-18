@@ -9,7 +9,8 @@ import { wristSelection } from './wristParts';
 import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
 import { searchKey, studyPath } from './StudyDirectory';
-import { motions, motionUrl, searchBoneViews, searchExercises } from './motions';
+import { forStructure } from './motionStructures';
+import { motions, motionUrl, searchStructures, searchExercises } from './motions';
 import { exerciseList } from './exerciseGroups';
 import { Favorites } from './Favorites';
 import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
@@ -78,7 +79,7 @@ export function BodyHome({configured}:{configured:boolean}) {
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const matches = useMemo(()=> (query.trim()?findSurfaces(index,query):index)
     .filter(row=>!area || row.item.area===area),[index,query,area]);
-  const viewLinks = panel==='구조 목록' ? searchBoneViews(query).filter(row=>!area || row.area===area) : [];
+  const viewLinks = panel==='구조 목록' ? searchStructures(query).filter(row=>!area || row.area===area) : [];
   const visible = useMemo(()=>new Set(items.filter(item=>shown.includes(item.layer)).map(item=>item.id)),[items,shown]);
   const right = selected?.side==='left' ? items.find(s=>s.side==='right' && s.area===selected.area &&
     s.layer===selected.layer && s.label===selected.label) : selected;
@@ -92,7 +93,8 @@ export function BodyHome({configured}:{configured:boolean}) {
   const comparisons = catalog?.studies.filter(study=>nearby.some(row=>row.study===study)) ?? [];
   const match = selected && studiesFor(comparisons,selected.id)[0];
   const exercise = match?.study ?? comparisons[0];
-  const bundled = nearby.find(row=>row.full && row.study===exercise)?.full ?? nearby.find(row=>row.full)?.full;
+  const linked = selected && region===selected.area ? forStructure(motions,selected) : [];
+  const bundled = linked[0] ?? nearby.find(row=>row.full && row.study===exercise)?.full ?? nearby.find(row=>row.full)?.full;
   const fromStudy = cameFrom(studyPath) && new URLSearchParams(location.search).get('from')==='study';
 
   const pose = arm.current && arm.current.id===visit.active?.id ? arm.current.pose : undefined;
@@ -290,11 +292,11 @@ export function BodyHome({configured}:{configured:boolean}) {
         <a href={atlasPath+'?structure='+encodeURIComponent(selected.id)}>구조 자세히 보기 <ChevronRight size={15}/></a>
         {action}
         {(bundled || exercise) && <div className="body-related">
-          {!(bundled && exercise) && <span>{match ? '이 구조가 보이는 운동' : '같은 부위 운동'}</span>}
+          {!(bundled && exercise) && <span>{match || linked.length ? '이 구조가 보이는 운동' : '같은 부위 운동'}</span>}
           {bundled && <a href={motionUrl(bundled.id,selected.id)}>전신 {bundled.label} 열기 <ChevronRight size={15}/></a>}
           {exercise && <a href={studyPath+'?'+(match?.params ?? new URLSearchParams({study:exercise.id}))}>
             {exercise.label}{bundled ? ' 비교' : ''} 열기 <ChevronRight size={15}/></a>}
-          {region && nearby.length>1 && <a href={byArea(region)+
+          {region && (nearby.length>1 || linked.length>1) && <a href={byArea(region)+
             (bundled && region===selected.area ? '&structure='+encodeURIComponent(selected.id) : '')}>더 보기</a>}
         </div>}
       </section>}
@@ -320,7 +322,7 @@ export function BodyHome({configured}:{configured:boolean}) {
         <div className="body-list">{matches.map(({item})=><button key={item.id} onClick={()=>pick(item)}>
           {displayName(item)}<small>{layers[item.layer]}</small></button>)}
           {!!viewLinks.length && <>
-            <p>이 근육은 아래 운동의 3D 장면에서 볼 수 있습니다.</p>
+            <p>이 구조를 볼 수 있는 운동</p>
             {viewLinks.map(row=><a key={row.id} href={row.href}>{row.label} <small>{row.detail}</small></a>)}
           </>}
           {!matches.length && !viewLinks.length && <p>{items.length?'일치하는 구조가 없습니다.':status==='loading'?'전신 자료를 불러오는 중…':'구조 목록을 아직 사용할 수 없습니다.'}</p>}

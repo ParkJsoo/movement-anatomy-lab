@@ -1,4 +1,5 @@
 import { type TypedArray, BufferGeometry, Color, CubicBezierCurve3, Quaternion, Ray, MathUtils, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { latNames } from './latNames';
 import type { PullArm } from './pullArms';
 
 // Original illustrative sheet fitted around the posterior rib cage (mm).
@@ -30,9 +31,10 @@ const throat = levels-1, fold = throat+12, junction = fold+20, endRow = junction
 const ring = Array.from({length:count},(_,i)=>[Math.cos(2*Math.PI*i/count),Math.sin(2*Math.PI*i/count)]);
 // Keep the Blender groups, landmark set and preview colours on the same ring boundaries.
 export const latLayout = {count,throat,fold,junction,endRow};
-const label = '넓은등근';
+const label = latNames[0].label;
 export function addLats(model:Group) {
-  for (const side of ['left','right']) {
+  for (const {id,...name} of latNames) {
+    const {side} = name;
     const geometry = new BufferGeometry(), indices:number[] = [];
     const position = new Float32BufferAttribute(new Float32Array(count*(endRow+1)*3),3);
     geometry.setAttribute('position',position);
@@ -59,8 +61,8 @@ export function addLats(model:Group) {
     if (side==='left') indices.reverse();
     geometry.setIndex(indices);
     const mesh = new Mesh(geometry,new MeshStandardMaterial({vertexColors:true}));
-    mesh.name = 'latissimus-'+side;
-    mesh.userData = {label,side,area:'upper-back',layer:'muscle',en:side+' latissimus dorsi'};
+    mesh.name = id;
+    mesh.userData = name;
     shape(mesh);
     model.add(mesh);
   }

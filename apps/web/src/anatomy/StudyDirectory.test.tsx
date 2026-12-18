@@ -246,9 +246,10 @@ it('탐색에서 패널에 고른 구조와 비교 판본을 각 링크에 전�
     '/anatomy/studies?study=squat&structure=FJ3381&variant='+'a'.repeat(64));
 });
 
-it('운동 연결이 없는 근육 검색도 부위별 3D로 이어진다',()=>{
+it('연결된 운동과 부위별 3D를 모두 열 수 있다',()=>{
   render(<StudyDirectory studies={[]}/>);
   fireEvent.change(screen.getByRole('searchbox'),{target:{value:'가쪽넓은근'}});
+  expect(screen.getByRole('link',{name:/전신 스쿼트 가쪽넓은근/})).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'허벅지 3D로 보기'}));
   expect(screen.getByRole('region',{name:'허벅지 3D'})).toBeVisible();
   expect(screen.getByRole('link',{name:'전신 스쿼트'})).toBeVisible();
@@ -285,4 +286,12 @@ it.each([true,false])('운동 장면 전용 근육을 검색해도 전신 지도
   }
   fireEvent.click(screen.getByRole('button',{name:'검색 지우기'}));
   expect(screen.queryByText('광배근과 뼈 보기')).toBeNull();
+});
+
+it('종아리 검색에서 부상 안내와 함께 부위 지도를 열 수 있다',()=>{
+  render(<StudyDirectory studies={[]}/>);
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'종아리'}});
+  expect(screen.getByRole('link',{name:'발목 외측 염좌'})).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'종아리 3D로 보기'}));
+  expect(screen.getByRole('link',{name:'오른쪽 종아리 정적 탐색'})).toBeVisible();
 });

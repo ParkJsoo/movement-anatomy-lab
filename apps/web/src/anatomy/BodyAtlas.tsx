@@ -18,6 +18,7 @@ import { AtlasSearchInput } from './atlasSearchInput';
 import { alternativeName } from './atlasSearch';
 import { configuredCatalog, useStudies } from './useStudies';
 import { studyPath } from './StudyDirectory';
+import { forStructure } from './motionStructures';
 import { motions, motionUrl } from './motions';
 import './anatomy.css';
 import './motionStudy.css';
@@ -67,7 +68,8 @@ export default function BodyAtlas() {
     studiesFor(catalog.studies, item.id).length > 0) : undefined;
   const alternative = selected && alternativeName(selected.label);
   const region = areas.find(item => item.id === area)?.label ?? '전신';
-  const fullBody = motions.filter(motion => area === 'all' || motion.areas.includes(area));
+  const linkedMotions = selected ? forStructure(motions,selected) : [];
+  const fullBody = [...new Set([...linkedMotions,...motions.filter(motion => area === 'all' || motion.areas.includes(area))])];
   const structures = items.filter(item => area === 'all' || item.area === area);
   const visible = active ? new Set(active.visible.map(s => s.id)) : new Set(items.filter(item => shown.includes(item.layer) && !display.hidden.includes(item.id) && (!solo || selected?.id === item.id)).map(item => item.id));
   const studies = catalog?.studies.filter(study => (area === 'all' || study.bodyAreas?.includes(area)) &&
@@ -218,7 +220,7 @@ export default function BodyAtlas() {
       <div className="atlas-heading"><h1>상세 지도</h1><span>정적 구조 탐색</span></div>
       <div className="atlas-grid">
         <section className="atlas-panel">
-          <AtlasSearchInput query={query} setQuery={setQuery} items={items} pick={item => pick(item, true)} />
+          <AtlasSearchInput leave={leave} query={query} setQuery={setQuery} items={items} pick={item => pick(item, true)} />
           {!active && <div className="atlas-row">
             <label>부위 <select aria-label="부위" value={area} onChange={event => go(initialArea(event.target.value))}>
               <option value="all">전신</option>

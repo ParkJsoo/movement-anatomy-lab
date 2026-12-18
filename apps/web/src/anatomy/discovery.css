@@ -67,6 +67,7 @@
 .discovery-shell .preview-credits { margin:24px 0; color:var(--muted); font-size:13px; }
 .preview-credits summary { cursor:pointer; padding-block:12px; width:fit-content; }
 .preview-credits p { margin-bottom:8px; }
+.discovery .structure-area { margin:0 auto 20px; display:flex; }
 .directory-empty { padding:60px 0; text-align:center; font-size:16px; }
 .directory-empty button { margin-top:14px; }
 

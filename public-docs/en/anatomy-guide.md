@@ -17,6 +17,10 @@ npm --prefix apps/web run dev
 
 On the [home screen](http://127.0.0.1:5173/), enter an exercise name and press Enter or open **운동 찾기** (Find exercises). The top-left arrow in a full-body exercise returns to the list or atlas you came from. If you started on the home screen, use **전신 탐색** (Body explorer) to return there.
 
+Search for a muscle or bone on the home screen or in **운동 찾기**. For example, search for **대흉근** and open the bench press to highlight all three parts of the pectoralis major on both sides. Enter **오른쪽 대흉근 쇄골부** to follow only the right clavicular part. **견갑골** finds both pull-ups and the bench press. **강조 해제** (Clear highlight) keeps your playback position.
+
+**구조 찾기** (Find a structure) lists the observation targets for each exercise first. The order and the teal highlight do not indicate muscle activation or force. The full list remains searchable.
+
 Use **구조 목록** (Structures) to search by name or region and **표시층** (Layers) to control visibility. Open **더 보기** (More, …) at the top right for **상세 지도 열기** (Detailed atlas), **부위별 운동 찾기** (Find exercises by region) or **부상과 증상** (Injuries and symptoms). The interface is in Korean.
 
 Full-body exercises require WebGL 2. Press Play if reduced motion is enabled.

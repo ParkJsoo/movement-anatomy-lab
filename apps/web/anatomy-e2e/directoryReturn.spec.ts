@@ -24,3 +24,27 @@ test('부위 탐색에서 지도와 전신 운동을 왕복해도 구조와 검�
   await page.goto('/?motion=squat');
   await expect(page.getByRole('link',{name:'전신 탐색으로'})).toHaveAttribute('href','/');
 });
+
+test('광배근 검색에서 두 풀업의 뼈 보기를 열고 검색으로 돌아온다',async ({page})=>{
+  test.slow();
+  const button = (name:string)=>page.getByRole('button',{name,exact:true});
+  const search = page.getByRole('searchbox');
+  const view = button('광배근과 뼈 보기');
+  await page.goto('/');
+  await search.fill('광배근');
+  await search.press('Enter');
+  await expect(page).toHaveURL('/?motion=pull-up&view=lats');
+  await expect(view).toHaveAttribute('aria-pressed','true',{timeout:20000});
+  await view.click();
+  await expect(view).toHaveAttribute('aria-pressed','false');
+  await button('검색으로 돌아가기').click();
+  await expect(search).toHaveValue('광배근',{timeout:20000});
+  await page.getByRole('link',{name:'운동 찾기'}).click();
+  await search.fill('넓은등근');
+  await page.getByRole('link',{name:'전신 견갑 풀업 광배근과 뼈 보기'}).click();
+  await expect(page).toHaveURL('/?motion=scapular-pull-up&view=lats');
+  await expect(view).toHaveAttribute('aria-pressed','true',{timeout:20000});
+  await button('목록으로 돌아가기').click();
+  await expect(search).toHaveValue('넓은등근');
+  await expect(page.getByRole('link',{name:'전신 풀업 광배근과 뼈 보기'})).toBeVisible();
+});

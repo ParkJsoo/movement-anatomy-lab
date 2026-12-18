@@ -17,7 +17,7 @@ import './player.css';
 type Panel = '구조 찾기'|'표시층'|'모형 정보';
 type Selection = {chosen:string|null; follow:string|null; reveal:boolean; solo:boolean};
 
-function hasBonesAndMuscles(items:Surface[], view:MotionDefinition['boneView']) {
+function hasBonesAndMuscles(items:Surface[], view:MotionEntry['boneView']) {
   return view && view.muscles.length>0 && items.some(s=>s.layer==='bone') &&
     view.muscles.every(id=>items.some(s=>s.id===id && s.layer==='muscle'));
 }
@@ -36,8 +36,8 @@ export default function FullBodyPlayer(props:Props) {
 }
 
 function Session({motion,definition}:Props) {
-  const {label,id} = motion;
-  const {initialFocus,control,cue,boneView} = definition;
+  const {label,id,boneView} = motion;
+  const {initialFocus,control,cue} = definition;
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
   const ready = status==='ready';
   const player = useMotionPlayback(ready,definition.durationMs);
@@ -45,17 +45,22 @@ function Session({motion,definition}:Props) {
   const [zoom,setZoom] = useState(0);
   const [items,setItems] = useState<Surface[]>([]);
   const [entry] = useState(()=>{
-    const ids = new URLSearchParams(location.search).getAll('structure');
-    return ids.length===1 ? ids[0] : null;
+    const params = new URLSearchParams(location.search);
+    const ids = params.getAll('structure'), views = params.getAll('view');
+    return {
+      structure:ids.length===1 ? ids[0] : null,
+      bones:!ids.length && views.length===1 && views[0]===boneView?.id,
+    };
   });
-  const pendingEntry = useRef(entry);
+  const pendingEntry = useRef(entry.structure);
   const [explored,setExplored] = useState(false);
   const [chosen,setChosen] = useState<string|null>(null);
   const [follow,setFollow] = useState<string|null>(null);
   const [opacity,setOpacity] = useState(1);
   const [reveal,setReveal] = useState(false);
   const [solo,setSolo] = useState(false);
-  const [previous,setPrevious] = useState<Selection>();
+  const [previous,setPrevious] = useState<Selection|undefined>(()=>entry.bones
+    ? {chosen:null,follow:null,solo:false,reveal:false} : undefined);
   const [query,setQuery] = useState('');
   const [panel,setPanel] = useState<Panel>();
   const [undo,setUndo] = useState<number>();
@@ -145,11 +150,17 @@ function Session({motion,definition}:Props) {
     sheet.current?.close();
   }
   const showHints = ready && !explored && !selected;
-  const [returnLabel] = useState(()=>cameFromDirectory() ? '목록' : cameFrom(atlasPath) ? '상세 지도' : null);
+  const [returnLabel] = useState(()=>{
+    if (cameFromDirectory()) return '목록';
+    if (cameFrom(atlasPath)) return '상세 지도';
+    if (entry.bones && (cameFrom('') || cameFrom('/anatomy')) &&
+        !new URL(document.referrer).searchParams.has('motion')) return '검색';
+    return null;
+  });
   const fallback = configuredCatalog && <CatalogLink id={id} label={label}/>;
   return <main className="body-home full-body">
     <header className="fb-bar">
-      {returnLabel ? <button aria-label={returnLabel+(returnLabel==='목록'?'으로':'로')+' 돌아가기'} onClick={()=>history.back()}>
+      {returnLabel ? <button aria-label={returnLabel+(returnLabel==='상세 지도'?'로':'으로')+' 돌아가기'} onClick={()=>history.back()}>
         <ArrowLeft size={20}/><span>{returnLabel}</span>
       </button> : <a href="/" aria-label="전신 탐색으로"><ArrowLeft size={20}/><span>전신 탐색</span></a>}
       <div className="fb-title">

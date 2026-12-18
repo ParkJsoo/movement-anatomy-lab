@@ -36,7 +36,7 @@
 .body-picked { position:absolute; top:5%; left:3%; padding:12px 20px 16px; max-width:min(300px,30%); max-height:90%; overflow:auto; }
 .body-picked p { margin-top:10px; color:#5b706a; }
 .body-picked h2 { font-size:20px; margin:5px 0 10px; }
-.body-picked a,.body-list button,.body-sheet>a,.body-sheet>button { justify-content:space-between; width:100%; text-align:left; border-top:1px solid #e4eae6; color:var(--pine); border-radius:0; }
+.body-picked a,.body-list a,.body-list button,.body-sheet>a,.body-sheet>button { justify-content:space-between; width:100%; text-align:left; border-top:1px solid #e4eae6; color:var(--pine); border-radius:0; }
 .body-sheet { padding:12px 22px 22px; width:min(410px,94vw); max-height:82dvh; }
 .body-sheet::backdrop { background:#0d29255c; }
 .body-sheet header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }

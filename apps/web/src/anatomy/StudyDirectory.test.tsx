@@ -271,3 +271,18 @@ it.each([
     history.replaceState(null,'',previous);
   }
 });
+
+it.each([true,false])('운동 장면 전용 근육을 검색해도 전신 지도에 없는 구조를 열지 않는다 (%s)',startWithExercises=>{
+  render(<StudyDirectory studies={[study('pull-up','풀업')]} startWithExercises={startWithExercises}/>);
+  const input = screen.getByRole('searchbox');
+  for (const value of ['광배근','넓은등근']) {
+    fireEvent.change(input,{target:{value}});
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('link',{name:'전신 풀업 광배근과 뼈 보기'})).toHaveAttribute('href','/?motion=pull-up&view=lats');
+    expect(screen.getByRole('link',{name:'전신 견갑 풀업 광배근과 뼈 보기'})).toHaveAttribute('href','/?motion=scapular-pull-up&view=lats');
+    expect(screen.getByRole('link',{name:/기준 · 비교/})).toHaveAttribute('href','/anatomy/studies?study=pull-up');
+    expect(screen.queryByRole('combobox',{name:'구조 선택'})).toBeNull();
+  }
+  fireEvent.click(screen.getByRole('button',{name:'검색 지우기'}));
+  expect(screen.queryByText('광배근과 뼈 보기')).toBeNull();
+});

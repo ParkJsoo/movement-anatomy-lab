@@ -9,7 +9,7 @@ import { wristSelection } from './wristParts';
 import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
 import { searchKey, studyPath } from './StudyDirectory';
-import { motions, motionUrl, searchExercises } from './motions';
+import { motions, motionUrl, searchBoneViews, searchExercises } from './motions';
 import { exerciseList } from './exerciseGroups';
 import { Favorites } from './Favorites';
 import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
@@ -78,6 +78,7 @@ export function BodyHome({configured}:{configured:boolean}) {
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const matches = useMemo(()=> (query.trim()?findSurfaces(index,query):index)
     .filter(row=>!area || row.item.area===area),[index,query,area]);
+  const viewLinks = panel==='구조 목록' ? searchBoneViews(query).filter(row=>!area || row.area===area) : [];
   const visible = useMemo(()=>new Set(items.filter(item=>shown.includes(item.layer)).map(item=>item.id)),[items,shown]);
   const right = selected?.side==='left' ? items.find(s=>s.side==='right' && s.area===selected.area &&
     s.layer===selected.layer && s.label===selected.label) : selected;
@@ -130,7 +131,9 @@ export function BodyHome({configured}:{configured:boolean}) {
   }
   function leave() {
     try {
-      rememberVisit({body:{selected:selected?.id,region,shown,camera:camera.current,overview:overview.current,query:__DEMO__ ? undefined : search.current?.value}});
+      const searchTerm = viewLinks.length ? query : search.current?.value;
+      rememberVisit({body:{selected:selected?.id,region,shown,camera:camera.current,overview:overview.current,
+        query:__DEMO__ ? undefined : searchTerm}});
     }
     catch { /* Navigation still works when history writes are restricted. */ }
   }
@@ -316,7 +319,11 @@ export function BodyHome({configured}:{configured:boolean}) {
         </select>
         <div className="body-list">{matches.map(({item})=><button key={item.id} onClick={()=>pick(item)}>
           {displayName(item)}<small>{layers[item.layer]}</small></button>)}
-          {!matches.length && <p>{items.length?'일치하는 구조가 없습니다.':status==='loading'?'전신 자료를 불러오는 중…':'구조 목록을 아직 사용할 수 없습니다.'}</p>}
+          {!!viewLinks.length && <>
+            <p>이 근육은 아래 운동의 3D 장면에서 볼 수 있습니다.</p>
+            {viewLinks.map(row=><a key={row.id} href={row.href}>{row.label} <small>{row.detail}</small></a>)}
+          </>}
+          {!matches.length && !viewLinks.length && <p>{items.length?'일치하는 구조가 없습니다.':status==='loading'?'전신 자료를 불러오는 중…':'구조 목록을 아직 사용할 수 없습니다.'}</p>}
         </div>
       </>}
       {panel==='표시층' && <>{Object.entries(layers).filter(([key])=>available.includes(key)).map(([key,label])=>

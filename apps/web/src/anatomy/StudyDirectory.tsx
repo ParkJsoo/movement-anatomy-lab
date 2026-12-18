@@ -8,7 +8,7 @@ import { BODY_GROUPS, type BodyAreaId } from './bodyAreas';
 import { atlasPath, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
 import { previousVisit, rememberVisit, studiesFor } from './structureLinks';
-import { motions, motionTerms, motionUrl, studyUrl } from './motions';
+import { motions, motionTerms, motionUrl, searchBoneViews, studyUrl } from './motions';
 import { conditions } from './conditions';
 import { loadPreview, type Study } from './motion';
 import { ArrowLeft, Search, ChevronRight, Play, Scale, Layers, PersonStanding, X } from 'lucide-react';
@@ -109,11 +109,13 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
   const surfaces = term ? findSurfaces(surfaceIndex,query).map(({item})=>item) : [];
   const linked = new Set(surfaces.flatMap(item=>studiesFor(studies,item.id).map(match=>match.study)));
   const all = exerciseList(studies,motions);
+  const views = searchBoneViews(query);
+  const viewOnly = views.length>0 && !surfaces.length && !regions.length;
   const exercises = all.filter(({id,label,study,areas,full})=>jointQuery
     ? study && ((jointQuery[1]!=='손목' && supportsElbow(study)) || (jointQuery[1]!=='팔꿈치' && supportsWrist(study)))
     : !term || matches(label,id,aliases.get(id) ?? '') ||
       (study && (linked.has(study) || matches(study.label,study.region,...study.clips.map(c=>c.label)))) ||
-      (full && matches(...motionTerms(full))) || regions.some(a=>areas.includes(a.id)));
+      (full && (views.some(view=>view.id===id) || matches(...motionTerms(full)))) || regions.some(a=>areas.includes(a.id)));
   const allInjuries = !__DEMO__ && ['부상','증상','부상과증상'].includes(term);
   const injuries = term ? conditions.filter(c=>allInjuries || matches(c.title,c.location,c.overlay,topicAliases.get(c.id) ?? '') ||
     regions.some(a=>a.id===c.area)) : [];
@@ -124,14 +126,16 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
   const options = regions.length ? regions : related;
   const active = options.find(a=>a.id===region) ?? options.find(a=>a.label.split('·').includes(term)) ??
     options.find(a=>a.id===surfaces[0]?.area) ?? options.find(a=>a.id==='knee') ?? options[0];
-  const groups = categories.map(name=>({name,rows:exercises.filter(row=>category(row)===name)}))
+  const groups = viewOnly && exercises.length===views.length
+    ? [{name:'이 근육을 볼 수 있는 운동',rows:exercises}]
+    : categories.map(name=>({name,rows:exercises.filter(row=>category(row)===name)}))
     .filter(group=>group.rows.length);
   // Full-body is a filter across regions, not an extra shelf in the unfiltered list.
   const fullRows = exercises.filter(row=>row.full);
   const filters = fullRows.length && fullRows.length<exercises.length
     ? [{name:'전신 3D',rows:fullRows},...groups] : groups;
   const current = filters.find(g=>g.name===filter);
-  const rows = byExercise ? current?.rows ?? exercises : active && !allInjuries ? all.filter(row=>row.areas.includes(active.id)) : [];
+  const rows = byExercise || viewOnly ? current?.rows ?? exercises : active && !allInjuries ? all.filter(row=>row.areas.includes(active.id)) : [];
   const candidates = availableJoints(rows.flatMap(row=>row.study ?? []));
   const elbow = jointTerm==='손목' ? undefined : candidates.elbow;
   const wrist = jointTerm==='팔꿈치' ? undefined : candidates.wrist;
@@ -161,17 +165,19 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
     return <ul className="motion-directory">
       {entries.map(({id,label,full,study})=>{
         const Icon = full?.Icon;
+        const view = selected ? undefined : views.find(row=>row.id===id);
         const match = selected && study && studiesFor([study],selected.id)[0];
         const playback = match ? studyPath+'?'+match.params : studyUrl(id);
         const clips = study?.clips.map(c=>c.label).join(' · ');
         const showElbow = !left && study && study===elbow && (!byExercise || !term || namedJoint || jointQuery || part || matches(label,aliases.get(id) ?? ''));
         const showWrist = !left && study && study===wrist && (!byExercise || !term || namedJoint || jointQuery || handPart || matches(label,'손목 폄','wrist'));
         return <li key={id}>
-          <a className="exercise-open" href={full ? motionUrl(id,selected?.id) : playback} aria-label={full?'전신 '+label:undefined}>
+          <a className="exercise-open" href={view?.href ?? (full ? motionUrl(id,selected?.id) : playback)}
+            aria-label={full?'전신 '+label+(view?' '+view.detail:''):undefined}>
             {Icon ? <Icon/> : !full && study && catalogUrl ? <Preview study={study} url={catalogUrl}/> :
               <span className="exercise-preview"><PersonStanding size={44} aria-hidden/></span>}
             <span className="exercise-copy"><strong>{label}</strong>
-              <span>{full ? '전신 3D' : study?.region}</span>
+              <span>{view?.detail ?? (full ? '전신 3D' : study?.region)}</span>
             </span>
             <Play aria-hidden size={16} fill="currentColor"/>
           </a>
@@ -214,7 +220,7 @@ export function StudyDirectory({studies,catalogUrl,startWithExercises=true}:Dire
       </div>
       {catalogUrl && <Favorites/>}
     </header>
-    {byExercise ? <>
+    {byExercise || viewOnly ? <>
       {filters.length>1 && <nav className="exercise-categories" aria-label="운동 분류">
         <select aria-label="운동 분류 선택" value={current?.name ?? ''} onChange={e=>setFilter(e.target.value)}>
           <option value="">전체 운동 · {exercises.length}</option>

@@ -10,6 +10,10 @@ export interface MotionEntry {
   label:string;
   areas:readonly BodyAreaId[];
   terms:readonly string[];
+  boneView?:{
+    id:string; label:string; area:BodyAreaId;
+    terms:readonly string[]; muscles:readonly string[];
+  };
   Icon?:ComponentType;
   load:()=>Promise<{default:MotionDefinition}>;
 }
@@ -50,7 +54,6 @@ export interface ControlledRig extends BaseRig {
 export type MotionDefinition = {
   // Optional motion-specific surfaces join picking and disposal with the atlas.
   addSurfaces?:(model:Group)=>void;
-  boneView?:{label:string; muscles:readonly string[]};
   durationMs:number;
   initialFocus:()=>Focus;
   widthRatio:number;

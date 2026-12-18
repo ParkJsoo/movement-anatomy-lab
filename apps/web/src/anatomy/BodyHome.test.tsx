@@ -131,3 +131,15 @@ it('별도 카탈로그 없이 여러 전신 운동이 검색되면 첫 항목�
   fireEvent.keyDown(document.activeElement!,{key:'ArrowDown'});
   expect(screen.getByRole('link',{name:/벤치프레스/})).toHaveFocus();
 });
+
+it.each([true,false])('광배근 이름을 입력하면 두 운동의 뼈 보기로 연결한다 (%s)',configured=>{
+  home(configured);
+  const search = screen.getByRole('searchbox');
+  for (const value of ['광배','광배근','넓은 등근','Latissimus Dorsi','LATS']) {
+    fireEvent.change(search,{target:{value}});
+    const results = within(screen.getByRole('list',{name:'운동 검색 결과'}));
+    expect(results.getAllByRole('link')).toHaveLength(2);
+    expect(results.getByRole('link',{name:'풀업 광배근과 뼈 보기'})).toHaveAttribute('href','/?motion=pull-up&view=lats');
+    expect(results.getByRole('link',{name:'견갑 풀업 광배근과 뼈 보기'})).toHaveAttribute('href','/?motion=scapular-pull-up&view=lats');
+  }
+});

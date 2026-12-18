@@ -60,9 +60,10 @@ it('지연 로드가 실패하면 다른 운동으로 바꾸지 않고 다시 �
   expect(screen.getByRole('link',{name:'전신 탐색으로'})).toHaveAttribute('href','/');
 });
 
+const boneView = {id:'lats',area:'upper-back',terms:['광배근'],label:'광배근과 뼈 보기',muscles:['left','right']} as const;
+
 it('두 근육과 뼈만 남기고 재생 위치와 이전 단독 보기를 복원한다',()=>{
-  const boneView = {label:'광배근과 뼈 보기',muscles:['left','right']};
-  const {container} = render(<FullBodyPlayer motion={entry} definition={{...definition,boneView}}/>);
+  const {container} = render(<FullBodyPlayer motion={{...entry,boneView}} definition={definition}/>);
   container.querySelector('dialog')!.close = vi.fn();
   const toggle = screen.getByRole('button',{name:boneView.label});
   const frame = screen.getByRole('status');
@@ -87,7 +88,29 @@ it('두 근육과 뼈만 남기고 재생 위치와 이전 단독 보기를 복�
 });
 
 it('지정된 근육이 하나라도 없으면 뼈 보기 버튼을 숨긴다',()=>{
-  const boneView = {label:'광배근과 뼈 보기',muscles:['left','missing']};
-  render(<FullBodyPlayer motion={entry} definition={{...definition,boneView}}/>);
+  const incomplete = {...boneView,muscles:['left','missing']};
+  render(<FullBodyPlayer motion={{...entry,boneView:incomplete}} definition={definition}/>);
   expect(screen.queryByText(boneView.label)).toBeNull();
+});
+
+it.each([
+  ['?view=lats',true,null],
+  ['?view=lats&view=lats',false,null],
+  ['?view=unknown',false,null],
+  ['?view=lats&structure=bone',false,'bone'],
+] as const)('보기 진입 주소 %s를 검증하고 개별 구조를 우선한다',(query,active,follow)=>{
+  const original = location.href;
+  try {
+    history.replaceState(null,'',query);
+    render(<FullBodyPlayer motion={{...entry,boneView}} definition={definition}/>);
+    const toggle = screen.getByRole('button',{name:boneView.label});
+    const frame = screen.getByRole('status');
+    expect(toggle).toHaveAttribute('aria-pressed',String(active));
+    expect(frame.getAttribute('data-follow')).toBe(follow);
+    if (active) {
+      expect(frame).toHaveAttribute('data-visible','bone,left,right');
+      fireEvent.click(toggle);
+      expect(frame).toHaveAttribute('data-visible','bone,left,right,other,band,disc');
+    }
+  } finally { history.replaceState(null,'',original); }
 });

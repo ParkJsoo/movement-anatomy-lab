@@ -80,6 +80,8 @@ Search for “벤치프레스” or “bench press” to open the [flat barbell 
 
 Search for “턱걸이” or “pull-up” to open the [pull-up](http://127.0.0.1:5173/?motion=pull-up). Drag the handle at the pelvis up to lift the body with both hands on the fixed bar. In a [scapular pull-up](http://127.0.0.1:5173/?motion=scapular-pull-up), the shoulders move through a short range with straight elbows.
 
+Search for **광배근**, **넓은등근**, **latissimus dorsi** or **lats** on the home screen or in the exercise list. Choose either pull-up to see both lats and the skeleton together. Press Enter after typing a full muscle name on the home screen to [open the pull-up with lats and bones](http://127.0.0.1:5173/?motion=pull-up&view=lats). Searching by exercise name opens the usual full-body view.
+
 Press **광배근과 뼈 보기** (Show lats and bones) at the top to see just the skeleton and both latissimus dorsi muscles. Teal highlights both lats until you select a single muscle or bone. Press the button again to restore your previous selection and layers, even during playback. Changing layers manually or selecting a different muscle through search exits this view.
 
 In **구조 찾기** (Find structures), select one scapula (어깨뼈) and scrub the motion from a rear view. As the body rises, the lower tip of the scapula moves toward the midline of the back. Select the humerus (위팔뼈) on the same side to see its elbow end descend alongside the torso. The joint paths are illustrative fits to this model.

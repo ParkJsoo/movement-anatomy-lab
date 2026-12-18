@@ -1,7 +1,8 @@
 import { Group, Mesh, Triangle, OrthographicCamera, Scene, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { expect, it } from 'vitest';
-import { latLayout } from './latissimus';
+import { addLats, bindLats, latLayout } from './latissimus';
+import { pullArms } from './pullArms';
 import { center } from './barGrip';
 import { atlasMeshes, measureShape } from './rigChecks';
 import { atSide } from './standingRig';
@@ -88,4 +89,45 @@ it.each([['풀업',pullUp,500],['견갑 풀업',scapular,30]] as const)('%s의 �
   expect(model.position.length()).toBeLessThan(.01);
   stage.dispose();
   controls.dispose();
+});
+
+// Ring centroids measure the shape of the illustration in mm, not fibre strain.
+function latPath(mesh:Mesh) {
+  const {count,throat,fold,junction,endRow} = latLayout;
+  const position = mesh.geometry.getAttribute('position');
+  const point = new Vector3(), previous = new Vector3(), direction = new Vector3();
+  let bend = 0, belly = 0, tendon = 0;
+  for (let row=throat;row<=endRow;row++) {
+    const center = new Vector3();
+    for (let i=0;i<count;i++) center.add(point.fromBufferAttribute(position,row*count+i));
+    center.multiplyScalar(1000/count);
+    const segment = center.clone().sub(previous);
+    if (row>throat+1) bend = Math.max(bend,direction.angleTo(segment)*180/Math.PI);
+    if (row>junction) tendon += segment.length();
+    else if (row>fold) belly += segment.length();
+    previous.copy(center);
+    direction.copy(segment);
+  }
+  return {belly,tendon,bend};
+}
+
+it.each([['풀업',false,.42],['견갑 풀업',true,.85]] as const)('%s에서 양쪽 광배근의 접힘과 힘줄 길이 변화를 제한한다',async(_,straight,minRatio)=>{
+  const model = new Group();
+  addLats(model);
+  const lats = model.children.filter((m):m is Mesh=>m instanceof Mesh);
+  expect(lats).toHaveLength(2);
+  const bones = (await atlasMeshes()).filter(m=>m.userData.label==='위팔뼈');
+  const update = bindLats([...bones,...lats]);
+  update(pullArms(0,straight));
+  const start = lats.map(latPath);
+  for (let step=0;step<=48;step++) {
+    update(pullArms(step/48,straight));
+    lats.forEach((mesh,i)=>{
+      const {belly,tendon,bend} = latPath(mesh);
+      expect(bend).toBeLessThan(35);
+      expect(Math.abs(tendon-51)).toBeLessThan(.25);
+      expect(belly/start[i].belly).toBeGreaterThan(minRatio);
+      if (step===48) expect(belly/start[i].belly).toBeLessThan(straight ? .95 : .55);
+    });
+  }
 });

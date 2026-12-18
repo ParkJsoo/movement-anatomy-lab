@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, CubicBezierCurve3, Quaternion, Ray, MathUtils, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { type TypedArray, BufferGeometry, Color, CubicBezierCurve3, Quaternion, Ray, MathUtils, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { PullArm } from './pullArms';
 
 // Original illustrative sheet fitted around the posterior rib cage (mm).
@@ -91,6 +91,65 @@ function footprint(bone:Mesh,sign:number) {
   return strip.map((v,i)=>v.set(sign*v.x*.001,v.y*.001,heights[i]+.00024));
 }
 
+function roundedPath(paths:CubicBezierCurve3[],mid:Vector3,tip:Vector3,lift:number) {
+  // Round the tight return around the upper arm in model space. Sample both
+  // guides by distance so we can cross their join without resetting the frame.
+  const n = 96;
+  paths.forEach(path=>{path.arcLengthDivisions = n;});
+  const split = paths[0].getLength(), total = split+paths[1].getLength();
+  const guide = (distance:number,target:Vector3)=>{
+    const j = distance<=split?0:1;
+    return paths[j].getPointAt(MathUtils.clamp((distance-(j?split:0))/paths[j].getLength(),0,1),target);
+  };
+  const q = new Vector3();
+  const smooth = (s:number)=>{
+    const h = (6+5*lift)*MathUtils.smoothstep(total-s,0,40);
+    const result = guide(s,new Vector3()).multiplyScalar(4);
+    for (const direction of [-1,1]) for (let j=1;j<=3;j++) {
+      const offset = s+direction*j*h;
+      // Reflect end samples to preserve the guide endpoints.
+      if (offset<0) guide(-offset,q).negate().addScaledVector(mid,2);
+      else if (offset>total) guide(2*total-offset,q).negate().addScaledVector(tip,2);
+      else guide(offset,q);
+      result.addScaledVector(q,4-j);
+    }
+    return result.multiplyScalar(1/16);
+  };
+  const centers = Array.from({length:n+1},(_,i)=>smooth(total*i/n));
+  const distances = [0];
+  for (let i=1;i<=n;i++) distances.push(distances[i-1]+centers[i].distanceTo(centers[i-1]));
+  // Extend the last chord for the tangent sample beyond the insertion.
+  const atDistance = (s:number)=>{
+    let i=1;
+    while (i<n && distances[i]<s) i++;
+    const t = (s-distances[i-1])/(distances[i]-distances[i-1]);
+    return centers[i-1].clone().lerp(centers[i],t);
+  };
+  return {length:distances[n],atDistance};
+}
+
+// Slide sections along the surface with a cubic B-spline. Taper the shift
+// into the trunk and stop before the tendon so the insertion stays pinned.
+function redistributeFold(positions:TypedArray,lift:number) {
+  const base = positions.slice();
+  const stride = count*3;
+  for (let k=12;k<junction-4;k++) {
+    const shift = (-4.15+6.95*lift)*MathUtils.smoothstep(k,12,fold)*(1-MathUtils.smoothstep(k,fold,junction-6));
+    const amount = MathUtils.smoothstep(k,12,20)*(1-MathUtils.smoothstep(k,junction-9,junction-4));
+    // The narrow lateral edge has less room to slide.
+    for (let j=0;j<count;j++) {
+      const sample = k+shift*(.78+.22*ring[j][0]);
+      const start = Math.floor(sample), t = sample-start, u=1-t;
+      const a = u**3/6, b = (4-6*t*t+3*t**3)/6, c = (4-6*u*u+3*u**3)/6, d = t**3/6;
+      for (let i=j*3;i<j*3+3;i++) {
+        const id = start*stride+i;
+        const blend = a*base[id-stride]+b*base[id]+c*base[id+stride]+d*base[id+2*stride];
+        positions[k*stride+i] += amount*(blend-base[k*stride+i]);
+      }
+    }
+  }
+}
+
 function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
   const sign = mesh.userData.side==='left' ? 1 : -1;
 
@@ -103,7 +162,7 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
   };
   // Control points are in mm in the mirrored atlas frame. at() follows the upper arm.
   // The height-dependent radii and guides are illustrative fits, not force or strain.
-  const tip = at(175.6,1262,86.55);
+  const tip = at(175.6,1262,85.5);
   const lift = MathUtils.smoothstep(tip.y,1284,1406);
   const thickness = 1-.104*lift;
   const write = (row:number,i:number,q:Vector3) => p.setXYZ(row*count+i,q.x*sign*.001,q.y*.001,q.z*.001);
@@ -119,30 +178,30 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
   });
   // Sweep the posterior axillary fold around the lower edge of teres major.
   const mid = new Vector3(178+6*lift,1206+14*lift,58);
-  const span = 10+8*lift;
-  const near = at(144,1253-26*lift,99);
-  const approach = at(165.6,1259,92);
+  const span = 14+4*lift;
+  const near = at(144,1253-32*lift,99);
+  const approach = at(166.6,1259,93);
   const paths = [
-    new CubicBezierCurve3(mid,new Vector3(mid.x,mid.y,122+94*lift),at(106+14*lift,1239-38*lift,112-9*lift),near),
-    new CubicBezierCurve3(near,at(157,1258-19*lift,95+lift),approach,tip),
+    new CubicBezierCurve3(mid,new Vector3(mid.x,mid.y,122+101*lift),at(106+13*lift,1239-44*lift,112-14*lift),near),
+    new CubicBezierCurve3(near,at(157,1258-27*lift,95+lift),approach,tip),
   ];
   const width = new Vector3(.42,-1,0).normalize();
   const normal = new Vector3(0,0,1);
   const rotation = new Quaternion();
   const widths:Vector3[] = [], tangents:Vector3[] = [], points:Vector3[] = [];
-  // Parallel transport a cross-section, then distribute the twist to the insertion.
-  paths.forEach((curve,j)=>{
-    const steps = j ? endRow-junction : junction-fold;
-    curve.arcLengthDivisions = 64;
-    for (let k=1;k<=steps;k++) {
-      const t = curve.getUtoTmapping(k/steps,0);
-      const tangent = curve.getTangent(t);
-      width.applyQuaternion(rotation.setFromUnitVectors(normal,tangent));
-      normal.copy(tangent);
-      points.push(curve.getPoint(t)); tangents.push(tangent); widths.push(width.clone());
-    }
-  });
-  const axis = at(172.6,1272,86.55).sub(tip).normalize();
+  const {length:arc,atDistance} = roundedPath(paths,mid,tip,lift);
+  // Illustrative length in mm. Ease the final belly spacing toward the tendon.
+  const tendon = 51;
+  const belly = arc-tendon;
+  for (let k=fold+1;k<=endRow;k++) {
+    const t = (k-fold)/(junction-fold);
+    const s = k<=junction ? belly*t+(.82*belly-60)*t**2*(1-t) : belly+tendon*(k-junction)/(endRow-junction);
+    const tangent = atDistance(s+4).sub(atDistance(s-4)).normalize();
+    width.applyQuaternion(rotation.setFromUnitVectors(normal,tangent));
+    normal.copy(tangent);
+    points.push(atDistance(s)); tangents.push(tangent); widths.push(width.clone());
+  }
+  const axis = at(172.6,1272,85.5).sub(tip).normalize();
   let twist = Math.atan2(normal.dot(width.clone().cross(axis)),width.dot(axis));
   // Stay on the same branch when the insertion crosses the half-turn at hang.
   if (twist>1.8) twist-=2*Math.PI;
@@ -153,8 +212,8 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
       const [x,y] = ring[i], q=.5-.5*x;
       src.fromBufferAttribute(p,throat*count+i).multiplyScalar(1000);
       src.x *= sign;
-      a.set(138+40*q+lift*(-22+44*q),1242-42*q+lift*(36-30*q),-27+66*q*q-7*y-10*lift);
-      b.set(mid.x-7*x+5*y+lift*(4-10*x),mid.y+(18+19*lift)*x+2*y,20-20*x-10*lift);
+      a.set(138+35*q+lift*(-22+37*q),1242-42*q+lift*(36-30*q),-27+55*q*q-7*y-2*lift);
+      b.set(mid.x-5*x+5*y+lift*(2-6*x),mid.y+(14+15*lift)*x+2*y,20-22*x-5*lift);
       dest.set(mid.x-.387*span*x+3.68*y,mid.y+.922*span*x+1.55*y,58);
       point.copy(src).multiplyScalar(u**3).addScaledVector(a,3*u*u*t)
         .addScaledVector(b,3*u*t*t).addScaledVector(dest,t**3);
@@ -166,8 +225,9 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
     const dir = tangents[k-1];
     const w = widths[k-1].applyAxisAngle(dir,twist*MathUtils.smoothstep(t,0,.85));
     const depth = w.clone().cross(dir).normalize();
+    w.lerp(axis,MathUtils.smoothstep(k,points.length-8,points.length)).normalize();
     const length = 10+(span-10)*(1-MathUtils.smoothstep(t,0,.40));
-    const r = .9+3.1*(1-MathUtils.smoothstep(t,0,.56));
+    const r = .9+(3.1+1.2*(1-lift))*(1-MathUtils.smoothstep(t,0,.56));
     for (let i=0;i<count;i++) {
       if (arm && strip && k===points.length) {
         point.copy(strip[i]).applyMatrix4(arm.upper);
@@ -179,6 +239,7 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
       }
     }
   }
+  redistributeFold(p.array,lift);
   p.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
   mesh.geometry.computeBoundingSphere();

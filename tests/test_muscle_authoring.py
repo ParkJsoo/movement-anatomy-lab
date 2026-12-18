@@ -103,6 +103,8 @@ GLTFLoader.prototype.parseAsync = async function(...args) {
                 assert result["anchorChangeMm"] < .1
                 assert result["seamMm"] < .02
                 assert len(result["overlapPairs"]) == 5
+                if name == "base" and muscle.startswith("latissimus-"):
+                    assert not any(result["overlapPairs"].values())
                 if muscle == "latissimus-left" and name != "base":
                     assert result["maxChangeMm"] == pytest.approx(4, abs=.01)
                     assert result["peakFrame"] == (64 if clip_id == "pull-up" else 173)

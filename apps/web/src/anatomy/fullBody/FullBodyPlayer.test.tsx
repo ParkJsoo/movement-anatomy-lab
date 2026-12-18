@@ -4,12 +4,25 @@ import { expect, it, vi } from 'vitest';
 import FullBodyPlayer from './FullBodyPlayer';
 import { motionPage } from './motionPage';
 import type { MotionDefinition, MotionEntry } from './types';
-import type { MotionFrame } from './stage';
+import type { ComponentProps } from 'react';
+import type { AtlasView } from '../AtlasView';
+import type { Surface } from '../atlas';
+
+const surface = (id:string,layer:Surface['layer']):Surface=>({
+  id,label:layer==='disc'?'척추사이원반 T1':id,en:id,area:'upper-back',side:'',layer,fit:{center:[0,0,0],span:10},
+});
+const items = [surface('bone','bone'),surface('left','muscle'),surface('right','muscle'),
+  surface('other','muscle'),surface('band','band'),surface('disc','disc')];
 
 vi.mock('../AtlasView',()=>({
-  AtlasView:({onStatus,motion}:{onStatus:(status:string)=>void;motion:MotionFrame})=>{
-    useEffect(()=>{onStatus('ready');},[]);
-    return <output>{motion.phase}</output>;
+  AtlasView:({onLoad,onStatus,motion,visible,onSelect}:ComponentProps<typeof AtlasView>)=>{
+    useEffect(()=>{onLoad(items);onStatus?.('ready');},[]);
+    return <>
+      <output data-visible={[...visible].join(',')} data-highlighted={motion?.highlighted?.join(',')}
+        data-follow={motion?.follow}>{motion?.phase}</output>
+      {items.filter(item=>visible.has(item.id)).map(item=>
+        <button key={item.id} onClick={()=>onSelect(item)}>pick {item.id}</button>)}
+    </>;
   },
 }));
 
@@ -45,4 +58,36 @@ it('지연 로드가 실패하면 다른 운동으로 바꾸지 않고 다시 �
   expect(await screen.findByRole('alert')).toHaveTextContent('팔 동작');
   expect(screen.getByRole('button',{name:'다시 시도'})).toBeVisible();
   expect(screen.getByRole('link',{name:'전신 탐색으로'})).toHaveAttribute('href','/');
+});
+
+it('두 근육과 뼈만 남기고 재생 위치와 이전 단독 보기를 복원한다',()=>{
+  const boneView = {label:'광배근과 뼈 보기',muscles:['left','right']};
+  const {container} = render(<FullBodyPlayer motion={entry} definition={{...definition,boneView}}/>);
+  container.querySelector('dialog')!.close = vi.fn();
+  const toggle = screen.getByRole('button',{name:boneView.label});
+  const frame = screen.getByRole('status');
+  fireEvent.click(screen.getByText('팔 펴기'));
+  fireEvent.click(screen.getByText('pick other'));
+  fireEvent.click(screen.getByText('선택만 보기'));
+  fireEvent.click(toggle);
+  expect(frame).toHaveTextContent('0.3');
+  expect(frame).toHaveAttribute('data-visible','bone,left,right');
+  expect(frame).toHaveAttribute('data-highlighted','left,right');
+  expect(frame).not.toHaveAttribute('data-follow');
+  fireEvent.click(screen.getByText('pick bone'));
+  expect(toggle).toHaveAttribute('aria-pressed','true');
+  fireEvent.change(screen.getByLabelText('팔 동작 재생 위치'),{target:{value:750}});
+  fireEvent.click(toggle);
+  expect(frame).toHaveTextContent('0.75');
+  expect(frame).toHaveAttribute('data-visible','other');
+  expect(frame).toHaveAttribute('data-follow','other');
+  expect(frame).not.toHaveAttribute('data-highlighted');
+  fireEvent.click(screen.getByText('주변 복원'));
+  expect(frame).toHaveAttribute('data-visible','bone,left,right,other,band,disc');
+});
+
+it('지정된 근육이 하나라도 없으면 뼈 보기 버튼을 숨긴다',()=>{
+  const boneView = {label:'광배근과 뼈 보기',muscles:['left','missing']};
+  render(<FullBodyPlayer motion={entry} definition={{...definition,boneView}}/>);
+  expect(screen.queryByText(boneView.label)).toBeNull();
 });

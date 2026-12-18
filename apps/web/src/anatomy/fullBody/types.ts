@@ -50,6 +50,7 @@ export interface ControlledRig extends BaseRig {
 export type MotionDefinition = {
   // Optional motion-specific surfaces join picking and disposal with the atlas.
   addSurfaces?:(model:Group)=>void;
+  boneView?:{label:string; muscles:readonly string[]};
   durationMs:number;
   initialFocus:()=>Focus;
   widthRatio:number;

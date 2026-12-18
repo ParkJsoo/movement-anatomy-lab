@@ -347,11 +347,12 @@ export function AtlasView(props: Props) {
           const faded = !topic && latest.current.display?.faded.includes(item.id);
           const alpha = motion ? Math.min(opacity,motion.reveal ? .12 : 1) : .25;
           setOpacity(mesh.material, faded ? alpha : 1-zoom*fade);
+          const highlighted = selected ? item.id===selected : motion?.highlighted?.includes(item.id);
           // The added latissimus carries its own belly-to-tendon gradient.
           if (mesh.material.vertexColors) {
-            if (item.id===selected) mesh.material.color.setRGB(.03,1.9,2.1);
+            if (highlighted) mesh.material.color.setRGB(.03,1.9,2.1);
             else mesh.material.color.setHex(0xffffff);
-          } else mesh.material.color.setHex(item.id === selected ? 0x098a87 : tint[item.layer]);
+          } else mesh.material.color.setHex(highlighted ? 0x098a87 : tint[item.layer]);
         });
         render();
       };

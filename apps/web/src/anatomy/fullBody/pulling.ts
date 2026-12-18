@@ -21,6 +21,7 @@ export function pulling(straight:boolean):MotionDefinition {
       latInfo,
     ],
     addSurfaces:addLats,
+    boneView:{label:'광배근과 뼈 보기',muscles:['latissimus-left','latissimus-right']},
     control:heightControl(t=>-pullArms(t,straight).bar.y,'골반','풀업 높이 조절'),
     bind(meshes) {
       setLegSupport(meshes,0,20*rad,-5*rad,26*rad);

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Bone, Check, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
 import { LicenseLink } from '../../LicenseLink';
 import { AtlasView } from '../AtlasView';
 import { cameFrom, cameFromDirectory } from '../structureLinks';
@@ -15,6 +15,12 @@ import '../bodyHome.css';
 import './player.css';
 
 type Panel = '구조 찾기'|'표시층'|'모형 정보';
+type Selection = {chosen:string|null; follow:string|null; reveal:boolean; solo:boolean};
+
+function hasBonesAndMuscles(items:Surface[], view:MotionDefinition['boneView']) {
+  return view && view.muscles.length>0 && items.some(s=>s.layer==='bone') &&
+    view.muscles.every(id=>items.some(s=>s.id===id && s.layer==='muscle'));
+}
 
 function CatalogLink({id,label}:Pick<MotionEntry,'id'|'label'>) {
   const {catalog} = useStudies();
@@ -31,7 +37,7 @@ export default function FullBodyPlayer(props:Props) {
 
 function Session({motion,definition}:Props) {
   const {label,id} = motion;
-  const {initialFocus,control,cue} = definition;
+  const {initialFocus,control,cue,boneView} = definition;
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
   const ready = status==='ready';
   const player = useMotionPlayback(ready,definition.durationMs);
@@ -49,6 +55,7 @@ function Session({motion,definition}:Props) {
   const [opacity,setOpacity] = useState(1);
   const [reveal,setReveal] = useState(false);
   const [solo,setSolo] = useState(false);
+  const [previous,setPrevious] = useState<Selection>();
   const [query,setQuery] = useState('');
   const [panel,setPanel] = useState<Panel>();
   const [undo,setUndo] = useState<number>();
@@ -59,16 +66,41 @@ function Session({motion,definition}:Props) {
   const index = useMemo(()=>indexSurfaces(items),[items]);
   const results = useMemo(()=>query.trim()?findSurfaces(index,query):index,[index,query]);
   const selected = items.find(s=>s.id===chosen);
+  const available = useMemo(()=>hasBonesAndMuscles(items,boneView),[boneView,items]);
+  const highlighted = available && previous ? boneView?.muscles : undefined;
   const surfaces = useMemo(()=>{
     const visible = new Set<string>(), faded:string[]=[];
     for (const s of items) {
       if (solo && chosen && s.id!==chosen) continue;
+      if (highlighted) {
+        if (s.layer==='bone' || highlighted.includes(s.id)) visible.add(s.id);
+        continue;
+      }
       const outside = s.layer==='muscle' && s.id!==chosen;
       if (!outside || opacity>0) visible.add(s.id);
       if ((outside && opacity<1) || (reveal && s.id!==chosen)) faded.push(s.id);
     }
     return {visible,display:{hidden:[],faded}};
-  },[items,chosen,opacity,solo,reveal]);
+  },[items,chosen,opacity,solo,reveal,highlighted]);
+
+  function toggleBones() {
+    // Keep the transport and free camera independent of the temporary view.
+    pendingEntry.current = null;
+    if (follow && !previous?.follow) setFocus(initialFocus());
+    if (previous) {
+      setChosen(previous.chosen);
+      setFollow(previous.follow);
+      setSolo(previous.solo);
+      setReveal(previous.reveal);
+      setPrevious(undefined);
+    } else {
+      setPrevious({chosen,follow,solo,reveal});
+      setChosen(null);
+      setFollow(null);
+      setReveal(false);
+      setSolo(false);
+    }
+  }
 
   function show(next:Panel) {
     player.pause();
@@ -79,8 +111,10 @@ function Session({motion,definition}:Props) {
     pendingEntry.current = null;
     player.pause();
     if (!closeUp && follow===item.id) return;
+    const inView = highlighted && (item.layer==='bone' || highlighted.includes(item.id));
+    if (!inView) setPrevious(undefined);
     setSolo(false);
-    setReveal(closeUp);
+    setReveal(closeUp && !inView);
     setExplored(true);
     setChosen(item.id);
     setFollow(closeUp ? item.id : null);
@@ -100,6 +134,7 @@ function Session({motion,definition}:Props) {
   }
   function hideMuscles() {
     pendingEntry.current = null;
+    setPrevious(undefined);
     setReveal(false);
     setOpacity(0);
     setSolo(false);
@@ -117,7 +152,14 @@ function Session({motion,definition}:Props) {
       {returnLabel ? <button aria-label={returnLabel+(returnLabel==='목록'?'으로':'로')+' 돌아가기'} onClick={()=>history.back()}>
         <ArrowLeft size={20}/><span>{returnLabel}</span>
       </button> : <a href="/" aria-label="전신 탐색으로"><ArrowLeft size={20}/><span>전신 탐색</span></a>}
-      <h1>{label}</h1>
+      <div className="fb-title">
+        <h1>{label}</h1>
+        {ready && available && boneView && <button className="fb-bones" aria-pressed={!!highlighted}
+          onClick={toggleBones} title={highlighted?'이전 보기로 돌아가기':boneView.label}>
+          {highlighted?<Check aria-hidden size={16}/>:<Bone aria-hidden size={16}/>}
+          {boneView.label}
+        </button>}
+      </div>
       <div>
         <button aria-label="구조 찾기" title="구조 찾기" disabled={!ready} onClick={()=>show('구조 찾기')}><Search size={20}/></button>
         <button aria-label="모형 정보" title="모형 정보" onClick={()=>show('모형 정보')}><Info size={20}/></button>
@@ -136,6 +178,8 @@ function Session({motion,definition}:Props) {
       onWheelCapture={showHints ? ()=>setExplored(true) : undefined}>
       <AtlasView focus={focus} zoomStep={zoom} selected={chosen} onLoad={next=>{
         setItems(next);
+        if (!hasBonesAndMuscles(next,boneView) || (previous?.chosen && !next.some(s=>s.id===previous.chosen)))
+          setPrevious(undefined);
         // A retry can add a structure missing from the base atlas.
         const structure = pendingEntry.current && next.find(s=>s.id===pendingEntry.current);
         if (structure) {
@@ -152,7 +196,7 @@ function Session({motion,definition}:Props) {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        motion={{definition,label,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal,solo}}/>
+        motion={{definition,label,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal,solo,highlighted}}/>
       {ready && <>
         {control && <MotionHandle control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
         <div className="fb-actions" ref={actions}>
@@ -194,11 +238,12 @@ function Session({motion,definition}:Props) {
           {!results.length && <p>일치하는 구조가 없습니다.</p>}</div>
       </>}
       {panel==='표시층' && <>
-        <label>근육 불투명도<input type="range" min="0" max="100" value={Math.round(opacity*100)}
-          onChange={e=>{setReveal(false);setSolo(false);setOpacity(e.currentTarget.valueAsNumber/100);}}/></label>
+        {highlighted && <button onClick={()=>{toggleBones();sheet.current?.close();}}>이전 보기로 돌아가기</button>}
+        <label>근육 불투명도<input type="range" min="0" max="100" value={highlighted?0:Math.round(opacity*100)}
+          onChange={e=>{setPrevious(undefined);setReveal(false);setSolo(false);setOpacity(e.currentTarget.valueAsNumber/100);}}/></label>
         <button onClick={hideMuscles}>근육 숨기기</button>
-        <button onClick={()=>{setReveal(false);setOpacity(1);setSolo(false);sheet.current?.close();}}>모두 표시</button>
-        <p>선택한 근육은 불투명하게 유지됩니다.</p>
+        <button onClick={()=>{setPrevious(undefined);setReveal(false);setOpacity(1);setSolo(false);sheet.current?.close();}}>모두 표시</button>
+        <p>{highlighted?'불투명도를 바꾸면 광배근과 뼈 보기가 끝납니다.':'불투명도를 조절하면 선택한 근육은 그대로 보입니다. 근육 숨기기는 선택한 근육도 숨깁니다.'}</p>
       </>}
       {panel==='모형 정보' && <>
         <h3>조작 방법</h3>
@@ -206,7 +251,7 @@ function Session({motion,definition}:Props) {
         {definition.info.map(text=><p key={text}>{text}</p>)}
         {fallback}
         <h3>표현 범위와 출처</h3>
-        <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.</p>
+        <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.{available && ' 광배근과 뼈 보기에서는 한 구조를 선택하기 전까지 양쪽 광배근을 청록색으로 표시합니다.'}</p>
         <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 전신 지도의 자세와 표면을 실시간으로 변형했습니다.</p>
         <LicenseLink/>
       </>}

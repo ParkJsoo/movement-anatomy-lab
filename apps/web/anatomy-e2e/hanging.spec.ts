@@ -35,11 +35,27 @@ for (const [query,id,label,cue,part] of [
     }
     await button(cue).click();
     await expect(slider).toHaveValue('500');
+    const bones = button('광배근과 뼈 보기');
+    if (part) await expect(bones).toHaveCount(0);
+    else {
+      await bones.click();
+      await expect(bones).toHaveAttribute('aria-pressed','true');
+      await expect(slider).toHaveValue('500');
+      await expect(handle).toBeVisible();
+      await bones.click();
+    }
     await button('구조 찾기').click();
     await page.getByRole('searchbox').fill(part ? '큰허리근' : '광배근');
     await page.getByRole('button',{name:part ? /오른쪽 큰허리근/ : /오른쪽 넓은등근/}).click();
     await button('선택만 보기').click();
     await expect(handle).toBeHidden();
+    if (!part) {
+      await bones.click();
+      await expect(handle).toBeVisible();
+      await bones.click();
+      await expect(handle).toBeHidden();
+      await expect(button('주변 복원')).toBeVisible();
+    }
     await slider.press('End');
     await expect(slider).toHaveValue('1000');
     await expect(page.locator('.fb-picked')).toContainText(part ? '오른쪽 큰허리근' : '오른쪽 넓은등근');
@@ -48,6 +64,12 @@ for (const [query,id,label,cue,part] of [
     await expect(handle).toBeVisible();
     await button('재생').click();
     await expect(slider).not.toHaveValue('1000');
+    if (!part) await bones.click();
     await button('일시정지').click();
+    if (!part) {
+      await button('표시층').click();
+      await button('모두 표시').click();
+      await expect(bones).toHaveAttribute('aria-pressed','false');
+    }
   });
 }

@@ -12,6 +12,7 @@ export interface MotionFrame {
   opacity:number;
   reveal:boolean;
   solo:boolean;
+  highlighted?:readonly string[];
 }
 
 export function motionStage(definition:MotionDefinition, scene:Scene, model:Group, meshes:Mesh[],

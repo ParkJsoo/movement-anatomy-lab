@@ -333,7 +333,6 @@ export function BodyHome({configured}:{configured:boolean}) {
       {panel==='더 보기' && <>
         <a href={atlasPath}>상세 지도 열기 <ArrowRight size={16}/></a>
         {(configured || !__DEMO__) && <a href={areaUrl}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
-        <a href="/anatomy?area=calf">종아리와 발목 자세히 보기 <ArrowRight size={16}/></a>
         {!__DEMO__ && <a href={studyPath+'?q=부상'}>부상과 증상 <ArrowRight size={16}/></a>}
         {!configured && <p>다른 운동과 관절 직접 조작에는 별도 운동 자료가 필요합니다.</p>}
         <LicenseLink />

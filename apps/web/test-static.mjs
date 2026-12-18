@@ -78,7 +78,10 @@ try {
     await page.getByRole('link',{name:'전신 탐색으로'}).click();
     await button('더 보기').click();
     assert.equal(await page.getByRole('dialog').locator('a[href="/"]').count(), 0);
-    await page.getByRole('link',{name:'종아리와 발목 자세히 보기'}).click();
+    assert.equal(await page.getByRole('dialog').locator('a[href*="area=calf"]').count(), 0);
+    await page.getByRole('link',{name:'상세 지도 열기'}).click();
+    await page.getByLabel('구조 찾기',{exact:true}).selectOption('FJ1405');
+    await page.getByRole('link',{name:'뒤꿈치 들기 시작 자세로 보기'}).click();
     await button('자산 다시 시도').click();
     await page.locator('[data-testid="anatomy-viewer"][data-ready="true"]').waitFor();
     await button('정적 장면 저장').click();

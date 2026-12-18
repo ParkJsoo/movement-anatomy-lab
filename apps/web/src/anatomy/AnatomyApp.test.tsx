@@ -19,7 +19,7 @@ it.each([false, true])('운동 목록 설정에 맞춰 시작 화면과 정적 �
   const list = () => screen.queryByRole('link', { name: /^운동 목록 열기|^운동 찾기$/ });
   expect(list()).toHaveAttribute('href', '/anatomy/studies?view=exercise');
   expect(screen.getByRole('link', { name: /부위별 운동 찾기/ })).toHaveAttribute('href', '/anatomy/studies?view=area');
-  expect(screen.getByRole('link',{name:'종아리와 발목 자세히 보기'})).toHaveAttribute('href','/anatomy?area=calf');
+  expect(screen.queryByRole('link',{name:'종아리와 발목 자세히 보기'})).toBeNull();
   expect(screen.getByRole('link',{name:'부상과 증상'})).toHaveAttribute('href','/anatomy/studies?q=부상');
   cleanup();
   history.replaceState(null,'','/anatomy?area=calf');

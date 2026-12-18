@@ -110,8 +110,9 @@ try {
     await fits();
     await page.screenshot({ path: join(root, 'home-' + width + '.png') });
     await hit('더 보기');
+    await expect(page.getByRole('dialog').locator('a[href*="area=calf"]')).toHaveCount(0);
     fail = '/anatomy/manifest.json';
-    await page.getByRole('link',{name:'종아리와 발목 자세히 보기'}).click();
+    await page.goto(origin + '/anatomy?area=calf');
     await hit('자산 다시 시도');
     await ready.waitFor();
     await hit('정적 장면 저장');

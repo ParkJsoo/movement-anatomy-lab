@@ -17,7 +17,7 @@ npm --prefix apps/web run dev
 
 On the [home screen](http://127.0.0.1:5173/), enter an exercise name and press Enter or open **운동 찾기** (Find exercises). The top-left arrow in a full-body exercise returns to the list or atlas you came from. If you started on the home screen, use **전신 탐색** (Body explorer) to return there.
 
-Use **구조 목록** (Structures) to search by name or region and **표시층** (Layers) to control visibility. Open **더 보기** (More, …) at the top right for **상세 지도 열기** (Detailed atlas), **종아리와 발목 자세히 보기** (Calf and ankle) or **부상과 증상** (Injuries and symptoms). The interface is in Korean.
+Use **구조 목록** (Structures) to search by name or region and **표시층** (Layers) to control visibility. Open **더 보기** (More, …) at the top right for **상세 지도 열기** (Detailed atlas), **부위별 운동 찾기** (Find exercises by region) or **부상과 증상** (Injuries and symptoms). The interface is in Korean.
 
 Full-body exercises require WebGL 2. Press Play if reduced motion is enabled.
 
@@ -125,6 +125,8 @@ With an [indexed catalog](anatomy-authoring.md), the detailed map also offers **
 Open **부위로 보기** (By body area) in the exercise directory or **부상과 증상 살펴보기** (Injuries and symptoms) in the body map. Explore the shoulder (SLAP and rotator cuff tears), elbow (tennis elbow, golfer’s elbow and olecranon bursitis), wrist and hand (carpal tunnel syndrome, de Quervain’s tenosynovitis and mallet finger), lumbar spine (herniated disc), hip (trochanteric bursitis), knee (meniscus and ACL tears, patellar tendinopathy and prepatellar bursitis) and foot and ankle (Achilles tendinopathy, plantar fasciitis and lateral ankle sprain). Play the sequence or select **정상과 비교** (Compare with baseline). Drag or use the zoom buttons to move both views together. The Achilles view reduces overlap in copies of the tendon, soleus and both gastrocnemius heads. The lumbar view fits the top and bottom of the disc to the adjacent vertebrae. The mallet finger view adjusts the right middle finger’s distal phalanx and shows the tip bending as the extensor tendon separates. Orange marks the area to observe. Small gaps or overlaps may remain. The baseline is the model before the example change. Magnitude and speed are illustrative. These scenes cannot diagnose an individual. Each view links to its sources.
 
 ## Calf and ankle details
+
+In **부위별 운동 찾기** (Find exercises by region), search for **종아리** (calf) and choose **오른쪽 종아리 정적 탐색** (Right calf, static view). You can also select the right Achilles tendon in the detailed atlas and choose **뒤꿈치 들기 시작 자세로 보기** (View the starting position for heel raises).
 
 Open the [calf detail view](http://127.0.0.1:5173/anatomy?area=calf) and switch between **서서 · 무릎 폄** (standing, knee extended) and **앉아서 · 무릎 굽힘** (seated, knee flexed). Each model shows the start of its heel raise.
 

@@ -9,13 +9,22 @@ test('기본 주소와 기존 전신 링크에서 같은 해부학 홈과 상세
     const menu = page.getByRole('dialog', { name: '더 보기' });
     await expect(menu.getByRole('link', { name: '상세 지도 열기' })).toHaveAttribute('href', '/anatomy/atlas');
     await expect(menu.locator('a[href="/"]')).toHaveCount(0);
-    await menu.getByRole('link', { name: '종아리와 발목 자세히 보기' }).click();
-    await expect(page.getByRole('heading', { name: '종아리와 발목의 연결' })).toBeVisible();
-    await expect(page).toHaveURL(/\/anatomy\?area=calf$/);
-    await page.reload();
-    await expect(page.locator('.anatomy-footer')).toHaveCSS('display', 'block');
-    await expect(page.getByRole('banner').getByRole('link')).toHaveText('전신으로');
+    await expect(menu.locator('a[href*="area=calf"]')).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: '부위별 운동 찾기' })).toBeVisible();
   }
+});
+
+test('종아리 상세는 부위별 운동 찾기에서 열고 새로고침할 수 있다', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '더 보기' }).click();
+  await page.getByRole('link', { name: '부위별 운동 찾기' }).click();
+  await page.getByRole('searchbox').fill('종아리');
+  await page.getByRole('link', { name: '오른쪽 종아리 정적 탐색' }).click();
+  await expect(page.getByRole('heading', { name: '종아리와 발목의 연결' })).toBeVisible();
+  await expect(page).toHaveURL(/\/anatomy\?area=calf$/);
+  await page.reload();
+  await expect(page.locator('.anatomy-footer')).toHaveCSS('display', 'block');
+  await expect(page.getByRole('banner').getByRole('link')).toHaveText('전신으로');
 });
 
 test('개발 서버가 장면 질문을 로컬 API로 전달한다', async ({ request }) => {

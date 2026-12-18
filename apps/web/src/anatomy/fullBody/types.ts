@@ -32,7 +32,7 @@ export interface MotionControl {
 }
 
 interface BaseRig {
-  apply:(phase:number)=>void;
+  apply:(phase:number,alternate?:boolean)=>void;
   // Place the anatomical model (metres) in the stage (millimetres).
   // Equipment belongs to the stage and stays put during solo viewing.
   placement?:{origin:Vector3;rotation:Quaternion};
@@ -51,14 +51,20 @@ export interface ControlledRig extends BaseRig {
   anchor:(view:Vector3)=>Vector3;
 }
 
-export type MotionDefinition = {
-  // Optional motion-specific surfaces join picking and disposal with the atlas.
-  addSurfaces?:(model:Group)=>void;
+type Playback = {
   durationMs:number;
-  initialFocus:()=>Focus;
-  widthRatio:number;
   cue?:{label:string;phase:number};
   info:readonly string[];
+};
+
+export type MotionDefinition = Playback & {
+  // A paired exercise shares this rig, camera and normalized cycle.
+  comparison?:Playback & {id:string;control:MotionControl};
+  priority?:readonly string[];
+  // Optional motion-specific surfaces join picking and disposal with the atlas.
+  addSurfaces?:(model:Group)=>void;
+  initialFocus:()=>Focus;
+  widthRatio:number;
 } & (
   | {control:MotionControl;bind:(meshes:Mesh[])=>ControlledRig}
   | {control?:undefined;bind:(meshes:Mesh[])=>BaseRig & {anchor?:never}}

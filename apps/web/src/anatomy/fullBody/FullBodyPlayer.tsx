@@ -5,7 +5,7 @@ import { AtlasView } from '../AtlasView';
 import { cameFrom, cameFromDirectory } from '../structureLinks';
 import { atlasPath, displayName, type Surface } from '../atlas';
 import { findSurfaces, indexSurfaces } from '../atlasSearch';
-import { studyUrl } from '../motions';
+import { motions, studyUrl } from '../motions';
 import { MotionHandle } from './MotionHandle';
 import type { MotionDefinition, MotionEntry } from './types';
 import { configuredCatalog, useStudies } from '../useStudies';
@@ -16,6 +16,13 @@ import './player.css';
 
 type Panel = '구조 찾기'|'표시층'|'모형 정보';
 type Selection = {chosen:string|null; follow:string|null; reveal:boolean; solo:boolean};
+
+function positionText(phase:number) {
+  const step = Math.round(phase*1000);
+  if (step===0 || step===1000) return '매달림';
+  if (step===500) return '최고점';
+  return (step<500?'상승':'하강')+' · 한 주기의 '+step/10+'%';
+}
 
 function hasBonesAndMuscles(items:Surface[], view:MotionEntry['boneView']) {
   return view && view.muscles.length>0 && items.some(s=>s.layer==='bone') &&
@@ -36,11 +43,25 @@ export default function FullBodyPlayer(props:Props) {
 }
 
 function Session({motion,definition}:Props) {
-  const {label,id,boneView} = motion;
-  const {initialFocus,control,cue} = definition;
+  const {initialFocus,comparison,priority} = definition;
+  const [alternate,setAlternate] = useState(false);
+  const pair = useMemo(()=>comparison
+    ? motions.filter(m=>m.id===motion.id || m.id===comparison.id) : [],[motion.id,comparison]);
+  const active = alternate && comparison ? comparison : definition;
+  const {control,cue} = active;
+  const {label,id,boneView} = alternate ? pair.find(m=>m.id!==motion.id) ?? motion : motion;
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
   const ready = status==='ready';
-  const player = useMotionPlayback(ready,definition.durationMs);
+  const player = useMotionPlayback(ready,active.durationMs);
+  function switchMotion(next:MotionEntry) {
+    if (next.id===id) return;
+    setAlternate(next.id!==motion.id);
+    // Keep one history entry so Back still returns to the original search.
+    const url = new URL(location.href);
+    url.searchParams.set('motion',next.id);
+    try { history.replaceState(history.state,'',url); } catch { /* Restricted history. */ }
+    document.title = 'Movement Anatomy Lab · 전신 '+next.label;
+  }
   const [focus,setFocus] = useState(initialFocus);
   const [zoom,setZoom] = useState(0);
   const [items,setItems] = useState<Surface[]>([]);
@@ -68,7 +89,15 @@ function Session({motion,definition}:Props) {
   const handle = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const picked = useRef<HTMLDivElement>(null);
-  const index = useMemo(()=>indexSurfaces(items),[items]);
+  const index = useMemo(()=>{
+    const rows = indexSurfaces(items);
+    if (!priority) return rows;
+    const rank = (item:Surface)=>{
+      const i = priority.indexOf(item.label);
+      return i<0 ? priority.length*2 : i*2+Number(item.side==='right');
+    };
+    return rows.sort((a,b)=>rank(a.item)-rank(b.item));
+  },[items,priority]);
   const results = useMemo(()=>query.trim()?findSurfaces(index,query):index,[index,query]);
   const selected = items.find(s=>s.id===chosen);
   const available = useMemo(()=>hasBonesAndMuscles(items,boneView),[boneView,items]);
@@ -164,7 +193,11 @@ function Session({motion,definition}:Props) {
         <ArrowLeft size={20}/><span>{returnLabel}</span>
       </button> : <a href="/" aria-label="전신 탐색으로"><ArrowLeft size={20}/><span>전신 탐색</span></a>}
       <div className="fb-title">
-        <h1>{label}</h1>
+        <h1 className={pair.length===2?'sr-only':undefined}>{label}</h1>
+        {pair.length===2 && <div role="group" aria-label="같은 동작 단계에서 비교" className="fb-pair">
+          {pair.map(next=><button key={next.id} disabled={!ready} aria-pressed={next.id===id}
+            onClick={()=>switchMotion(next)}>{next.label}</button>)}
+        </div>}
         {ready && available && boneView && <button className="fb-bones" aria-pressed={!!highlighted}
           onClick={toggleBones} title={highlighted?'이전 보기로 돌아가기':boneView.label}>
           {highlighted?<Check aria-hidden size={16}/>:<Bone aria-hidden size={16}/>}
@@ -207,9 +240,9 @@ function Session({motion,definition}:Props) {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        motion={{definition,label,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal,solo,highlighted}}/>
+        motion={{definition,label,alternate,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal,solo,highlighted}}/>
       {ready && <>
-        {control && <MotionHandle control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
+        {control && <MotionHandle key={id} control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
         <div className="fb-actions" ref={actions}>
           <button title="표시층" aria-label="표시층" onClick={()=>show('표시층')}><Layers size={20}/></button>
           <button title="확대" aria-label="확대" onClick={()=>{setExplored(true);setZoom(z=>z+1);}}><Plus size={20}/></button>
@@ -232,12 +265,13 @@ function Session({motion,definition}:Props) {
           {player.playing?<Pause size={19} fill="currentColor"/>:<Play size={19} fill="currentColor"/>}
         </button>
         <div className="fb-track">
-          <input type="range" aria-label={label+' 재생 위치'} min={0} max={1000} value={Math.round(player.phase*1000)}
+          <input type="range" aria-label={label+' 재생 위치'}
+            aria-valuetext={comparison ? positionText(player.phase) : undefined} min={0} max={1000} value={Math.round(player.phase*1000)}
             onChange={e=>player.seek(e.currentTarget.valueAsNumber/1000)}/>
-          {cue && <button style={{left:cue.phase*100+'%'}} onClick={()=>player.seek(cue.phase)}>{cue.label}</button>}
+          {cue && <button title={comparison?'최고점으로 이동':undefined} style={{left:cue.phase*100+'%'}} onClick={()=>player.seek(cue.phase)}>{cue.label}</button>}
         </div>
         <button aria-label="재생 속도 변경" onClick={player.toggleSpeed}>{player.speed}×</button>
-        <button aria-label="처음 자세" title="처음 자세" onClick={()=>player.seek(0)}><RotateCcw size={18}/></button>
+        <button aria-label="처음 자세" title={comparison?'매달림으로 이동':'처음 자세'} onClick={()=>player.seek(0)}><RotateCcw size={18}/></button>
       </div>
     </div>}
     <dialog className="body-sheet" ref={sheet} aria-label={panel} onClose={()=>setPanel(undefined)}>
@@ -259,7 +293,7 @@ function Session({motion,definition}:Props) {
       {panel==='모형 정보' && <>
         <h3>조작 방법</h3>
         <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
-        {definition.info.map(text=><p key={text}>{text}</p>)}
+        {active.info.map(text=><p key={text}>{text}</p>)}
         {fallback}
         <h3>표현 범위와 출처</h3>
         <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.{available && ' 광배근과 뼈 보기에서는 한 구조를 선택하기 전까지 양쪽 광배근을 청록색으로 표시합니다.'}</p>

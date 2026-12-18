@@ -140,7 +140,7 @@ function section([x,y,z,u,v,w]:Profile,side:number) {
 
 type Motion = {
   profiles: Record<string,Profile>;
-  straight?:Record<string,number>;
+  straightTop?:Record<string,number>;
   clearance?:(path:Path,side:number,w:number,depth:number,point:Vector3)=>void;
   sample?:(label:string,area:string,p:Vector3)=>[Path,number]|undefined;
 };
@@ -177,25 +177,23 @@ function bind(mesh:Mesh,palette:Palette,motion:Motion) {
   });
   if (!profile) return ()=>apply(1);
   const [extended,bent,mid] = profile.slice(6);
-  if (motion.straight) {
-    const top = motion.straight[label] ?? extended;
-    return (depth:number)=>apply(MathUtils.lerp(extended,top,depth));
-  }
+  const top = motion.straightTop?.[label] ?? extended;
   const correction = mid-(extended+bent)/2;
-  return (depth:number)=>apply(MathUtils.lerp(extended,bent,depth)+4*correction*depth*(1-depth));
+  return (depth:number,straight:boolean)=>apply(straight ? MathUtils.lerp(extended,top,depth)
+    : MathUtils.lerp(extended,bent,depth)+4*correction*depth*(1-depth));
 }
 
 export function bindArmMuscles(meshes:Mesh[],motion:Motion) {
   const left:Palette = new Map(), right:Palette = new Map();
-  const updates:((depth:number)=>void)[] = [];
+  const updates:((depth:number,straight:boolean)=>void)[] = [];
   for (const mesh of meshes) {
     const {side,layer} = mesh.userData;
     if (layer!=='muscle' && layer!=='band') continue;
     updates.push(bind(mesh,side==='left' ? left : right,motion));
   }
-  return (pose:{left:MovingArm;right:MovingArm},depth:number)=>{
-    for (const slot of left.values()) slot.update(pose.left,motion.straight ? 0 : depth);
-    for (const slot of right.values()) slot.update(pose.right,motion.straight ? 0 : depth);
-    for (const update of updates) update(depth);
+  return (pose:{left:MovingArm;right:MovingArm},depth:number,straight=false)=>{
+    for (const slot of left.values()) slot.update(pose.left,straight ? 0 : depth);
+    for (const slot of right.values()) slot.update(pose.right,straight ? 0 : depth);
+    for (const update of updates) update(depth,straight);
   };
 }

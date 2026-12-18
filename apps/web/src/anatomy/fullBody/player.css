@@ -79,3 +79,24 @@
   .fb-gestures>span:not(.fb-gesture-part) svg { display:none; }
   .fb-gestures>span { gap:3px; }
 }
+
+.fb-pair { display:flex; background:#dfe8e3; border-radius:24px; }
+.fb-pair button { color:#43625b; padding:0 16px; font-size:15px; white-space:nowrap; }
+.fb-pair button[aria-pressed=true] { border-radius:24px; background:white; color:var(--pine); box-shadow:inset 0 0 0 1px #78a49b,0 1px 5px #21473b20; }
+.fb-pair button:hover { border-radius:24px; }
+@media (max-width:660px) {
+  .fb-title:has(.fb-pair) { gap:6px; }
+  .fb-pair button { font-size:14px; padding:0 10px; }
+  .fb-title:has(.fb-pair) .fb-bones { padding:0 9px; font-size:13px; }
+}
+@media (max-width:420px) {
+  .fb-bar:has(.fb-pair) { padding-inline:0; }
+  .fb-pair button { padding:0 7px; }
+  .fb-title:has(.fb-pair) .fb-bones { gap:3px; padding:0 6px; }
+}
+@media (max-width:370px) {
+  .fb-title:has(.fb-pair) { gap:3px; }
+  .fb-pair button { padding:0 4px; font-size:13px; }
+  .fb-title:has(.fb-pair) .fb-bones { font-size:12px; padding:0 2px; }
+  .fb-title:has(.fb-pair) .fb-bones svg { display:none; }
+}

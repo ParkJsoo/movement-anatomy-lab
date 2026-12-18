@@ -86,6 +86,7 @@ export function AtlasView(props: Props) {
         // supplement and real bounds so the selection survives a retry.
         setStatus('unavailable');
       }
+      let motionLabel = latest.current.motion?.label;
       if (renderer) {
         const canvas = renderer.domElement;
         cleanup.push(() => { renderer.dispose(); canvas.remove(); });
@@ -321,7 +322,14 @@ export function AtlasView(props: Props) {
             camera.updateProjectionMatrix();
           }
         }
-        if (stage && latest.current.motion) stage.update(latest.current.motion);
+        if (stage && latest.current.motion) {
+          const frame = latest.current.motion;
+          if (frame.label!==motionLabel) {
+            motionLabel = frame.label;
+            canvas.setAttribute('aria-label','전신 '+motionLabel+' · 끌어서 회전, 눌러서 구조 선택');
+          }
+          stage.update(frame);
+        }
         // Cross-fade the original supraspinatus with its authored tendon detail.
         if (guide && topic?.id === 'cuff') {
           guide.group.visible = zoom > 0;

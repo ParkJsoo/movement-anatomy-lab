@@ -54,7 +54,7 @@ export function hang(meshes:Mesh[],straight=false) {
   const arm = (mesh:Mesh)=>mesh.userData.side==='left'?pose.left:pose.right;
   return {
     placement,decoration:bar,dispose,hideEquipmentOnFollow:true,
-    suspend(next:typeof pose,progress:number) {
+    suspend(next:typeof pose,progress:number,armStraight=straight) {
       pose = next;
       // Solve in atlas metres, then translate the body so that both
       // hands stay on the stationary shaft in stage millimetres.
@@ -63,7 +63,7 @@ export function hang(meshes:Mesh[],straight=false) {
         mesh.matrix.copy(arm(mesh)[joint]);
         mesh.matrixWorldNeedsUpdate = true;
       }
-      muscles(pose,progress);
+      muscles(pose,progress,armStraight);
       lats(pose);
     },
     orientation(mesh:Mesh) {

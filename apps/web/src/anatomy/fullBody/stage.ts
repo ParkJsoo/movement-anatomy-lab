@@ -6,6 +6,7 @@ export interface MotionFrame {
   definition:MotionDefinition;
   label:string;
   phase:number;
+  alternate?:boolean;
   follow:string|null;
   handle:{current:HTMLButtonElement|null};
   overlays:{current:HTMLElement|null}[];
@@ -30,7 +31,7 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
   restorePlacement();
   if (decoration) scene.add(decoration);
   const targets = new Map(meshes.map(mesh=>[mesh.name,mesh]));
-  let phase = -1;
+  let phase = -1, alternate = false;
   let reference:Quaternion|undefined;
   let last:string|null = null;
   const tracked = new Vector3();
@@ -38,9 +39,10 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
     update(frame:MotionFrame) {
       if (decoration) decoration.visible = !frame.solo && !(rig.hideEquipmentOnFollow && frame.follow);
 
-      const changed = frame.phase!==phase;
+      const changed = frame.phase!==phase || !!frame.alternate!==alternate;
       if (changed) {
-        rig.apply(frame.phase);
+        alternate = !!frame.alternate;
+        rig.apply(frame.phase,alternate);
         phase = frame.phase;
       }
       // A fixed support can move the whole model on each sample. Restore
@@ -84,12 +86,13 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
     },
     place(frame:MotionFrame,w:number,h:number,notice:HTMLElement|null=null) {
       const button = frame.handle.current;
-      if (!button || !definition.control || !rig.anchor) return;
+      const control = frame.alternate ? definition.comparison?.control : definition.control;
+      if (!button || !control || !rig.anchor) return;
       const view = camera.position.clone().sub(controls.target).normalize();
       const pixel = model.localToWorld(rig.anchor(view.applyQuaternion(inverse)).clone()).project(camera);
       // Keep the same pointer target throughout a close-up, even when the
       // anatomical anchor crosses the edge of the viewport during playback.
-      const docked = !!(frame.follow && definition.control.dockOnFollow);
+      const docked = !!(frame.follow && control.dockOnFollow);
       button.toggleAttribute('data-docked',docked);
       const radius = button.offsetWidth/2;
       const halfHeight = button.offsetHeight/2;
@@ -108,8 +111,8 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
       const outside = !docked && (Math.abs(pixel.x)>1 || Math.abs(pixel.y)>1);
       button.style.visibility = frame.solo || decoration?.visible===false || outside || covered ? 'hidden' : 'visible';
       // Bound the gesture length independently of the projected position.
-      const travel = definition.control.travel*1000*h*camera.zoom/(camera.top-camera.bottom);
-      button.dataset.travel = String(Math.min(travel,(definition.control.axis==='x' ? w : h)*.42));
+      const travel = control.travel*1000*h*camera.zoom/(camera.top-camera.bottom);
+      button.dataset.travel = String(Math.min(travel,(control.axis==='x' ? w : h)*.42));
     },
     dispose() {
       if (decoration) scene.remove(decoration);

@@ -122,3 +122,48 @@ it('오른팔 가로 조작을 같은 장면에 연결해 반대편과 양발을
   expect(dispose).toHaveBeenCalledOnce();
   controls.dispose();
 });
+
+it.each(['pull-up','scapular-pull-up'])('%s에서 정지한 채 비교를 전환해도 개별 장면의 뼈와 근육을 재현한다',async id=>{
+  const {default:def} = await motions.find(m=>m.id===id)!.load();
+  const other = def.comparison!;
+  const {default:peer} = await motions.find(m=>m.id===other.id)!.load();
+  expect(peer.comparison?.id).toBe(id);
+  expect(other.durationMs).toBe(peer.durationMs);
+  expect(other.control.travel).toBe(peer.control?.travel);
+  const {model,meshes} = await atlas(def);
+  const scene = new Scene();
+  scene.add(model);
+  const camera = new OrthographicCamera(-1300,1300,1300,-1300,1,9000);
+  const controls = new OrbitControls(camera,document.createElement('canvas'));
+  camera.position.set(1200,800,-3000);
+  camera.zoom = 1.5;
+  const stage = motionStage(def,scene,model,meshes,camera,controls);
+  const reference = await atlas(peer);
+  const rig = peer.bind(reference.meshes);
+  const sample = (phase:number,alternate:boolean)=>{
+    stage.update({definition:def,label:id,phase,alternate,follow:null,solo:false,handle:{current:null},
+      overlays:[],opacity:1,reveal:false});
+  };
+  for (const phase of [.5,.25,.75,1,0]) {
+    sample(phase,false);
+    const origin = model.position.clone();
+    sample(phase,true);
+    rig.apply(phase);
+    expect(model.position.equals(rig.placement!.origin)).toBe(true);
+    if (phase===.5) expect(origin.distanceTo(model.position)).toBeGreaterThan(400);
+    const mismatch = meshes.find((mesh,i)=>{
+      const expected = reference.meshes[i];
+      const points = expected.geometry.getAttribute('position').array;
+      return !mesh.matrix.equals(expected.matrix) ||
+        mesh.geometry.getAttribute('position').array.some((n,j)=>n!==points[j]);
+    });
+    expect(mismatch?.name).toBeUndefined();
+    sample(phase,false);
+    expect(model.position.equals(origin)).toBe(true);
+    expect(camera.position.toArray()).toEqual([1200,800,-3000]);
+    expect(camera.zoom).toBe(1.5);
+  }
+  rig.dispose?.();
+  stage.dispose();
+  controls.dispose();
+});

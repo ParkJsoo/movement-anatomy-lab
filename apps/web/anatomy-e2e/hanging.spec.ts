@@ -73,3 +73,49 @@ for (const [query,id,label,cue,part] of [
     }
   });
 }
+
+test('검색에서 열린 풀업과 견갑 풀업을 같은 단계에서 왕복하고 어깨뼈 선택과 시점을 유지한다',async ({page})=>{
+  test.slow();
+  const button = (name:string)=>page.getByRole('button',{name,exact:true});
+  await page.goto('/');
+  const search = page.getByRole('searchbox');
+  await search.fill('광배근');
+  await search.press('Enter');
+  await button('턱이 봉 위로').click({timeout:20000});
+  const canvas = page.locator('canvas').first();
+  await canvas.evaluate(node=>node.dataset.comparison='same');
+  await button('재생 속도 변경').click();
+  await button('견갑 풀업').click();
+  await expect(page).toHaveURL('/?motion=scapular-pull-up&view=lats');
+  await expect(button('견갑 풀업')).toHaveAttribute('aria-pressed','true');
+  await expect(button('광배근과 뼈 보기')).toHaveAttribute('aria-pressed','true');
+  await expect(button('재생 속도 변경')).toHaveText('0.5×');
+  const slider = page.getByRole('slider');
+  await expect(slider).toHaveValue('500');
+  await expect(slider).toHaveAttribute('aria-valuetext','최고점');
+  await expect(canvas).toHaveAttribute('aria-label',/전신 견갑 풀업/);
+  await expect(button('어깨 내리기')).toBeVisible();
+  await button('구조 찾기').click();
+  const rows = page.locator('.body-list button');
+  await expect(rows.nth(0)).toContainText('왼쪽 넓은등근');
+  await expect(rows.nth(2)).toContainText('왼쪽 어깨뼈');
+  await expect(rows.nth(4)).toContainText('왼쪽 위팔뼈');
+  await rows.nth(2).click();
+  await slider.press('ArrowRight');
+  await button('풀업').click();
+  await expect(slider).toHaveValue('501');
+  await expect(slider).toHaveAttribute('aria-valuetext',/하강/);
+  await expect(page.locator('.fb-picked')).toContainText('왼쪽 어깨뼈');
+  await button('선택만 보기').click();
+  await button('견갑 풀업').click();
+  await expect(button('주변 복원')).toBeVisible();
+  await button('선택 해제').click();
+  await button('처음 자세').click();
+  await expect(slider).toHaveAttribute('aria-valuetext','매달림');
+  await button('재생').click();
+  await button('풀업').click();
+  await button('일시정지').click();
+  await expect(canvas).toHaveAttribute('data-comparison','same');
+  await button('검색으로 돌아가기').click();
+  await expect(search).toHaveValue('광배근',{timeout:20000});
+});

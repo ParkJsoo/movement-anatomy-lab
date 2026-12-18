@@ -103,9 +103,9 @@ export function bindPullMuscles(meshes:Mesh[],straight=false) {
     const {area,label} = mesh.userData;
     if (label==='넓은등근' || label==='큰원근') return false;
     return label==='목빗근' || ['upper-back','chest','shoulder','upper-arm','elbow','forearm','wrist-hand'].includes(area);
-  }),{profiles,sample,clearance,straight:straight ? straightTop : undefined});
-  return (pose:ReturnType<typeof pullArms>,progress:number)=>{
-    update(pose,progress);
+  }),{profiles,sample,clearance,straightTop});
+  return (pose:ReturnType<typeof pullArms>,progress:number,armStraight=straight)=>{
+    update(pose,progress,armStraight);
     teres(pose);
   };
 }

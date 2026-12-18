@@ -53,10 +53,14 @@ def animate_muscle(obj, part, poses, progress):
     for i, delta in enumerate(targets):
         add(f"Motion.{i+1:02}", weights[:, i], delta)
     for name, v in part["pins"].items():
-        obj.vertex_groups.new(name="Anchor." + name).add([v], 1, 'REPLACE')
-    if part["id"].startswith("latissimus-"):
-        for name, start, end in (("Trunk", 0, 25), ("Fold", 25, 35), ("Arm", 35, 37)):
-            obj.vertex_groups.new(name=name).add(list(range(start*32, end*32)), 1, 'REPLACE')
+        obj.vertex_groups.new(name="Anchor." + name).add(v, 1, 'REPLACE')
+    if "layout" in part:
+        layout = part["layout"]
+        count = layout["count"]
+        ranges = [("Trunk", 0, layout["throat"]+1), ("Fold", layout["throat"]+1, layout["fold"]+1),
+                  ("Arm", layout["fold"]+1, layout["junction"]), ("Tendon", layout["junction"], layout["endRow"]+1)]
+        for name, start, end in ranges:
+            obj.vertex_groups.new(name=name).add(list(range(start*count, end*count)), 1, 'REPLACE')
     obj.shape_key_add(name="Edit.All", from_mix=False).value = 1
     obj.active_shape_key_index = len(obj.data.shape_keys.key_blocks) - 1
     add("Edit.Hang", 1 - progress)
@@ -113,6 +117,8 @@ def create(data, reference, path, edits):
     for key, rgb in COLORS.items():
         materials[key] = bpy.data.materials.new(key)
         materials[key].diffuse_color = (*rgb, 1)
+    tendon = bpy.data.materials.new("Tendon")
+    tendon.diffuse_color = (.9, .75, .5, 1)
     groups = {}
     for key in ("01 Muscles", "02 Shoulder", "03 Ribs"):
         groups[key] = bpy.data.collections.new(key)
@@ -129,6 +135,12 @@ def create(data, reference, path, edits):
         mesh.from_pydata(z_up(xyz).tolist(), [], part["triangles"].tolist(), shade_flat=False)
         mesh.update()
         mesh.materials.append(materials[part["color"]])
+        if "layout" in part:
+            mesh.materials.append(tendon)
+            boundary = part["layout"]["junction"] * part["layout"]["count"]
+            for face in mesh.polygons:
+                if min(face.vertices) >= boundary:
+                    face.material_index = 1
         obj = bpy.data.objects.new(name, mesh)
         groups["01 Muscles" if muscle else "02 Shoulder" if moving else "03 Ribs"].objects.link(obj)
         obj["structure"] = part["label"] + " / " + part["side"]
@@ -251,7 +263,7 @@ def inspect(data, reference, baked, edited):
             x = poses[section]
             delta = np.linalg.norm(x - reference[name][section], axis=2) * 1000
             seam = np.linalg.norm(x[0] - x[-1], axis=1).max() * 1000
-            pin = delta[:, list(part["pins"].values())].max()
+            pin = delta[:, [v for group in part["pins"].values() for v in group]].max()
             if not np.isfinite(x).all() or seam > .02 or pin > .1 or (not edited and delta.max() > .1):
                 raise ValueError(f"Check {name} / {clip['id']} seam {seam} mm, anchor {pin} mm, max {delta.max()} mm")
             volumes = np.array([volume(p, part["triangles"]) for p in x])

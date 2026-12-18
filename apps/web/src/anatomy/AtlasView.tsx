@@ -150,7 +150,9 @@ export function AtlasView(props: Props) {
       for (const mesh of meshes) {
         mesh.material.dispose();
         mesh.geometry.computeVertexNormals();
-        mesh.material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.87 });
+        mesh.material = new THREE.MeshStandardMaterial({
+          side: THREE.DoubleSide, roughness: 0.87, vertexColors:mesh.name.startsWith('latissimus-') && mesh.geometry.hasAttribute('color'),
+        });
       }
       const light = new THREE.DirectionalLight(0xfff8eb, 2.2);
       light.position.set(-3,5,6);
@@ -345,7 +347,11 @@ export function AtlasView(props: Props) {
           const faded = !topic && latest.current.display?.faded.includes(item.id);
           const alpha = motion ? Math.min(opacity,motion.reveal ? .12 : 1) : .25;
           setOpacity(mesh.material, faded ? alpha : 1-zoom*fade);
-          mesh.material.color.setHex(item.id === selected ? 0x098a87 : tint[item.layer]);
+          // The added latissimus carries its own belly-to-tendon gradient.
+          if (mesh.material.vertexColors) {
+            if (item.id===selected) mesh.material.color.setRGB(.03,1.9,2.1);
+            else mesh.material.color.setHex(0xffffff);
+          } else mesh.material.color.setHex(item.id === selected ? 0x098a87 : tint[item.layer]);
         });
         render();
       };

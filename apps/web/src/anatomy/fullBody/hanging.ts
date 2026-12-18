@@ -79,4 +79,4 @@ export function hang(meshes:Mesh[],straight=false) {
   };
 }
 
-export const latInfo = '넓은등근(광배근)은 전신 지도에 없어 이 장면에 따로 그린 근사 표면입니다.';
+export const latInfo = '넓은등근(광배근)은 근사 모형입니다. 밝은 끝부분은 위팔뼈에 닿는 힘줄을 나타냅니다.';

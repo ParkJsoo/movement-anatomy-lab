@@ -1,6 +1,7 @@
 import { Group, Mesh, Triangle, OrthographicCamera, Scene, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { expect, it } from 'vitest';
+import { latLayout } from './latissimus';
 import { center } from './barGrip';
 import { atlasMeshes, measureShape } from './rigChecks';
 import { atSide } from './standingRig';
@@ -31,6 +32,7 @@ it.each([['풀업',pullUp,500],['견갑 풀업',scapular,30]] as const)('%s의 �
   };
   sample(0);
   const start = measures.map(measure=>measure());
+  const rest = new Map<Mesh,Vector3[]>();
   for (const phase of [0,.15,.25,.4,.5,.85,1]) {
     sample(phase);
     expect(bar.position.equals(fixed)).toBe(true);
@@ -44,19 +46,37 @@ it.each([['풀업',pullUp,500],['견갑 풀업',scapular,30]] as const)('%s의 �
       expect(Math.abs(volume/start[i].volume-1)).toBeLessThan(.05);
       if (phase===.5) expect(widths).not.toEqual(start[i].widths);
       const pos = m.geometry.getAttribute('position');
-      const tip = new Vector3().fromBufferAttribute(pos,pos.count-16);
+      const {count,endRow,junction} = latLayout;
       const bone = find('위팔뼈');
-      const p = bone.geometry.getAttribute("position"), faces = bone.geometry.index!, v = new Vector3();
-      const triangle = new Triangle();
-      tip.applyMatrix4(bone.matrix.clone().invert());
-      let gap = Infinity;
-      for (let j=0;j<faces.count;j+=3) {
-        triangle.a.fromBufferAttribute(p,faces.getX(j));
-        triangle.b.fromBufferAttribute(p,faces.getX(j+1));
-        triangle.c.fromBufferAttribute(p,faces.getX(j+2));
-        gap = Math.min(gap,triangle.closestPointToPoint(tip,v).distanceTo(tip));
+      const inverse = bone.matrix.clone().invert();
+      const local = (id:number)=>new Vector3().fromBufferAttribute(pos,id).applyMatrix4(inverse);
+      const strip = Array.from({length:count},(_,k)=>local(endRow*count+k));
+      const bend = local(junction*count);
+      if (!rest.has(m)) {
+        expect(pos.count).toBe((endRow+1)*count);
+        expect(strip[0].distanceTo(strip[count/2])).toBeGreaterThan(.018);
+        const colors = m.geometry.getAttribute('color');
+        expect(colors.getZ(endRow*count)).toBeGreaterThan(colors.getZ(0));
+        const p = bone.geometry.getAttribute('position'), faces = bone.geometry.index!;
+        const triangle = new Triangle(), v = new Vector3();
+        for (const tip of strip) {
+          let gap = Infinity;
+          for (let j=0;j<faces.count;j+=3) {
+            triangle.a.fromBufferAttribute(p,faces.getX(j));
+            triangle.b.fromBufferAttribute(p,faces.getX(j+1));
+            triangle.c.fromBufferAttribute(p,faces.getX(j+2));
+            gap = Math.min(gap,triangle.closestPointToPoint(tip,v).distanceTo(tip));
+          }
+          expect(gap).toBeGreaterThan(.0001);
+          expect(gap).toBeLessThan(.0003);
+        }
+        rest.set(m,[...strip,bend]);
       }
-      expect(gap).toBeLessThan(.003);
+      const initial = rest.get(m)!;
+      const drift = Math.max(...strip.map((tip,k)=>tip.distanceTo(initial[k])));
+      expect(drift).toBeLessThan(.000001);
+      if (phase===.5) expect(bend.distanceTo(initial[count])).toBeGreaterThan(.0001);
+      if (phase===1) expect(bend.distanceTo(initial[count])).toBeLessThan(.000001);
     }
   }
   sample(0,lats[0].name,true);

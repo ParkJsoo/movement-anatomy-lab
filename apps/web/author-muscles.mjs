@@ -16,11 +16,14 @@ const load = async name => (await runnerImport(join(root, 'src/anatomy/fullBody'
   { configFile: false })).module;
 
 // These are model landmarks, not measured anatomical insertions.
+const { latLayout } = await load('latissimus');
+const { count, endRow } = latLayout;
+const footprint = Array.from({length:count},(_,i)=>endRow*count+i);
 const muscles = {
-  'latissimus-left':  { count: 1184, pins: { FJ3262: 1168 } },
-  'latissimus-right': { count: 1184, pins: { FJ3368: 1168 } },
-  FJ1507M: { count: 1052, pins: { FJ3279: 397, FJ3262: 50 } },
-  FJ1507:  { count: 1044, pins: { FJ3384: 397, FJ3368: 48 } },
+  'latissimus-left':  { count: count*(endRow+1), pins: { FJ3262: footprint } },
+  'latissimus-right': { count: count*(endRow+1), pins: { FJ3368: footprint } },
+  FJ1507M: { count: 1052, pins: { FJ3279: [397], FJ3262: [50] } },
+  FJ1507:  { count: 1044, pins: { FJ3384: [397], FJ3368: [48] } },
 };
 const guides = ['FJ3262','FJ3368','FJ3279','FJ3384','FJ3237','FJ3362'];
 
@@ -31,6 +34,10 @@ function describe(mesh) {
   if (layer === 'muscle') {
     if (muscles[id].count !== points.count) throw Error('Check landmarks for '+id);
     node.pins = muscles[id].pins;
+    if (id.startsWith('latissimus-')) {
+      node.layout = latLayout;
+      node.colors = Array.from(geometry.attributes.color.array);
+    }
     // Capture undeformed geometry before bind, even when vertex ids haven't changed.
     node.positions = Array.from(points.array);
   } else {
@@ -95,7 +102,7 @@ async function sample(dir) {
     rig.dispose?.();
   }
   const binary = Buffer.concat(samples);
-  const input = { version: 1, fps, clips, nodes, transforms, progress,
+  const input = { version: 2, fps, clips, nodes, transforms, progress,
     atlasSha256: atlas.map(digest), samplesSha256: digest(binary) };
   input.geometrySignature = digest(JSON.stringify({ version: input.version, nodes }));
   input.signature = digest(JSON.stringify(input));

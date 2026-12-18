@@ -1,4 +1,4 @@
-import { BufferGeometry, MathUtils, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferGeometry, Color, CubicBezierCurve3, Quaternion, Ray, MathUtils, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { PullArm } from './pullArms';
 
 // Original illustrative sheet fitted around the posterior rib cage (mm).
@@ -8,17 +8,15 @@ const rows = [
   [8,902,-4, 87,878,-13, 3],
   [6,952,9, 102,934,27, 5],
   [5,1005,20, 114,996,47, 7],
-  [5,1063,6, 128,1060,52, 9],
-  [5,1114,-5, 142,1124,49, 10],
-  [7,1164,-9, 151,1176,47, 10],
-  [60,1200,-12, 159,1200,54, 8],
-
+  [5,1063,6, 132,1060,50, 9],
+  [7,1114,-11, 153,1124,41, 10],
+  [39,1164,-23, 156,1168,28, 10],
+  [83,1194,-24, 166,1194,18, 8],
 ];
-const count = 32, steps = 4, levels = 9*steps+1;
+const count = 32, steps = 4, levels = (rows.length-1)*steps+1;
 // Interpolate the sections once. A monotone slope keeps the folded edge
 // inside its two neighbours even near the narrow insertion.
 const sections = Array.from({length:levels},(_,k)=>{
-  if (k>6*steps) return rows[6];
   const j = Math.min(rows.length-2,Math.floor(k/steps)), t = k/steps-j;
   const slope = (a:number,b:number)=>a*b>0 ? 2*a*b/(a+b) : 0;
   return rows[j].map((a,i)=>{
@@ -28,23 +26,39 @@ const sections = Array.from({length:levels},(_,k)=>{
     return a+d*t+t*(1-t)*((1-t)*(m-d)+t*(d-n));
   });
 });
+const throat = levels-1, fold = throat+12, junction = fold+20, endRow = junction+12;
+const ring = Array.from({length:count},(_,i)=>[Math.cos(2*Math.PI*i/count),Math.sin(2*Math.PI*i/count)]);
+// Keep the Blender groups, landmark set and preview colours on the same ring boundaries.
+export const latLayout = {count,throat,fold,junction,endRow};
 const label = '넓은등근';
 export function addLats(model:Group) {
   for (const side of ['left','right']) {
     const geometry = new BufferGeometry(), indices:number[] = [];
-    const position = new Float32BufferAttribute(new Float32Array(count*levels*3),3);
+    const position = new Float32BufferAttribute(new Float32Array(count*(endRow+1)*3),3);
     geometry.setAttribute('position',position);
-    for (let j=0;j<levels-1;j++) for (let i=0;i<count;i++) {
+    const colors = new Float32BufferAttribute(new Float32Array(position.count*3),3);
+    const belly = new Color(0xb6665c), tendon = new Color(0xf3dfba), color = new Color();
+    for (let i=0;i<position.count;i++) {
+      const t = MathUtils.smoothstep(Math.floor(i/count),junction-3,junction+1);
+      color.copy(belly).lerp(tendon,t);
+      colors.setXYZ(i,color.r,color.g,color.b);
+    }
+    geometry.setAttribute('color',colors);
+    for (let j=0;j<endRow;j++) for (let i=0;i<count;i++) {
       const a=j*count+i,b=j*count+(i+1)%count;
       indices.push(a,b,b+count,a,b+count,a+count);
     }
     for (let i=1;i<count-1;i++) {
-      const end = count*(levels-1);
-      indices.push(0,i+1,i,end,end+i,end+i+1);
+      const end = count*endRow;
+      indices.push(0,i+1,i);
+      // Short chords span the attachment strip across its width, not along the shaft.
+      const a = Math.ceil(i/2);
+      if (i%2) indices.push(end+a-1,end+a,end+count-a);
+      else indices.push(end+a,end+count-a-1,end+count-a);
     }
     if (side==='left') indices.reverse();
     geometry.setIndex(indices);
-    const mesh = new Mesh(geometry,new MeshStandardMaterial());
+    const mesh = new Mesh(geometry,new MeshStandardMaterial({vertexColors:true}));
     mesh.name = 'latissimus-'+side;
     mesh.userData = {label,side,area:'upper-back',layer:'muscle',en:side+' latissimus dorsi'};
     shape(mesh);
@@ -52,45 +66,131 @@ export function addLats(model:Group) {
   }
 }
 
-function shape(mesh:Mesh,arm?:PullArm) {
+// Project the footprint onto the anterior triangles of each atlas humerus once.
+// Retain a small rendering clearance. This location is an anatomical approximation.
+function footprint(bone:Mesh,sign:number) {
+  const position = bone.geometry.getAttribute('position'), index = bone.geometry.index!;
+  const ray = new Ray(new Vector3(),new Vector3(0,0,-1));
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3();
+  const w = new Vector3(-.3,1,0).normalize();
+  const depth = w.clone().cross(new Vector3(10,3,-5.45)).normalize();
+  const strip = ring.map(([x,y])=>new Vector3(175.6,1262,86.55).addScaledVector(w,-10*x)
+    .addScaledVector(depth,-.9*y));
+  const heights = new Float64Array(count);
+  for (let j=0;j<index.count;j+=3) {
+    a.fromBufferAttribute(position,index.getX(j));
+    b.fromBufferAttribute(position,index.getX(j+1));
+    c.fromBufferAttribute(position,index.getX(j+2));
+    if (Math.min(a.y,b.y,c.y)>1.275 || Math.max(a.y,b.y,c.y)<1.253) continue;
+    strip.forEach((point,i)=>{
+      ray.origin.set(sign*point.x*.001,point.y*.001,.2);
+      if (ray.intersectTriangle(a,b,c,false,hit)) heights[i] = Math.max(heights[i],hit.z);
+    });
+  }
+  if (heights.some(z=>z===0)) throw Error('Missing humeral surface');
+  return strip.map((v,i)=>v.set(sign*v.x*.001,v.y*.001,heights[i]+.00024));
+}
+
+function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
   const sign = mesh.userData.side==='left' ? 1 : -1;
 
   const p = mesh.geometry.getAttribute('position');
   const point = new Vector3();
-  const tip = new Vector3(sign*.1725,1.24952,.075481);
-  if (arm) tip.applyMatrix4(arm.upper);
-  const rise = tip.y-1.25;
-  const thickness = 1/(1+.94*rise);
+  const at = (x:number,y:number,z:number) => {
+    const q = new Vector3(sign*x,y,z);
+    if (arm) q.multiplyScalar(.001).applyMatrix4(arm.upper).multiplyScalar(1000);
+    return q.setX(q.x*sign);
+  };
+  // Control points are in mm in the mirrored atlas frame. at() follows the upper arm.
+  // The height-dependent radii and guides are illustrative fits, not force or strain.
+  const tip = at(175.6,1262,86.55);
+  const lift = MathUtils.smoothstep(tip.y,1284,1406);
+  const thickness = 1-.104*lift;
+  const write = (row:number,i:number,q:Vector3) => p.setXYZ(row*count+i,q.x*sign*.001,q.y*.001,q.z*.001);
   sections.forEach(([x,y,z,u,v,w,r],k)=>{
     const j = k/steps;
     for (let i=0;i<count;i++) {
-      const angle = 2*Math.PI*i/count;
-      const t = .5-.5*Math.cos(angle);
-      // Curve the broad lower fibres around the flank.
-      const bow = 4*t*(1-t)*(4+9*Math.min(j,1))*(1-MathUtils.smoothstep(j,5,6));
-      point.set(sign*(x+(u-x)*t),y+(v-y)*t,z+(w-z)*t*t-bow-r*thickness*Math.sin(angle)).multiplyScalar(.001);
-      if (j>6) {
-        // Horizontal cross-sections remain ordered as the humerus rotates.
-        // Narrow the fold behind the shoulder before it meets the arm.
-        const a = (j-6)/3, b = 1-a;
-        const xStart = .060+.099*t, zStart = -.012+.066*t*t;
-        const dx = tip.x*sign-.011*(1-t);
-        const dz = tip.z+.003*(1-t);
-        point.set(sign*(b*b*xStart+2*a*b*(.142+.017*t-.065*MathUtils.smoothstep(rise,.06,.15))+a*a*dx),
-          1.2+(tip.y-1.2)*a,
-          b*b*zStart+2*a*b*(.032+.014*t+.088*MathUtils.smoothstep(rise,.05,.135))+a*a*dz-(.008*b+.001*a)*thickness*Math.sin(angle));
-      }
-      p.setXYZ(k*count+i,point.x,point.y,point.z);
+      const [cos,sin] = ring[i];
+      const t = .5-.5*cos;
+      const bow = 4*t*(1-t)*Math.min(j,1)*(10+12*MathUtils.smoothstep(j,3,5));
+      point.set(x+(u-x)*t,y+(v-y)*t,z+(w-z)*t*(1+(t-1)*Math.min(j,1))-bow-r*thickness*sin);
+      write(k,i,point);
     }
   });
+  // Sweep the posterior axillary fold around the lower edge of teres major.
+  const mid = new Vector3(178+6*lift,1206+14*lift,58);
+  const span = 10+8*lift;
+  const near = at(144,1253-26*lift,99);
+  const approach = at(165.6,1259,92);
+  const paths = [
+    new CubicBezierCurve3(mid,new Vector3(mid.x,mid.y,122+94*lift),at(106+14*lift,1239-38*lift,112-9*lift),near),
+    new CubicBezierCurve3(near,at(157,1258-19*lift,95+lift),approach,tip),
+  ];
+  const width = new Vector3(.42,-1,0).normalize();
+  const normal = new Vector3(0,0,1);
+  const rotation = new Quaternion();
+  const widths:Vector3[] = [], tangents:Vector3[] = [], points:Vector3[] = [];
+  // Parallel transport a cross-section, then distribute the twist to the insertion.
+  paths.forEach((curve,j)=>{
+    const steps = j ? endRow-junction : junction-fold;
+    curve.arcLengthDivisions = 64;
+    for (let k=1;k<=steps;k++) {
+      const t = curve.getUtoTmapping(k/steps,0);
+      const tangent = curve.getTangent(t);
+      width.applyQuaternion(rotation.setFromUnitVectors(normal,tangent));
+      normal.copy(tangent);
+      points.push(curve.getPoint(t)); tangents.push(tangent); widths.push(width.clone());
+    }
+  });
+  const axis = at(172.6,1272,86.55).sub(tip).normalize();
+  let twist = Math.atan2(normal.dot(width.clone().cross(axis)),width.dot(axis));
+  // Stay on the same branch when the insertion crosses the half-turn at hang.
+  if (twist>1.8) twist-=2*Math.PI;
+  const src = new Vector3(), a = new Vector3(), b = new Vector3(), dest = new Vector3();
+  for (let k=1;k<=fold-throat;k++) {
+    const t=k/(fold-throat), u=1-t;
+    for (let i=0;i<count;i++) {
+      const [x,y] = ring[i], q=.5-.5*x;
+      src.fromBufferAttribute(p,throat*count+i).multiplyScalar(1000);
+      src.x *= sign;
+      a.set(138+40*q+lift*(-22+44*q),1242-42*q+lift*(36-30*q),-27+66*q*q-7*y-10*lift);
+      b.set(mid.x-7*x+5*y+lift*(4-10*x),mid.y+(18+19*lift)*x+2*y,20-20*x-10*lift);
+      dest.set(mid.x-.387*span*x+3.68*y,mid.y+.922*span*x+1.55*y,58);
+      point.copy(src).multiplyScalar(u**3).addScaledVector(a,3*u*u*t)
+        .addScaledVector(b,3*u*t*t).addScaledVector(dest,t**3);
+      write(throat+k,i,point);
+    }
+  }
+  for (let k=1;k<=points.length;k++) {
+    const t = k/points.length;
+    const dir = tangents[k-1];
+    const w = widths[k-1].applyAxisAngle(dir,twist*MathUtils.smoothstep(t,0,.85));
+    const depth = w.clone().cross(dir).normalize();
+    const length = 10+(span-10)*(1-MathUtils.smoothstep(t,0,.40));
+    const r = .9+3.1*(1-MathUtils.smoothstep(t,0,.56));
+    for (let i=0;i<count;i++) {
+      if (arm && strip && k===points.length) {
+        point.copy(strip[i]).applyMatrix4(arm.upper);
+        p.setXYZ(endRow*count+i,point.x,point.y,point.z);
+      } else {
+        const [x,y] = ring[i];
+        point.copy(points[k-1]).addScaledVector(w,-length*x).addScaledVector(depth,-r*y);
+        write(fold+k,i,point);
+      }
+    }
+  }
   p.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
   mesh.geometry.computeBoundingSphere();
 }
 
 export function bindLats(meshes:Mesh[]) {
-  const lats = meshes.filter(m=>m.userData.label===label);
+  const lats = meshes.filter(m=>m.userData.label===label).map(mesh=>{
+    const left = mesh.userData.side==='left';
+    const bone = meshes.find(b=>b.userData.label==='위팔뼈' && b.userData.side===mesh.userData.side);
+    return {mesh,left,strip:bone && footprint(bone,left?1:-1)};
+  });
   return (pose:{left:PullArm;right:PullArm})=>{
-    for (const mesh of lats) shape(mesh,mesh.userData.side==='left'?pose.left:pose.right);
+    for (const {mesh,left,strip} of lats) shape(mesh,left?pose.left:pose.right,strip);
   };
 }

@@ -82,7 +82,7 @@ Search for “턱걸이” or “pull-up” to open the [pull-up](http://127.0.0
 
 In **구조 찾기** (Find structures), select one scapula (어깨뼈) and scrub the motion from a rear view. As the body rises, the lower tip of the scapula moves toward the midline of the back. Select the humerus (위팔뼈) on the same side to see its elbow end descend alongside the torso. The joint paths are illustrative fits to this model.
 
-Use **구조 찾기** to select 광배근 (latissimus dorsi), 등세모근 (trapezius) or 위팔두갈래근 (biceps brachii). The bar hides when following a structure. Choose **전신 맞춤** to return. Both latissimus surfaces are illustrations created for these movements and are absent from the base atlas. Local gaps and overlaps may occur. The model does not calculate activation or force.
+Use **구조 찾기** to select 광배근 (latissimus dorsi), 등세모근 (trapezius) or 위팔두갈래근 (biceps brachii). The bar hides when following a structure. Choose **전신 맞춤** to return. Both latissimus surfaces are illustrations created for these movements and are absent from the base atlas. A light band marks the tendon leading to the humerus. Compare the posterior axillary fold and tendon direction at the hang and the top. Attachment locations and shapes are approximate. Local gaps and overlaps may occur. The model does not calculate activation or force.
 
 ### Hanging knee and leg raises
 

@@ -51,6 +51,9 @@ def write_glb(path, data, baked):
         material = dict(baseColorFactor=[*color, 1], roughnessFactor=.8, metallicFactor=0)
         doc["materials"].append(dict(name=name, doubleSided=True, pbrMetallicRoughness=material))
 
+    painted = len(doc["materials"])
+    doc["materials"].append(dict(name="Belly and tendon", doubleSided=True,
+                                 pbrMetallicRoughness=dict(roughnessFactor=.8, metallicFactor=0)))
     times = []
     for clip in data["clips"]:
         doc["animations"].append(dict(name=clip["id"], samplers=[], channels=[]))
@@ -70,6 +73,9 @@ def write_glb(path, data, baked):
         primitive = dict(attributes=dict(POSITION=accessor(base, "VEC3")),
                          indices=accessor(part["faces"], "SCALAR", True),
                          material=list(COLORS).index(part["color"]))
+        if "colors" in part:
+            primitive["attributes"]["COLOR_0"] = accessor(part["colors"], "VEC3")
+            primitive["material"] = painted
         mesh = dict(name=name, primitives=[primitive])
         if name in baked:
             targets, weights = fit(baked[name])

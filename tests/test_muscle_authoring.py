@@ -35,6 +35,9 @@ scene = bpy.context.scene
 assert len(scene.objects) == 34
 assert sorted(m.frame for m in scene.timeline_markers) == [1,64,127,128,173,218]
 obj = scene.objects['latissimus-left']
+assert len(obj.data.materials) == 2
+assert 'Tendon' in obj.vertex_groups
+assert sum(1 for v in obj.data.vertices if any(g.group==obj.vertex_groups['Anchor.FJ3262'].index for g in v.groups)) == 32
 key = obj.data.shape_keys.key_blocks['Edit.Top']
 key.data[850].co.y += .004
 def save(name):
@@ -49,9 +52,9 @@ save('prior')
 bpy.ops.wm.open_mainfile(filepath=str(root / 'edit.blend'), use_scripts=False)
 scene = bpy.context.scene
 obj = scene.objects['latissimus-left']
-obj.data.shape_keys.key_blocks['Edit.All'].data[1168].co.x += .002
+obj.data.shape_keys.key_blocks['Edit.All'].data[len(obj.data.vertices)-1].co.x += .002
 save('drift')
-obj.data.shape_keys.key_blocks['Edit.All'].data[1168].co.x -= .002
+obj.data.shape_keys.key_blocks['Edit.All'].data[len(obj.data.vertices)-1].co.x -= .002
 obj.data.shape_keys.key_blocks['Motion.01'].mute = True
 save('mute')
 scene["geometry_signature"] = "other"

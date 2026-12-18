@@ -20,6 +20,7 @@ vi.mock('../AtlasView',()=>({
     return <>
       <output data-visible={[...visible].join(',')} data-highlighted={motion?.highlighted?.join(',')}
         data-follow={motion?.follow}>{motion?.phase}</output>
+      <button onClick={()=>onLoad(items.filter(item=>item.id!=='other'))}>retry partial</button>
       {items.filter(item=>visible.has(item.id)).map(item=>
         <button key={item.id} onClick={()=>onSelect(item)}>pick {item.id}</button>)}
     </>;
@@ -113,4 +114,66 @@ it.each([
       expect(frame).toHaveAttribute('data-visible','bone,left,right,other,band,disc');
     }
   } finally { history.replaceState(null,'',original); }
+});
+
+function filterPlayer() {
+  const {container} = render(<FullBodyPlayer motion={{...entry,boneView}} definition={definition}/>);
+  const dialog = container.querySelector('dialog')!;
+  dialog.showModal = ()=>dialog.setAttribute('open','');
+  dialog.close = ()=>{
+    dialog.removeAttribute('open');
+    fireEvent(dialog,new Event('close'));
+  };
+  const click = (name:string|RegExp)=>fireEvent.click(screen.getByRole('button',{name}));
+  const frame = screen.getByRole('status');
+  return {click,frame};
+}
+
+it('재시도에서 이전 선택이 빠져도 임시 뼈 보기와 복구할 숨김 필터를 구분한다',()=>{
+  const {click,frame} = filterPlayer();
+  click('표시층');
+  click(/구조 필터/);
+  fireEvent.click(screen.getByRole('checkbox',{name:'bone'}));
+  click('선택 숨기기');
+  click('pick other');
+  click(boneView.label);
+  click('pick bone');
+  click('선택만 보기');
+  click('retry partial');
+  expect(frame).toHaveAttribute('data-visible','bone');
+  click(boneView.label);
+  expect(frame).toHaveAttribute('data-visible','left,right,band,disc');
+  expect(frame).not.toHaveAttribute('data-follow');
+});
+
+it('다중 선택은 포함과 제외에 같은 구조 ID를 쓰고 모두 표시하면 원래 범위를 복구한다',()=>{
+  const {click,frame} = filterPlayer();
+  click('팔 펴기');
+  click('표시층');
+  click(/구조 필터/);
+  fireEvent.click(screen.getByRole('checkbox',{name:'left'}));
+  fireEvent.click(screen.getByRole('checkbox',{name:'bone'}));
+  click('선택만 보기');
+  expect(frame).toHaveAttribute('data-visible','bone,left');
+  click(boneView.label);
+  expect(frame).toHaveAttribute('data-visible','bone,left,right');
+  click('pick bone');
+  click('표시층');
+  click(/구조 필터/);
+  expect(screen.getAllByRole('checkbox',{checked:true})).toEqual([screen.getByRole('checkbox',{name:'bone'})]);
+  click('닫기');
+  click(boneView.label);
+  expect(frame).toHaveAttribute('data-visible','bone,left');
+  click('2개만 표시 · 수정');
+  click('선택 숨기기');
+  expect(frame).toHaveAttribute('data-visible','right,other,band,disc');
+  click('pick other');
+  click('선택만 보기');
+  expect(frame).toHaveAttribute('data-visible','other');
+  click('주변 복원');
+  expect(frame).toHaveAttribute('data-visible','right,other,band,disc');
+  click('선택 해제');
+  click('모두 표시');
+  expect(frame).toHaveAttribute('data-visible','bone,left,right,other,band,disc');
+  expect(frame).toHaveTextContent('0.3');
 });

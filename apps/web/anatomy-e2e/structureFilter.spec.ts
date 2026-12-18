@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test';
+
+test.use({reducedMotion:'reduce'});
+
+test('검색과 종류를 바꿔 여러 구조만 보거나 제외하고, 비교와 취소 후에도 복원한다',async ({page})=>{
+  test.slow();
+  const button = (name:string)=>page.getByRole('button',{name,exact:true});
+  const sheet = page.getByRole('dialog');
+  const search = sheet.getByRole('searchbox');
+  await page.goto('/?motion=pull-up');
+  await button('턱이 봉 위로').click();
+  await button('구조 찾기').click();
+  await search.fill('광배근');
+  await button('여러 개 선택').click();
+  await expect(search).toHaveValue('광배근');
+  await button('결과 모두 선택 · 2').click();
+  await button('뼈').click();
+  await search.fill('견갑골');
+  await button('결과 모두 선택 · 2').click();
+  await button('선택 4').click();
+  await expect(sheet.getByRole('checkbox',{checked:true})).toHaveCount(4);
+  await button('선택만 보기').click();
+  await button('견갑 풀업').click();
+  await expect(page.getByRole('slider')).toHaveValue('500');
+  await button('광배근과 뼈 보기').click();
+  await button('광배근과 뼈 보기').click();
+  await button('4개만 표시 · 수정').click();
+  await button('선택 초기화').click();
+  await expect(button('선택만 보기')).toBeDisabled();
+  await button('닫기').click();
+  await button('4개만 표시 · 수정').click();
+  await button('선택 숨기기').click();
+  await button('재생').click();
+  await expect(page.getByRole('slider')).not.toHaveValue('500');
+  await button('일시정지').click();
+  await expect(button('4개 숨김 · 수정')).toBeVisible();
+  await button('구조 찾기').click();
+  await search.fill('왼쪽 광배근');
+  await sheet.getByRole('button',{name:/왼쪽 넓은등근/}).click();
+  await expect(page.locator('.fb-picked')).toContainText('왼쪽 넓은등근');
+  await button('선택 해제').click();
+  await expect(page.locator('.fb-filter-summary')).toHaveCount(0);
+});
+
+test('양쪽 큰가슴근 묶음을 필터로 바꿔도 전체 숨김은 방지한다',async ({page})=>{
+  const button = (name:string)=>page.getByRole('button',{name,exact:true});
+  await page.goto('/');
+  await page.getByRole('searchbox').fill('대흉근');
+  await page.getByRole('link',{name:'벤치프레스 큰가슴근'}).click();
+  await button('표시층').click();
+  await page.getByRole('button',{name:/구조 필터/}).click();
+  await expect(button('선택 6')).toBeVisible();
+  await page.getByRole('button',{name:/결과 모두 선택/}).click();
+  await expect(button('선택 숨기기')).toBeDisabled();
+  await button('선택 초기화').click();
+  await button('근육').click();
+  await page.getByRole('searchbox').fill('왼쪽 대흉근');
+  await button('결과 모두 선택 · 3').click();
+  await button('선택 숨기기').click();
+  await expect(button('3개 숨김 · 수정')).toBeVisible();
+  await button('모두 표시').click();
+  await expect(page.locator('.fb-picked')).toHaveCount(0);
+});

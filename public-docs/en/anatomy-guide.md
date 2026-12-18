@@ -47,6 +47,14 @@ When you open a full-body exercise, the hints below the title show how to rotate
 | [Hanging knee raise](#hanging-knee-and-leg-raises) | Knees | 무릎 위로 (knees up) |
 | [Hanging leg raise](#hanging-knee-and-leg-raises) | Ankles | 다리 위로 (legs up) |
 
+### Choose which structures to display
+
+1. Open **표시층 → 구조 필터** (Layers → Structure filter) or **구조 찾기 → 여러 개 선택** (Find a structure → Select multiple). The initial selection includes the highlighted group or the selected surface.
+2. In a pull-up, select **근육** (Muscles), search for **광배근** and choose **결과 모두 선택** (Select all results). Switch to **뼈** (Bones) and add both **어깨뼈**. The **선택** (Selected) tab now contains four surfaces.
+3. **선택만 보기** (Show only) keeps the checked structures visible. **선택 숨기기** (Hide selected) excludes them. Close without applying to cancel. Edit the selection above the playback bar or use **모두 표시** (Show all) to restore the full model.
+
+The filter works in all seven full-body exercises and leaves equipment visible. It survives switching between the two pull-ups. It is not saved on reload or when leaving the viewer. Choosing a hidden structure in **구조 찾기** or changing muscle opacity clears the filter.
+
 ### Full-body squat
 
 Available on the development server and in regular static builds. The filtered demo excludes this scene.

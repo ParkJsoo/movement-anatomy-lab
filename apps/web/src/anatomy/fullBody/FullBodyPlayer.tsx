@@ -7,6 +7,7 @@ import { atlasPath, displayName, type Surface } from '../atlas';
 import { findSurfaces, indexSurfaces } from '../atlasSearch';
 import { observation, structureRank } from '../motionStructures';
 import { motions, studyUrl } from '../motions';
+import { StructureFilter, matchesFilter, type VisibilityFilter } from './StructureFilter';
 import { MotionHandle } from './MotionHandle';
 import type { MotionDefinition, MotionEntry } from './types';
 import { configuredCatalog, useStudies } from '../useStudies';
@@ -15,7 +16,7 @@ import '../atlas.css';
 import '../bodyHome.css';
 import './player.css';
 
-type Panel = '구조 찾기'|'표시층'|'모형 정보';
+type Panel = '구조 필터'|'구조 찾기'|'표시층'|'모형 정보';
 type Selection = {chosen:string|null; follow:string|null; reveal:boolean; solo:boolean};
 
 function positionText(phase:number) {
@@ -87,7 +88,9 @@ function Session({motion,definition}:Props) {
   const [solo,setSolo] = useState(false);
   const [previous,setPrevious] = useState<Selection|undefined>(()=>entry.bones
     ? {chosen:null,follow:null,solo:false,reveal:false} : undefined);
+  const [filter,setFilter] = useState<VisibilityFilter>();
   const [query,setQuery] = useState('');
+  const [filterQuery,setFilterQuery] = useState('');
   const [panel,setPanel] = useState<Panel>();
   const [undo,setUndo] = useState<number>();
   const sheet = useRef<HTMLDialogElement>(null);
@@ -120,12 +123,13 @@ function Session({motion,definition}:Props) {
         if (!group.ids.includes(s.id)) faded.push(s.id);
         continue;
       }
+      if (filter && !matchesFilter(filter,s.id)) continue;
       const outside = s.layer==='muscle' && s.id!==chosen;
       if (!outside || opacity>0) visible.add(s.id);
       if ((outside && opacity<1) || (reveal && s.id!==chosen)) faded.push(s.id);
     }
     return {visible,display:{hidden:[],faded}};
-  },[items,chosen,opacity,solo,reveal,highlighted,group]);
+  },[items,chosen,opacity,solo,reveal,highlighted,group,filter]);
 
   function toggleBones() {
     // Keep the transport and free camera independent of the temporary view.
@@ -148,8 +152,9 @@ function Session({motion,definition}:Props) {
 
   function show(next:Panel) {
     player.pause();
+    if (next==='구조 필터') setFilterQuery(panel==='구조 찾기' ? query : '');
     setPanel(next);
-    sheet.current?.showModal();
+    if (!sheet.current?.open) sheet.current?.showModal();
   }
   function pick(item:Surface, closeUp=false) {
     pendingEntry.current = null;
@@ -157,6 +162,7 @@ function Session({motion,definition}:Props) {
     if (!closeUp && follow===item.id) return;
     const inView = highlighted && (item.layer==='bone' || highlighted.includes(item.id));
     if (!inView) {
+      if (filter && !matchesFilter(filter,item.id)) setFilter(undefined);
       setObserving(false);
       setPrevious(undefined);
     }
@@ -179,13 +185,24 @@ function Session({motion,definition}:Props) {
     setReveal(false);
     setSolo(!solo);
   }
-  function hideMuscles() {
-    setObserving(false);
+  function setLayers(value:number, next?:VisibilityFilter) {
     pendingEntry.current = null;
+    setFilter(next);
+    setObserving(false);
     setPrevious(undefined);
     setReveal(false);
-    setOpacity(0);
+    setOpacity(value);
     setSolo(false);
+  }
+  function applyFilter(next:VisibilityFilter) {
+    if (!items.some(s=>matchesFilter(next,s.id))) return;
+    setLayers(1,next);
+    setChosen(null);
+    if (follow) resetView();
+    sheet.current?.close();
+  }
+  function hideMuscles() {
+    setLayers(0);
     if (selected?.layer==='muscle') {
       setChosen(null);
       if (follow) resetView();
@@ -236,8 +253,19 @@ function Session({motion,definition}:Props) {
       onWheelCapture={showHints ? ()=>setExplored(true) : undefined}>
       <AtlasView focus={focus} zoomStep={zoom} selected={chosen} onLoad={next=>{
         setItems(next);
-        if (!hasBonesAndMuscles(next,boneView) || (previous?.chosen && !next.some(s=>s.id===previous.chosen)))
+        // A partial atlas after a retry must not leave an empty or misleading filter.
+        if (filter && (next.filter(s=>filter.ids.has(s.id)).length!==filter.ids.size ||
+            !next.some(s=>matchesFilter(filter,s.id)))) setFilter(undefined);
+        if (previous && !hasBonesAndMuscles(next,boneView)) {
           setPrevious(undefined);
+          setChosen(null);
+          setFollow(null);
+          setReveal(false);
+          setSolo(false);
+        } else if (previous?.chosen && !next.some(s=>s.id===previous.chosen)) {
+          // Keep the temporary view separate from a restored mask that may hide its selection.
+          setPrevious({chosen:null,follow:null,solo:false,reveal:false});
+        }
         // A retry can add a structure missing from the base atlas.
         const structure = pendingEntry.current && next.find(s=>s.id===pendingEntry.current);
         if (structure) {
@@ -268,6 +296,10 @@ function Session({motion,definition}:Props) {
     </div>
     {status==='failed' && fallback}
     {ready && <div className="fb-console">
+      {filter && !selected && !highlighted && <div className="fb-picked fb-filter-summary" ref={picked}>
+        <button onClick={()=>show('구조 필터')}>{filter.ids.size}개{filter.mode==='only'?'만 표시':' 숨김'} · 수정</button>
+        <button onClick={()=>setLayers(1)}>모두 표시<X size={16}/></button>
+      </div>}
       {group && <div className="fb-picked" ref={picked}>
         <strong>{group.label} · {group.ids.length}개</strong>
         <button onClick={()=>setObserving(false)}>강조 해제<X size={16}/></button>
@@ -296,17 +328,22 @@ function Session({motion,definition}:Props) {
       <header><h2>{panel}</h2><button aria-label="닫기" onClick={()=>sheet.current?.close()}><X size={20}/></button></header>
       {panel==='구조 찾기' && <>
         <input autoFocus type="search" aria-label="근육·뼈 검색" placeholder="근육이나 뼈의 이름" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <button onClick={()=>show('구조 필터')}>여러 개 선택</button>
         <div className="body-list">{results.map(({item,alternative})=>
           <button key={item.id} onClick={()=>pick(item,true)}>{displayName(item)}<small>{alternative}</small></button>)}
           {!results.length && <p>일치하는 구조가 없습니다.</p>}</div>
       </>}
+      {panel==='구조 필터' && <StructureFilter key={items.length} index={index} initialQuery={filterQuery}
+        initial={filter && !highlighted ? [...filter.ids] : chosen ? [chosen] : highlighted ?? group?.ids ?? []}
+        apply={applyFilter}/>}
       {panel==='표시층' && <>
+        <button onClick={()=>show('구조 필터')}>구조 필터 <span>{filter && !highlighted ? filter.ids.size+'개 수정' : '여러 개 선택'}</span></button>
         {highlighted && <button onClick={()=>{toggleBones();sheet.current?.close();}}>이전 보기로 돌아가기</button>}
         <label>근육 불투명도<input type="range" min="0" max="100" value={highlighted?0:Math.round(opacity*100)}
-          onChange={e=>{setObserving(false);setPrevious(undefined);setReveal(false);setSolo(false);setOpacity(e.currentTarget.valueAsNumber/100);}}/></label>
+          onChange={e=>{setLayers(e.currentTarget.valueAsNumber/100);}}/></label>
         <button onClick={hideMuscles}>근육 숨기기</button>
-        <button onClick={()=>{setObserving(false);setPrevious(undefined);setReveal(false);setOpacity(1);setSolo(false);sheet.current?.close();}}>모두 표시</button>
-        <p>{highlighted?'불투명도를 바꾸면 광배근과 뼈 보기가 끝납니다.':'불투명도를 조절하면 선택한 근육은 그대로 보입니다. 근육 숨기기는 선택한 근육도 숨깁니다.'}</p>
+        <button onClick={()=>{setLayers(1);sheet.current?.close();}}>모두 표시</button>
+        <p>{highlighted?'불투명도를 바꾸면 광배근과 뼈 보기가 끝납니다.':filter?'불투명도를 바꾸거나 근육을 숨기면 구조 필터가 해제됩니다.':'불투명도를 조절하면 선택한 근육은 그대로 보입니다. 근육 숨기기는 선택한 근육도 숨깁니다.'}</p>
       </>}
       {panel==='모형 정보' && <>
         <h3>조작 방법</h3>

@@ -9,9 +9,10 @@ const paths = {
   scapula:['fixed','scapula',.075,1.28,.012],
   clavicle:['fixed','clavicle',.09,1.34,.085],
   upperPec:['clavicle','upper',.18,1.26,.085],
+  shortHead:['scapula','upper',.163,1.316,.076],
+  coracoid:['scapula','upper',.134,1.321,.103],
   shoulder:['scapula','upper',.163,1.316,.076],
   pec:['fixed','upper',.18,1.26,.085],
-  teres:['scapula','upper',.17,1.266,.074],
   cuff:['scapula','upper',.163,1.316,.076],
   front:['clavicle','upper',.163,1.316,.076],
   middle:['scapula','upper',.163,1.316,.076],
@@ -39,7 +40,10 @@ function arc(path:Path,side:number,t:number,motion:Motion) {
   return {matrix,update(pose:MovingArm,depth:number) {
     const from = a==='fixed' ? identity : pose[a] ?? identity, to = pose[b] ?? identity;
     if (t===0 || t===1) return matrix.copy(t ? to : from);
-    q.setFromRotationMatrix(from).slerp(r.setFromRotationMatrix(to),t);
+    // Keep the shaft-side fibres aligned with the upper arm and concentrate
+    // the rotation near the coracoid attachment.
+    const turn = path==='coracoid' ? MathUtils.smoothstep(t,0,.045) : t;
+    q.setFromRotationMatrix(from).slerp(r.setFromRotationMatrix(to),turn);
     start.copy(pivot).applyMatrix4(from).lerp(end.copy(pivot).applyMatrix4(to),t);
     const w = Math.sin(t*Math.PI);
     // Route deltoid fibres over the humeral head and clear the elbow and
@@ -52,6 +56,20 @@ function arc(path:Path,side:number,t:number,motion:Motion) {
     if (path==='inside' || path==='medial') {
       const bend=depth*(1+.65*(1-depth));
       start.addScaledVector(offset.set(path==='medial' ? -.018*side : 0,0,path==='medial' ? .008 : .019).applyQuaternion(q),bend*w);
+    }
+    // Route the two coracoid muscles around the teres major in the
+    // moving upper-arm frame. The endpoints retain their rigid transforms.
+    if (path==='coracoid' || path==='shortHead') {
+      if (path==='coracoid') {
+        const mid = 4*depth*(1-depth);
+        offset.set(-.013*side,0,.013-.010*depth-.006*mid);
+      } else {
+        const bend = MathUtils.smoothstep(depth,.35,.61);
+        const top = MathUtils.smoothstep(depth,.84,1);
+        offset.set(side*(-.009*bend-.012*top),-.013*MathUtils.smoothstep(depth,.7,.89),
+          -.008*bend-.030*MathUtils.smoothstep(depth,.62,1));
+      }
+      start.addScaledVector(offset.applyQuaternion(r.setFromRotationMatrix(to)),w);
     }
     if (path==='square') start.addScaledVector(offset.set(0,0,.004).applyQuaternion(q),w);
     if (path==='flexor') start.addScaledVector(offset.set(-side*.006,0,.002).applyQuaternion(q),w);

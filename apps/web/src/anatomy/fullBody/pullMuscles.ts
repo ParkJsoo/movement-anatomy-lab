@@ -1,5 +1,6 @@
 import { MathUtils, type Mesh, type Vector3 } from 'three';
 import { bindArmMuscles, type Path, type Profile } from './armMuscles';
+import { bindTeres } from './teresMajor';
 import type { pullArms } from './pullArms';
 
 // Additional routes joining the moving shoulder girdle to the fixed thorax.
@@ -18,8 +19,9 @@ function sample(label:string,area:string,p:Vector3):[Path,number]|undefined {
   if (label==='작은가슴근') return ['scapula',1-linear(z,.098,.152)];
   if (label==='앞톱니근') return ['scapula',1-linear(z,.014,.055)];
   if (label==='위팔세갈래근 긴갈래' && y>1.16) return ['shoulder',1-linear(y,1.255,1.293)];
-  if (label==='큰원근') return ['teres',linear(x+z,.144,.236)];
   if (label==='어깨세모근 빗장부분') return ['front',linear(x-y,-1.19,-1.08)];
+  if (label==='부리위팔근') return ['coracoid',1-linear(y,1.21,1.315)];
+  if (label==='위팔두갈래근 짧은갈래') return ['shortHead',1-linear(y,1.216,1.315)];
   if (label==='가시위근') return ['cuff',MathUtils.smoothstep(x,.13,.174)];
   if (label==='큰가슴근 빗장부분') return ['upperPec',MathUtils.smoothstep(x-.6*z,.019,.115)*(1-MathUtils.smoothstep(y,1.29,1.33))];
 }
@@ -69,8 +71,7 @@ const profiles:Record<string,Profile> = {
   '위팔세갈래근 가쪽갈래':[213,1053,46,199,1248,45,0,-0.052,-0.034],
   '위팔세갈래근 긴갈래':[204,1052,40,151,1262,36,-0.089,-0.069,-0.105],
   '위팔세갈래근 안쪽갈래':[202,1053,55,182,1195,57,0,-0.063,-0.089],
-  '큰원근':[111,1213,12,165,1268,74,-0.572,-0.233,-0.491],
-  '부리위팔근':[183,1188,72,138,1312,99,0.163,0.046,0.103],
+  '부리위팔근':[183,1188,72,138,1312,99,.11,-.045,.10],
   '팔꿈치근':[218,975,57,223,1057,47,0,-0.292,-0.192],
   '위팔노근':[267,855,110,233,1101,63,0.028,0.34,0.169],
   '뒤침근':[220,982,71,238,1050,64,0.204,0.128,0.174],
@@ -91,16 +92,20 @@ const straightTop:Record<string,number> = {
   '어깨세모근 가시부분':-0.172, '가시아래근':0.042, '작은원근':0.07,
   '위팔세갈래근 긴갈래':-0.093, '큰가슴근 빗장부분':0.445, '큰가슴근 복장갈비부분':0.028,
   '큰가슴근 배부분':0.112, '등세모근 아래부분':-0.042, '등세모근 중간부분':0.004,
-  '등세모근 위부분':0.022, '큰원근':-0.586, '부리위팔근':0.151,
+  '등세모근 위부분':0.022, '부리위팔근':.13,
   '작은가슴근':-0.005, '앞톱니근':0.014, '큰마름근':-0.101,
   '어깨올림근':-0.035, '작은마름근':-0.039,
 };
 
 export function bindPullMuscles(meshes:Mesh[],straight=false) {
+  const teres = bindTeres(meshes);
   const update = bindArmMuscles(meshes.filter(mesh=>{
     const {area,label} = mesh.userData;
-    if (label==='넓은등근') return false;
+    if (label==='넓은등근' || label==='큰원근') return false;
     return label==='목빗근' || ['upper-back','chest','shoulder','upper-arm','elbow','forearm','wrist-hand'].includes(area);
   }),{profiles,sample,clearance,straight:straight ? straightTop : undefined});
-  return (pose:ReturnType<typeof pullArms>,progress:number)=>update(pose,progress);
+  return (pose:ReturnType<typeof pullArms>,progress:number)=>{
+    update(pose,progress);
+    teres(pose);
+  };
 }

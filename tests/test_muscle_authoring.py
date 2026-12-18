@@ -43,10 +43,14 @@ key.data[850].co.y += .004
 def save(name):
     bpy.ops.wm.save_as_mainfile(filepath=str(root / (name+'.blend')), compress=True)
 save('edit')
-seam = scene.objects['FJ1507'].data.shape_keys.key_blocks['Edit.Top']
-seam.data[810].co.x += .004
+teres = scene.objects['FJ1507']
+for bone in ('FJ3384', 'FJ3368'):
+    group = teres.vertex_groups['Anchor.' + bone]
+    assert sum(1 for v in teres.data.vertices if any(g.group == group.index for g in v.groups)) == 48
+seam = teres.data.shape_keys.key_blocks['Edit.Top']
+seam.data[0].co.x += .004
 save('split')
-seam.data[810].co.x -= .004
+seam.data[0].co.x -= .004
 scene['motion_signature'] = 'prior-motion'
 save('prior')
 bpy.ops.wm.open_mainfile(filepath=str(root / 'edit.blend'), use_scripts=False)
@@ -80,7 +84,7 @@ save('incompatible')
 const parse = GLTFLoader.prototype.parseAsync;
 GLTFLoader.prototype.parseAsync = async function(...args) {
   const result = await parse.apply(this, args);
-  const mesh = result.scene.getObjectByName('FJ1507');
+  const mesh = result.scene.getObjectByName('FJ3262');
   if (mesh) mesh.geometry.attributes.position.array[0] += .001;
   return result;
 };
@@ -103,7 +107,7 @@ GLTFLoader.prototype.parseAsync = async function(...args) {
                 assert result["anchorChangeMm"] < .1
                 assert result["seamMm"] < .02
                 assert len(result["overlapPairs"]) == 5
-                if name == "base" and muscle.startswith("latissimus-"):
+                if name == "base":
                     assert not any(result["overlapPairs"].values())
                 if muscle == "latissimus-left" and name != "base":
                     assert result["maxChangeMm"] == pytest.approx(4, abs=.01)

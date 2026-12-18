@@ -79,4 +79,4 @@ export function hang(meshes:Mesh[],straight=false) {
   };
 }
 
-export const latInfo = '넓은등근(광배근)은 근사 모형입니다. 밝은 끝부분은 위팔뼈에 닿는 힘줄을 나타냅니다.';
+export const latInfo = '넓은등근(광배근)과 큰원근(대원근)은 근사 모형입니다. 넓은등근의 밝은 끝부분은 위팔뼈에 닿는 힘줄을 나타냅니다.';

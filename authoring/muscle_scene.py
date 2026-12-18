@@ -286,6 +286,13 @@ def inspect(data, reference, baked, edited):
                     pairs = guide.overlap(tree(points, part["triangles"]))
                     if pairs:
                         hits[key] = len(pairs)
+                for key, other in baked.items():
+                    if key == name or parts[key]["side"] != part["side"]:
+                        continue
+                    # Posed muscles already share the fixed torso coordinate system.
+                    pairs = tree(other[start+frame], parts[key]["triangles"]).overlap(tree(x[frame], part["triangles"]))
+                    if pairs:
+                        hits[key] = len(pairs)
                 overlaps[str(clip["first"] + frame)] = hits
             results[name] = dict(maxChangeMm=float(delta.max()), peakFrame=int(delta.max(1).argmax()+clip["first"]),
                                  anchorChangeMm=float(pin), seamMm=float(seam),

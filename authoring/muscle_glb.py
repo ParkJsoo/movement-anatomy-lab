@@ -8,8 +8,8 @@ import numpy as np
 CREDIT = (
     "BodyParts3D, © The Database Center for Life Science. "
     "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/ CC BY 4.0 "
-    "https://creativecommons.org/licenses/by/4.0/ Selected bones and teres major, "
-    "repositioned, recoloured and animated. Illustrative latissimus by Movement Anatomy Lab. "
+    "https://creativecommons.org/licenses/by/4.0/ Selected bones, "
+    "repositioned, recoloured and animated. Illustrative latissimus and reconstructed teres major by Movement Anatomy Lab. "
     "Local review only, no anatomical validation."
 )
 COLORS = {"넓은등근": (.59, .096, .063), "큰원근": (.95, .36, .13),

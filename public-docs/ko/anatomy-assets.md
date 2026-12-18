@@ -21,7 +21,7 @@ BodyParts3D, © The Database Center for Life Science licensed under CC Attributi
 
 `body.glb`에는 기본 표면 269개, `body-extra.glb`에는 근육과 원반 표면 107개가 있습니다. 추가 파일을 불러오지 못하면 기본 지도만 사용할 수 있습니다. 표면 수는 서로 다른 근육이나 뼈의 개수와 일치하지 않습니다.
 
-[전신 운동](anatomy-authoring.md#전신-3d-운동-추가)은 같은 지도 표면의 자세와 모양을 브라우저에서 바꿉니다. 철봉 운동은 [광배근 근사 표면](../../apps/web/src/anatomy/fullBody/latissimus.ts)을 추가합니다. 이 표면은 지도 파일에 없습니다. 바벨과 벤치, 철봉도 운동 화면에서 생성합니다.
+[전신 운동](anatomy-authoring.md#전신-3d-운동-추가)은 같은 지도 표면의 자세와 모양을 브라우저에서 바꿉니다. 철봉 운동은 [광배근 근사 표면](../../apps/web/src/anatomy/fullBody/latissimus.ts)을 추가합니다. 이 표면은 지도 파일에 없습니다. 철봉 운동의 [큰원근](../../apps/web/src/anatomy/fullBody/teresMajor.ts)은 원래 표면의 부피를 참고하고 어깨뼈와 위팔뼈에 양 끝을 맞춰 다시 구성합니다. 전신 지도와 다른 운동의 원본 파일은 유지됩니다. 바벨과 벤치, 철봉도 운동 화면에서 생성합니다.
 
 ## 오른쪽 하지 상세 모형
 

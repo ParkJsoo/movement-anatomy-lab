@@ -21,7 +21,7 @@ The terms update on 2025-02-27 and the data release in 2013 are separate dates. 
 
 `body.glb` contains 269 base surfaces and `body-extra.glb` adds 107 muscle and disc surfaces. The base map remains available if the extra file fails to load. Surface counts differ from counts of distinct muscles or bones.
 
-[Full-body movements](anatomy-authoring.md#adding-a-full-body-3d-movement) change the pose and shape of these surfaces in the browser. Hanging exercises add [approximate latissimus dorsi surfaces](../../apps/web/src/anatomy/fullBody/latissimus.ts) absent from the atlas files. The viewer also generates the barbell, bench and pull-up bar.
+[Full-body movements](anatomy-authoring.md#adding-a-full-body-3d-movement) change the pose and shape of these surfaces in the browser. Hanging exercises add [approximate latissimus dorsi surfaces](../../apps/web/src/anatomy/fullBody/latissimus.ts) absent from the atlas files. They also [reconstruct the teres major](../../apps/web/src/anatomy/fullBody/teresMajor.ts) to approximate its original volume and fit its ends to the scapula and humerus. The atlas files used by the map and other exercises remain unchanged. The viewer also generates the barbell, bench and pull-up bar.
 
 ## Detailed right leg
 

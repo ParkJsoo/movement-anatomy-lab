@@ -7,6 +7,7 @@ import { bindTap } from '../bindTap';
 import pull from '../fullBody/pullUp';
 import { createRenderer } from '../webgl';
 import { fibreField } from './fibres';
+import { fixedView, fitCamera, mountBar } from './view';
 import { bindStudyShape } from './shape';
 import { lighting, tissue } from './light';
 
@@ -54,6 +55,9 @@ async function start() {
   world.add(model,key,rim,new T.HemisphereLight(0xffffff,0x777e80,1.65));
   const rig=pull.bind(meshes);
   world.add(rig.decoration!);
+  const posts=mountBar(rig.decoration!);
+  const tracking=document.querySelector<HTMLElement>('#tracking')!;
+  let currentView='bar';
   const red=tissue(), accent=tissue();
   accent.uniforms.accent.value=1;
   const ghost=new T.MeshBasicMaterial({color:0xcadbec,transparent:true,opacity:.085,depthWrite:false});
@@ -96,16 +100,23 @@ async function start() {
     const origin=rig.placement!.origin;
     const delta=origin.clone().sub(model.position);
     model.position.copy(origin);
-    controls.target.add(delta);
-    camera.position.add(delta);
+    if (!fixedView(currentView)) {
+      controls.target.add(delta);
+      camera.position.add(delta);
+    }
     dirty=true;
   }
   function view(id:string) {
-    const target=controls.target.copy(model.position);
-    target.add(new T.Vector3(id==='close' ? 101 : 0,id==='wide'?970:id==='close'?1290:1220,25));
+    currentView=id;
+    const fixed=fixedView(id);
+    posts.visible=fixed;
+    tracking.textContent=fixed ? '철봉 고정' : '몸통 추적';
+    const target=controls.target;
+    if (fixed) target.set(0,id==='wide'?1100:1510,25);
+    else target.copy(model.position).add(new T.Vector3(id==='close' ? 101 : 0,id==='close'?1290:1220,25));
     camera.position.copy(target).add(new T.Vector3(id==='angle'?2300:0,0,id==='front'?3400:-3400));
-    camera.zoom=id==='wide' ? 0.32:id==='close'?2.08:1;
-    camera.updateProjectionMatrix();
+    camera.zoom=id==='close'?2.08:1;
+    resize();
     controls.update();
     dirty=true;
   }
@@ -114,11 +125,7 @@ async function start() {
     if (!w || !h) return;
     renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(3_000_000/(w*h))));
     renderer.setSize(w,h);
-    camera.top=Math.max(380,430*h/w);
-    camera.bottom=-camera.top;
-    camera.right=camera.top*w/h;
-    camera.left=-camera.right;
-    camera.updateProjectionMatrix();
+    fitCamera(camera,currentView,w,h);
     dirty=true;
   }
   function toggle(state:boolean) {
@@ -128,7 +135,7 @@ async function start() {
   function buttons(group:string,onClick:(id:string)=>void) {
     const items=document.querySelectorAll<HTMLButtonElement>('[data-'+group+']');
     items.forEach(item=>item.onclick=()=>{
-      if (group!=='view') items.forEach(b=>b.setAttribute('aria-pressed',String(b===item)));
+      items.forEach(b=>b.setAttribute('aria-pressed',String(b===item)));
       onClick(item.dataset[group]!);
     });
   }
@@ -148,16 +155,17 @@ async function start() {
   bindTap(canvas,e=>{
     const box=canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2(2*(e.x-box.x)/box.width-1,1-2*(e.y-box.y)/box.height),camera);
-    const hit=ray.intersectObjects(meshes.filter(m=>m.material!==ghost),false)[0]?.object as T.Mesh|undefined;
+    const surface=ray.intersectObjects(meshes.filter(m=>m.material!==ghost),false)[0];
+    const bar=ray.intersectObject(rig.decoration!,true).find(h=>posts.visible || h.object.parent!==posts);
+    const hit=surface && (!bar || surface.distance<bar.distance) ? surface.object as T.Mesh : undefined;
     selected=selected===hit ? undefined : hit;
     paint();
   });
   pick.onclick=()=>{selected=undefined;paint();};
   host.prepend(canvas);
   new ResizeObserver(resize).observe(host);
-  resize();
   pose(phase);
-  view('back');
+  view(currentView);
   paint();
   let last=performance.now();
   let stopped=false;

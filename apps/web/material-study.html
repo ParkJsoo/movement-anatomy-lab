@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>등과 어깨 · 형상과 재질 비교</title>
+<title>턱걸이 · 등과 어깨</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#11191f;color:#e9eff1;font:15px/1.5 system-ui,sans-serif;word-break:keep-all}
-main{display:grid;grid-template-rows:auto 1fr auto;min-height:400px;height:100dvh}
+main{display:grid;grid-template-rows:auto 1fr auto;min-height:330px;height:100dvh}
 header,footer,nav,section,aside{display:flex;align-items:center;gap:8px}
 header,footer{justify-content:space-between;padding:12px 3vw;gap:12px}
 header{border-bottom:1px solid #344149}
@@ -17,11 +17,13 @@ nav{background:#202c35;border-radius:13px;padding:4px;gap:2px}
 button{border:0;background:none;color:#d5e1eb;cursor:pointer;font:inherit;font-weight:550;padding:8px 15px;min-height:40px;border-radius:9px;white-space:nowrap}
 button:hover{background:#344451}
 button[aria-pressed=true],#play{background:#a6ead9;color:#14312e}
-article{position:relative;min-height:0}
+article{position:relative;min-height:0;margin-bottom:54px}
 canvas{display:block;position:absolute;inset:0;cursor:grab}
 canvas:active{cursor:grabbing}
-aside{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#16212aed;border-radius:13px;padding:3px;white-space:nowrap;font-size:14px;gap:0}
+aside{position:absolute;bottom:-50px;left:50%;transform:translateX(-50%);background:#16212aed;border-radius:13px;padding:3px;white-space:nowrap;font-size:14px;gap:0}
 aside button{padding:6px 13px}
+#tracking{font-size:13px;color:#a6ead9;white-space:nowrap}
+@media(max-width:520px){aside button{padding:4px 7px;font-size:13px}#tracking{font-size:12px}}
 #pick{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:#14312eed;color:#b4ffec}
 #status{position:absolute;top:40%;width:100%;text-align:center;background:#11191f;padding:12px}
 footer{border-top:1px solid #344149;flex-direction:column;gap:6px}
@@ -45,20 +47,24 @@ a,#info{color:#a6ead9}
  header nav button{padding:5px 7px}
  section{gap:8px}footer{gap:1px;padding:7px 12px}
  small{font-size:12px;text-align:center}small span{display:none}
- aside{bottom:6px}
+
 }
 @media(max-height:540px){
  header{display:flex;padding:4px;gap:2px;flex-wrap:wrap}h1,small span{display:none}
  header button,aside button{padding:3px 6px;font-size:12px;min-height:32px}
  footer{padding:3px 8px;gap:0}
- aside{left:5px;transform:none;flex-direction:column}
+ article{margin-bottom:0}
+ aside{left:5px;top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column}
+ small{font-size:12px}
+ #info{min-height:24px}
+ #play{min-height:32px;padding:3px 7px}
 }
 </style>
 </head>
 <body>
 <main>
 <header>
-<h1>등과 어깨</h1>
+<h1>턱걸이 · 등과 어깨</h1>
 <nav aria-label="표현 방식">
 <button data-mode="base">기본색</button><button data-mode="fibre" aria-pressed="true">근육 결</button><button data-mode="deep">심층 보기</button>
 </nav>
@@ -72,13 +78,14 @@ a,#info{color:#a6ead9}
 <article aria-label="등과 어깨 3D 모델">
 <div id="status" role="status">모델을 준비하고 있어요…</div>
 <button hidden id="pick"></button>
-<aside aria-label="시점 초기화">
-<button data-view="back">뒤</button><button data-view="angle">사선</button><button data-view="front">앞</button><button data-view="close">어깨 확대</button><button data-view="wide">전신</button>
+<aside aria-label="관찰 시점">
+<button data-view="bar" aria-pressed="true">철봉 고정</button><button data-view="wide">전신</button><button data-view="back">등 확대</button><button data-view="angle">사선</button><button data-view="front">앞</button><button data-view="close">어깨</button>
 </aside>
 </article>
 <footer>
 <section>
 <button id="play">▶ 재생</button>
+<span id="tracking">철봉 고정</span>
 <input type="range" aria-label="동작 진행률" id="phase" min="0" max="1000" value="250">
 <output for="phase">25%</output>
 </section>
@@ -86,7 +93,8 @@ a,#info{color:#a6ead9}
 </footer>
 </main>
 <dialog>
-<h1>등과 어깨 재질 실험</h1>
+<h1>턱걸이 · 등과 어깨</h1>
+<p>풀업은 철봉을 잡고 몸을 당기는 턱걸이입니다. 견갑 풀업에서는 팔꿈치를 편 채 어깨를 내립니다. 철봉과 전신 시점은 고정되고 확대 시점은 몸통을 따라갑니다.</p>
 <p>50%가 최고점입니다. 드래그로 회전하고 휠이나 두 손가락으로 확대하세요. 오른쪽 버튼이나 두 손가락으로 화면을 옮길 수 있어요. 구조를 누르면 이름이 표시됩니다.</p>
 <p>이전 형상과 새 형상에서 같은 자세로 넓은등근(광배근)의 허리 쪽 윤곽과 겨드랑이 쪽 변형, 어깨세모근과 등세모근의 움직임을 비교할 수 있어요.</p>
 <p>넓은등근과 큰원근은 근사 모형입니다. 결의 방향과 밝은 부분은 표면을 구분하기 위한 그림이며, 실측한 근섬유나 힘줄 경계가 아닙니다. 청록색은 선택 표시입니다. 근활성도와 힘은 표시하지 않습니다.</p>

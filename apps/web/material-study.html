@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>등과 어깨 · 재질 비교실</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11191f;color:#e9eff1;font:15px/1.5 system-ui,sans-serif;word-break:keep-all}
+main{display:grid;grid-template-rows:auto 1fr auto;min-height:400px;height:100dvh}
+header,footer,nav,section,aside{display:flex;align-items:center;gap:8px}
+header,footer{justify-content:space-between;padding:12px 3vw;gap:12px}
+header{border-bottom:1px solid #344149}
+h1{font-size:17px;margin:0;font-weight:650}
+nav{background:#202c35;border-radius:13px;padding:4px;gap:2px}
+button{border:0;background:none;color:#d5e1eb;cursor:pointer;font:inherit;font-weight:550;padding:8px 15px;min-height:40px;border-radius:9px;white-space:nowrap}
+button:hover{background:#344451}
+button[aria-pressed=true],#play{background:#a6ead9;color:#14312e}
+article{position:relative;min-height:0}
+canvas{display:block;position:absolute;inset:0;cursor:grab}
+canvas:active{cursor:grabbing}
+aside{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#16212aed;border-radius:13px;padding:3px;white-space:nowrap;font-size:14px;gap:0}
+aside button{padding:6px 13px}
+#pick{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:#14312eed;color:#b4ffec}
+#status{position:absolute;top:40%;width:100%;text-align:center;background:#11191f;padding:12px}
+footer{border-top:1px solid #344149;flex-direction:column;gap:6px}
+section{width:min(100%,900px);gap:18px}
+#play{min-width:82px}
+input{flex:1;min-width:40px;accent-color:#a6ead9;cursor:pointer;height:32px}
+output{font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+small{color:#b0c3cc;font-size:13px}
+
+dialog{max-width:min(480px,94vw);background:#1a2931;color:inherit;border:1px solid #405662;padding:24px;border-radius:15px}
+dialog::backdrop{background:#071018bb}
+a,#info{color:#a6ead9}
+#info{font-size:13px;padding:0 5px;min-height:32px;text-decoration:underline}
+@media(max-width:830px){
+ header{display:grid;grid-template-columns:1fr auto;gap:6px;padding:7px 12px}
+ nav:first-of-type{grid-row:2;grid-column:1/-1}
+ nav:first-of-type button{flex:1}
+ button{padding:6px 11px;font-size:14px}
+ h1{font-size:15px}
+ section{gap:8px}footer{gap:1px;padding:7px 12px}
+ small{font-size:12px;text-align:center}small span{display:none}
+ aside{bottom:6px}
+}
+@media(max-height:540px){
+ header{display:flex;padding:4px;gap:2px;flex-wrap:wrap}h1,small span{display:none}
+ header button,aside button{padding:3px 6px;font-size:12px;min-height:32px}
+ footer{padding:3px 8px;gap:0}
+ aside{left:5px;transform:none;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>등과 어깨 · 재질 비교</h1>
+<nav aria-label="표현 방식">
+<button data-mode="base">기존</button><button data-mode="fibre" aria-pressed="true">근육 결</button><button data-mode="deep">심층 보기</button>
+</nav>
+<nav aria-label="동작">
+<button data-motion="pull" aria-pressed="true">풀업</button><button data-motion="scapula">견갑 풀업</button>
+</nav>
+</header>
+<article aria-label="등과 어깨 3D 모델">
+<div id="status" role="status">모델을 준비하고 있어요…</div>
+<button hidden id="pick"></button>
+<aside aria-label="시점 초기화">
+<button data-view="back">뒤</button><button data-view="angle">사선</button><button data-view="front">앞</button><button data-view="close">어깨 확대</button><button data-view="wide">전신</button>
+</aside>
+</article>
+<footer>
+<section>
+<button id="play">▶ 재생</button>
+<input type="range" aria-label="동작 진행률" id="phase" min="0" max="1000" value="250">
+<output for="phase">25%</output>
+</section>
+<small><span>드래그로 회전 · 휠이나 두 손가락으로 확대 · 눌러서 선택　</span>근육 결·밝은 영역은 설명용 그림입니다. <button id="info">표현 범위와 출처</button></small>
+</footer>
+</main>
+<dialog>
+<h1>등과 어깨 재질 실험</h1>
+<p>50%가 최고점입니다. 드래그로 회전하고 휠이나 두 손가락으로 확대하세요. 오른쪽 버튼이나 두 손가락으로 화면을 옮길 수 있어요. 구조를 누르면 이름이 표시됩니다.</p>
+<p>넓은등근과 큰원근은 근사 모형입니다. 결의 방향과 밝은 부분은 표면을 구분하기 위한 그림이며, 실측한 근섬유나 힘줄 경계가 아닙니다. 청록색은 선택 표시입니다. 근활성도와 힘은 표시하지 않습니다.</p>
+<p>심층 보기에서는 넓은등근, 등세모근, 어깨세모근, 큰가슴근을 반투명하게 처리하고 그 아래 구조를 선택합니다.</p>
+<p>BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html" target="_blank" rel="noreferrer">원본</a>에서 구조 선별, 경량화, 재구성, 동작 변형 및 재질 변경.</p>
+<p><a href="/third-party-licenses.txt" target="_blank" rel="noreferrer">라이브러리 고지</a></p>
+<form method="dialog"><button>닫기</button></form>
+</dialog>
+<script type="module" src="/src/anatomy/materialStudy/main.ts"></script>
+</body></html>

@@ -180,3 +180,25 @@ it.each([false,true])('큰원근이 광배근과 겨드랑이 인접 근육을 �
     }
   }
 });
+
+it.each([false,true])('광배근이 위팔 부착부 주변을 관통하지 않는다 (팔 펴기 %s)',async straight=>{
+  const nearby = ['위팔두갈래근 긴갈래','위팔두갈래근 짧은갈래','큰가슴근 배부분',
+    '큰가슴근 복장갈비부분','어깨세모근 빗장부분','부리위팔근','큰원근'];
+  const model = new Group();
+  addLats(model);
+  const parts = [...await atlasMeshes(),...model.children.filter((m):m is Mesh=>m instanceof Mesh)]
+    .filter(m=>[...nearby,'넓은등근','위팔뼈','어깨뼈'].includes(m.userData.label));
+  const update = bindPullMuscles(parts,straight), lats = bindLats(parts);
+  // Include the narrow passage by the short head, then the turn under the pec.
+  for (const t of straight ? [0,.5,1] : [0,.22,.39,.5,.72,.85,1]) {
+    const pose = pullArms(t,straight);
+    update(pose,t);
+    lats(pose);
+    for (const side of ['left','right']) {
+      const find = (label:string)=>parts.find(m=>m.userData.side===side && m.userData.label===label)!;
+      const lat = triangles(find('넓은등근'));
+      for (const label of nearby)
+        expect(cross(lat,triangles(find(label))),side+' '+label+' at '+t).toBe(false);
+    }
+  }
+},20000);

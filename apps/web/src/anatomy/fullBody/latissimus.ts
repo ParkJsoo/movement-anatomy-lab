@@ -1,5 +1,6 @@
-import { type TypedArray, BufferGeometry, Color, CubicBezierCurve3, Quaternion, Ray, MathUtils, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { type TypedArray, BufferGeometry, Color, CubicBezierCurve3, MathUtils, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { latNames } from './latNames';
+import { pathGuides, projectStrip, sectionFrame } from './musclePath';
 import type { PullArm } from './pullArms';
 
 // Original illustrative sheet fitted around the posterior rib cage (mm).
@@ -68,29 +69,16 @@ export function addLats(model:Group) {
   }
 }
 
-// Project the footprint onto the anterior triangles of each atlas humerus once.
-// Retain a small rendering clearance. This location is an anatomical approximation.
+// Approach the shaft obliquely from the medial side, between the teres
+// major and biceps paths. The fitted strip is an anatomical approximation.
+const insertion = new Vector3(172,1259,81.4);
 function footprint(bone:Mesh,sign:number) {
-  const position = bone.geometry.getAttribute('position'), index = bone.geometry.index!;
-  const ray = new Ray(new Vector3(),new Vector3(0,0,-1));
-  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3();
   const w = new Vector3(-.3,1,0).normalize();
-  const depth = w.clone().cross(new Vector3(10,3,-5.45)).normalize();
-  const strip = ring.map(([x,y])=>new Vector3(175.6,1262,86.55).addScaledVector(w,-10*x)
-    .addScaledVector(depth,-.9*y));
-  const heights = new Float64Array(count);
-  for (let j=0;j<index.count;j+=3) {
-    a.fromBufferAttribute(position,index.getX(j));
-    b.fromBufferAttribute(position,index.getX(j+1));
-    c.fromBufferAttribute(position,index.getX(j+2));
-    if (Math.min(a.y,b.y,c.y)>1.275 || Math.max(a.y,b.y,c.y)<1.253) continue;
-    strip.forEach((point,i)=>{
-      ray.origin.set(sign*point.x*.001,point.y*.001,.2);
-      if (ray.intersectTriangle(a,b,c,false,hit)) heights[i] = Math.max(heights[i],hit.z);
-    });
-  }
-  if (heights.some(z=>z===0)) throw Error('Missing humeral surface');
-  return strip.map((v,i)=>v.set(sign*v.x*.001,v.y*.001,heights[i]+.00024));
+  const direction = new Vector3(.84,0,-.54).normalize();
+  const depth = w.clone().cross(direction).normalize();
+  const starts = ring.map(([x,y])=>insertion.clone().addScaledVector(w,-10*x)
+    .addScaledVector(depth,-.9*y).addScaledVector(direction,-80));
+  return projectStrip(bone,sign,starts,direction.x,direction.z,.237);
 }
 
 function roundedPath(paths:CubicBezierCurve3[],mid:Vector3,tip:Vector3,lift:number) {
@@ -157,15 +145,10 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
 
   const p = mesh.geometry.getAttribute('position');
   const point = new Vector3();
-  const at = (x:number,y:number,z:number) => {
-    const q = new Vector3(sign*x,y,z);
-    if (arm) q.multiplyScalar(.001).applyMatrix4(arm.upper).multiplyScalar(1000);
-    return q.setX(q.x*sign);
-  };
-  // Control points are in mm in the mirrored atlas frame. at() follows the upper arm.
-  // The height-dependent radii and guides are illustrative fits, not force or strain.
-  const tip = at(175.6,1262,85.5);
-  const lift = MathUtils.smoothstep(tip.y,1284,1406);
+  const {upper:at} = pathGuides(sign,arm);
+  const tip = at(insertion.x,insertion.y,insertion.z);
+  // Preserve the original height reference for the torso and fold.
+  const lift = MathUtils.smoothstep(at(175.6,1262,85.5).y,1284,1406);
   const thickness = 1-.104*lift;
   const write = (row:number,i:number,q:Vector3) => p.setXYZ(row*count+i,q.x*sign*.001,q.y*.001,q.z*.001);
   sections.forEach(([x,y,z,u,v,w,r],k)=>{
@@ -181,30 +164,32 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
   // Sweep the posterior axillary fold around the lower edge of teres major.
   const mid = new Vector3(178+6*lift,1206+14*lift,58);
   const span = 14+4*lift;
-  const near = at(144,1253-32*lift,99);
-  const approach = at(166.6,1259,93);
+  // The local Y axis projected onto model Y tracks arm orientation even
+  // when the torso translates. Sweep below pectoralis major, then allow
+  // room for the short head of biceps during the first part of the turn.
+  const axisY = arm?.upper.elements[5] ?? 1;
+  const sweep = MathUtils.smoothstep(axisY,-.91,-.24)*(1-MathUtils.smoothstep(axisY,.59,.76));
+  const relief = MathUtils.smoothstep(axisY,-.72,-.35)*(1-MathUtils.smoothstep(axisY,-.35,.18));
+  const near = at(144,1253-32*lift-19*sweep+5*relief,99);
+  const approach = at(162,1254,81);
   const paths = [
-    new CubicBezierCurve3(mid,new Vector3(mid.x,mid.y,122+101*lift),at(106+13*lift,1239-44*lift,112-14*lift),near),
-    new CubicBezierCurve3(near,at(157,1258-27*lift,95+lift),approach,tip),
+    new CubicBezierCurve3(mid,new Vector3(mid.x,mid.y,122+101*lift),at(106+13*lift,1239-44*lift-16*sweep,112-14*lift),near),
+    new CubicBezierCurve3(near,at(157,1258-27*lift-23*sweep,95+lift+sweep),approach,tip),
   ];
-  const width = new Vector3(.42,-1,0).normalize();
-  const normal = new Vector3(0,0,1);
-  const rotation = new Quaternion();
+  const frame = sectionFrame(new Vector3(.42,-1,0).normalize(),new Vector3(0,0,1));
   const widths:Vector3[] = [], tangents:Vector3[] = [], points:Vector3[] = [];
   const {length:arc,atDistance} = roundedPath(paths,mid,tip,lift);
   // Illustrative length in mm. Ease the final belly spacing toward the tendon.
-  const tendon = 51;
+  const tendon = 51.1;
   const belly = arc-tendon;
   for (let k=fold+1;k<=endRow;k++) {
     const t = (k-fold)/(junction-fold);
     const s = k<=junction ? belly*t+(.82*belly-60)*t**2*(1-t) : belly+tendon*(k-junction)/(endRow-junction);
     const tangent = atDistance(s+4).sub(atDistance(s-4)).normalize();
-    width.applyQuaternion(rotation.setFromUnitVectors(normal,tangent));
-    normal.copy(tangent);
-    points.push(atDistance(s)); tangents.push(tangent); widths.push(width.clone());
+    points.push(atDistance(s)); tangents.push(tangent); widths.push(frame.step(tangent));
   }
-  const axis = at(172.6,1272,85.5).sub(tip).normalize();
-  let twist = Math.atan2(normal.dot(width.clone().cross(axis)),width.dot(axis));
+  const axis = at(insertion.x-3,insertion.y+10,insertion.z).sub(tip).normalize();
+  let twist = frame.twist(axis);
   // Stay on the same branch when the insertion crosses the half-turn at hang.
   if (twist>1.8) twist-=2*Math.PI;
   const src = new Vector3(), a = new Vector3(), b = new Vector3(), dest = new Vector3();
@@ -232,8 +217,8 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
     const r = .9+(3.1+1.2*(1-lift))*(1-MathUtils.smoothstep(t,0,.56));
     for (let i=0;i<count;i++) {
       if (arm && strip && k===points.length) {
-        point.copy(strip[i]).applyMatrix4(arm.upper);
-        p.setXYZ(endRow*count+i,point.x,point.y,point.z);
+        const v = strip[i];
+        write(endRow,i,at(v.x,v.y,v.z));
       } else {
         const [x,y] = ring[i];
         point.copy(points[k-1]).addScaledVector(w,-length*x).addScaledVector(depth,-r*y);

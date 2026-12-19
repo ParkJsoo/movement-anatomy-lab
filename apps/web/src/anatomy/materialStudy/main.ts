@@ -7,6 +7,7 @@ import { bindTap } from '../bindTap';
 import pull from '../fullBody/pullUp';
 import { createRenderer } from '../webgl';
 import { fibreField } from './fibres';
+import { bindStudyShape } from './shape';
 import { lighting, tissue } from './light';
 
 const host=document.querySelector('article')!;
@@ -68,6 +69,8 @@ async function start() {
     const color=base.vertexColors ? 0xffffff : tint[layer as keyof typeof tint];
     return {mesh,base,color,muscle,outer};
   });
+  const updateShape=bindStudyShape(meshes);
+  let shaped=true;
   let mode='fibre', alternate=false, playing=false, dirty=true;
   let selected:T.Mesh|undefined;
   function paint() {
@@ -89,6 +92,7 @@ async function start() {
     slider.value=String(Math.round(value*1000));
     output.value=Math.round(value*100)+'%';
     rig.apply(value,alternate);
+    if (shaped) updateShape(value,alternate);
     const origin=rig.placement!.origin;
     const delta=origin.clone().sub(model.position);
     model.position.copy(origin);
@@ -128,6 +132,7 @@ async function start() {
       onClick(item.dataset[group]!);
     });
   }
+  buttons('shape',id=>{ shaped=id==='new'; pose(phase); });
   buttons('motion',id=>{ alternate=id==='scapula'; pose(phase); });
   buttons('mode',id=>{
     if ((mode==='deep') !== (id==='deep')) selected=undefined;

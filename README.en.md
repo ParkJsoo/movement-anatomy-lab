@@ -53,7 +53,7 @@ npm --prefix apps/web run dev
 
 On the device running the development server, open the [local app](http://127.0.0.1:5173/) or [follow the right kneecap in a squat](http://127.0.0.1:5173/?motion=squat&structure=FJ3381).
 
-The development server also provides a [back and shoulder material study](http://127.0.0.1:5173/material-study.html). Switch between the original surfaces, illustrated muscle fibres and a deeper view during pull-ups and scapular pull-ups. Fibre directions and pale regions are illustrative approximations. Static builds omit this page.
+The development server also provides a [back and shoulder shape and material study](http://127.0.0.1:5173/material-study.html). Compare the original and revised latissimus dorsi, deltoid and trapezius shapes during pull-ups and scapular pull-ups. Independently switch between plain colours, illustrated fibres and a deeper view. Fibre directions and pale regions are illustrative approximations. Static builds omit this page.
 
 All seven exercises are bundled. Comparing conditions and controlling the elbow or wrist directly require an [exercise catalog and clips](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) that are separate from this repository.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>등과 어깨 · 재질 비교실</title>
+<title>등과 어깨 · 형상과 재질 비교</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#11191f;color:#e9eff1;font:15px/1.5 system-ui,sans-serif;word-break:keep-all}
@@ -35,12 +35,14 @@ dialog{max-width:min(480px,94vw);background:#1a2931;color:inherit;border:1px sol
 dialog::backdrop{background:#071018bb}
 a,#info{color:#a6ead9}
 #info{font-size:13px;padding:0 5px;min-height:32px;text-decoration:underline}
-@media(max-width:830px){
+@media(max-width:910px){
  header{display:grid;grid-template-columns:1fr auto;gap:6px;padding:7px 12px}
  nav:first-of-type{grid-row:2;grid-column:1/-1}
  nav:first-of-type button{flex:1}
  button{padding:6px 11px;font-size:14px}
- h1{font-size:15px}
+ header h1{display:none}
+ header nav:nth-of-type(2) button{flex:1}
+ header nav button{padding:5px 7px}
  section{gap:8px}footer{gap:1px;padding:7px 12px}
  small{font-size:12px;text-align:center}small span{display:none}
  aside{bottom:6px}
@@ -56,9 +58,12 @@ a,#info{color:#a6ead9}
 <body>
 <main>
 <header>
-<h1>등과 어깨 · 재질 비교</h1>
+<h1>등과 어깨</h1>
 <nav aria-label="표현 방식">
-<button data-mode="base">기존</button><button data-mode="fibre" aria-pressed="true">근육 결</button><button data-mode="deep">심층 보기</button>
+<button data-mode="base">기본색</button><button data-mode="fibre" aria-pressed="true">근육 결</button><button data-mode="deep">심층 보기</button>
+</nav>
+<nav aria-label="근육 형상">
+<button data-shape="old">이전 형상</button><button data-shape="new" aria-pressed="true">새 형상</button>
 </nav>
 <nav aria-label="동작">
 <button data-motion="pull" aria-pressed="true">풀업</button><button data-motion="scapula">견갑 풀업</button>
@@ -83,6 +88,7 @@ a,#info{color:#a6ead9}
 <dialog>
 <h1>등과 어깨 재질 실험</h1>
 <p>50%가 최고점입니다. 드래그로 회전하고 휠이나 두 손가락으로 확대하세요. 오른쪽 버튼이나 두 손가락으로 화면을 옮길 수 있어요. 구조를 누르면 이름이 표시됩니다.</p>
+<p>이전 형상과 새 형상에서 같은 자세로 넓은등근(광배근)의 허리 쪽 윤곽과 겨드랑이 쪽 변형, 어깨세모근과 등세모근의 움직임을 비교할 수 있어요.</p>
 <p>넓은등근과 큰원근은 근사 모형입니다. 결의 방향과 밝은 부분은 표면을 구분하기 위한 그림이며, 실측한 근섬유나 힘줄 경계가 아닙니다. 청록색은 선택 표시입니다. 근활성도와 힘은 표시하지 않습니다.</p>
 <p>심층 보기에서는 넓은등근, 등세모근, 어깨세모근, 큰가슴근을 반투명하게 처리하고 그 아래 구조를 선택합니다.</p>
 <p>BodyParts3D, © The Database Center for Life Science, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html" target="_blank" rel="noreferrer">원본</a>에서 구조 선별, 경량화, 재구성, 동작 변형 및 재질 변경.</p>

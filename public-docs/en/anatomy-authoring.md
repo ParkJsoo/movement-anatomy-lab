@@ -23,6 +23,20 @@ The [bench press](../../apps/web/src/anatomy/fullBody/benchPress.ts) reuses the 
 
 [Hanging raises](../../apps/web/src/anatomy/fullBody/hangingRaise.ts) set the hands and arms once and animate the legs with the shared `bindLegs` function. Update `placement.rotation` and `placement.origin` together when pivoting around the bar. Return a local orientation for isolation so the player can compose it with the body rotation.
 
+## Fitting muscle thickness for pull-ups and bench presses
+
+Use Node.js 22.12 or newer and install dependencies with `npm --prefix apps/web ci`. Run from the repository root.
+
+```sh
+node apps/web/autofit.mjs
+```
+
+Each run creates a new `.local/autofit-*` directory for both exercises. The app and its models stay unchanged. Open `index.html` directly in a browser supporting WebGL 2 and gzip decompression. Choose an exercise and a check, then switch between **기존** (current) and **자동 보정** (fitted). Percentage buttons jump to newly flagged poses. At 100% the pull-up reaches the top or the bench press bar is closest to the chest. The yellow marker shows one sample point even when occluded.
+
+- For 21 regions with [shared axes](../../apps/web/src/anatomy/fullBody/armProfiles.ts), the tool solves for radii that reduce mean volume error across both sides at nine poses, then fits a quadratic. It leaves the latissimus dorsi and teres major unchanged. Absolute volume error relative to the original mesh must stay below 5% on each side at 64 separate poses. Reaching or exceeding this limit sets a failing exit status.
+- `pull-up.json` and `bench-press.json` contain model hashes, existing coefficients in `current`, candidates in `radii` (start, maximum, midpoint), per-side `traces` in `depths` order, sample model coordinates in `pointMm` and face indices in `faces` where applicable. Each entry in `stats.newFlags` identifies a check that newly reached or exceeded its threshold at the same pose and structure after fitting. One region can have several entries.
+- Across 73 poses, review transverse crossings with nearby muscles and seven selected bones on the same side, nonadjacent self-intersections, [probe](../../apps/web/src/authoring/links.ts) gaps of at least 3 mm, edges at least twice as long and face area loss of at least 80%. Gaps measure distances between fixed vertex pairs. Missing probes at the trunk end of the abdominal part of pectoralis major and wrist end of the ulnar head of flexor carpi ulnaris are listed in `unavailable`. The checks exclude tangent and coplanar contact, containment and crossings between samples. These authoring thresholds cannot establish anatomical accuracy or muscle activation.
+
 ## Editing muscles across exercises in Blender
 
 The [shared authoring tool](../../apps/web/author-muscles.mjs) lets you edit both latissimi dorsi and both teres major muscles for pull-ups and scapular pull-ups in one scene. The torso stays fixed, with scapulae, humeri, clavicles and ribs as guides. Each exercise applies its own weights to the same meshes and shapes. The default app and public catalog remain unchanged.

@@ -1,3 +1,4 @@
+import { armProfiles, type Radii } from './armProfiles';
 import { MathUtils, type Mesh, type Vector3 } from 'three';
 import { bindArmMuscles, type Path, type Profile } from './armMuscles';
 import { bindTeres } from './teresMajor';
@@ -43,9 +44,34 @@ function clearance(path:Path,side:number,w:number,progress:number,point:Vector3)
   }
 }
 
-// Atlas centre lines (mm) and relative radius adjustments at hang, top and
+// Relative radius adjustments at hang, top and
 // mid pull. Fit the supplied mesh volume; the values do not model activation.
+export const pullRadii:Radii = {
+  FJ1447:[0.319,-0.125,0.124], // 큰가슴근 빗장부분
+  FJ1464:[0.049,-0.068,0.007], // 큰가슴근 복장갈비부분
+  FJ1446:[0.146,-0.187,0.044], // 큰가슴근 배부분
+  FJ1468:[0.371,-0.052,0.245], // 어깨세모근 빗장부분
+  FJ1467:[0.36,0.196,0.222], // 어깨세모근 봉우리부분
+  FJ1513:[-0.136,0.101,-0.122], // 어깨세모근 가시부분
+  FJ1477:[0,-0.052,-0.034], // 위팔세갈래근 가쪽갈래
+  FJ1479:[-0.089,-0.069,-0.105], // 위팔세갈래근 긴갈래
+  FJ1480:[0,-0.063,-0.089], // 위팔세갈래근 안쪽갈래
+  FJ1488:[.11,-.045,.10], // 부리위팔근
+  FJ1485:[0,-0.292,-0.192], // 팔꿈치근
+  FJ1487:[0.028,0.34,0.169], // 위팔노근
+  FJ1505:[0.204,0.128,0.174], // 뒤침근
+  FJ1486:[0,0.128,0.057], // 위팔근
+  FJ1478:[0.004,0.027,0.016], // 위팔두갈래근 긴갈래
+  FJ1503:[0.337,0.387,0.414], // 네모엎침근
+  FJ1472:[0.063,0.156,0.11], // 자쪽손목폄근(일부)
+  FJ1518:[-0.006,-0.182,-0.128], // 자쪽손목굽힘근 자갈래
+  FJ1506:[0.074,0.098,0.09], // 가시위근
+  FJ1508:[0.055,0.011,-0.019], // 작은원근
+  FJ1474:[0.013,0.835,0.363], // 원엎침근 위팔갈래
+};
+
 const profiles:Record<string,Profile> = {
+  ...armProfiles(pullRadii),
   '등세모근 아래부분':[8,1165,-7,122,1333,16,-0.11,0,-0.042],
   '등세모근 중간부분':[5,1345,7,145,1347,48,0.017,0,0.01],
   '등세모근 위부분':[15,1440,36,100,1350,63,0.123,0,0.036],
@@ -62,27 +88,6 @@ const profiles:Record<string,Profile> = {
   '노쪽손목굽힘근':[257,805,122,193,1044,80,-0.025,0.056,0.029],
   '손가락폄근':[251,810,108,243,1045,50,0.046,-0.044,-0.014],
   '위팔두갈래근 짧은갈래':[200,1080,91,143,1316,102,0.004,0,0.006],
-  '큰가슴근 빗장부분':[90,1326,120,181,1257,90,0.319,-0.125,0.124],
-  '큰가슴근 복장갈비부분':[65,1240,184,177,1260,89,0.049,-0.068,0.007],
-  '큰가슴근 배부분':[78,1120,202,170,1262,88,0.146,-0.187,0.044],
-  '어깨세모근 빗장부분':[148,1341,102,186,1226,82,0.371,-0.052,0.245],
-  '어깨세모근 봉우리부분':[166,1340,64,212,1221,72,0.36,0.196,0.222],
-  '어깨세모근 가시부분':[157,1326,31,206,1228,55,-0.136,0.101,-0.122],
-  '위팔세갈래근 가쪽갈래':[213,1053,46,199,1248,45,0,-0.052,-0.034],
-  '위팔세갈래근 긴갈래':[204,1052,40,151,1262,36,-0.089,-0.069,-0.105],
-  '위팔세갈래근 안쪽갈래':[202,1053,55,182,1195,57,0,-0.063,-0.089],
-  '부리위팔근':[183,1188,72,138,1312,99,.11,-.045,.10],
-  '팔꿈치근':[218,975,57,223,1057,47,0,-0.292,-0.192],
-  '위팔노근':[267,855,110,233,1101,63,0.028,0.34,0.169],
-  '뒤침근':[220,982,71,238,1050,64,0.204,0.128,0.174],
-  '위팔근':[208,1032,77,195,1140,79,0,0.128,0.057],
-  '위팔두갈래근 긴갈래':[214,1040,94,175,1250,95,0.004,0.027,0.016],
-  '네모엎침근':[244,810,109,244,887,109,0.337,0.387,0.414],
-  '자쪽손목폄근(일부)':[225,830,109,227,1047,55,0.063,0.156,0.11],
-  '자쪽손목굽힘근 자갈래':[217,843,109,193,1021,64,-0.006,-0.182,-0.128],
-  '가시위근':[80,1324,19,175,1327,78,0.074,0.098,0.09],
-  '작은원근':[116,1239,21,183,1307,73,0.055,0.011,-0.019],
-  '원엎침근 위팔갈래':[253,946,90,196,1050,85,0.013,0.835,0.363],
 };
 
 // Keep the straight arm in its hang pose. Only muscles crossing
@@ -97,13 +102,13 @@ const straightTop:Record<string,number> = {
   '어깨올림근':-0.035, '작은마름근':-0.039,
 };
 
-export function bindPullMuscles(meshes:Mesh[],straight=false) {
+export function bindPullMuscles(meshes:Mesh[],straight=false,radii?:Radii) {
   const teres = bindTeres(meshes);
   const update = bindArmMuscles(meshes.filter(mesh=>{
     const {area,label} = mesh.userData;
     if (label==='넓은등근' || label==='큰원근') return false;
     return label==='목빗근' || ['upper-back','chest','shoulder','upper-arm','elbow','forearm','wrist-hand'].includes(area);
-  }),{profiles,sample,clearance,straightTop});
+  }),{profiles:radii ? {...profiles,...armProfiles(radii)} : profiles,sample,clearance,straightTop});
   return (pose:ReturnType<typeof pullArms>,progress:number,armStraight=straight)=>{
     update(pose,progress,armStraight);
     teres(pose);

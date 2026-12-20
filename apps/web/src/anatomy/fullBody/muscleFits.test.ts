@@ -11,6 +11,11 @@ import { atlasMeshes } from './rigChecks';
 import type { MotionDefinition } from './types';
 
 const fits = {'pull-up':pullFit,'scapular-pull-up':scapularFit,'bench-press':benchFit};
+const samples = {
+  'pull-up':{id:'FJ1478',phase:phaseAt(448/512,0)},
+  'scapular-pull-up':{id:'FJ1468',phase:phaseAt(334/512,0)},
+  'bench-press':{id:'FJ1487M',phase:phaseAt(416/512,0)},
+};
 const bytes = (mesh:Mesh)=>Buffer.from(mesh.geometry.attributes.position.array.buffer);
 
 it('보정값은 검수한 원본 메시의 정점 순서에만 대응한다',()=>{
@@ -31,7 +36,6 @@ it.each(Object.keys(fits) as Exercise[])('%s 전신 재생은 검수한 좌우 4
   meshes.push(...model.children as Mesh[]);
   const parts = new Map(meshes.map(m=>[m.name,m]));
   const playback = definition.bind(meshes);
-  expect(definition.muscleFit).toBeDefined();
   for (const alternate of definition.comparison ? [false,true,false] : [false]) {
     const current = alternate ? definition.comparison!.id as Exercise : id;
     const fit = fits[current];
@@ -39,7 +43,7 @@ it.each(Object.keys(fits) as Exercise[])('%s 전신 재생은 검수한 좌우 4
     const ref = rig(current,atlas,fit.radii,fit.patches);
     const base = rig(current,atlas,exercises[current].current);
     expect(ref.parts.length).toBe(42);
-    const example = (alternate ? definition.comparison : definition)!.muscleFit!;
+    const example = samples[current];
     const peak = fit.patches.find(p=>p.sweep)!.start;
     const phase = phaseAt(peak,0);
     for (const t of [0,phase,.25,.5,1-phase,1]) {

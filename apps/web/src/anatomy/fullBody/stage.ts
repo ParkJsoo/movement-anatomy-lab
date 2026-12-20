@@ -7,8 +7,6 @@ export interface MotionFrame {
   label:string;
   phase:number;
   alternate?:boolean;
-  original?:boolean;
-  refocus?:number;
   follow:string|null;
   handle:{current:HTMLButtonElement|null};
   overlays:{current:HTMLElement|null}[];
@@ -33,11 +31,10 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
   restorePlacement();
   if (decoration) scene.add(decoration);
   const targets = new Map(meshes.map(mesh=>[mesh.name,mesh]));
-  let phase = -1, alternate = false, original = false;
+  let phase = -1, alternate = false;
   let reference:Quaternion|undefined;
   let last:string|null = null;
   let contextual = false;
-  let refocus = 0;
   const tracked = new Vector3();
   return {
     update(frame:MotionFrame) {
@@ -47,23 +44,16 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
       if (contextual!==!!context) last = null;
       contextual = !!context;
 
-      const changed = frame.phase!==phase || !!frame.alternate!==alternate || !!frame.original!==original;
+      const changed = frame.phase!==phase || !!frame.alternate!==alternate;
       if (changed) {
         alternate = !!frame.alternate;
-        original = !!frame.original;
-        rig.apply(frame.phase,alternate,original);
+        rig.apply(frame.phase,alternate);
         phase = frame.phase;
       }
       // A fixed support can move the whole model on each sample. Restore
       // its current placement before tracking or isolating a structure.
       if (placement || reference) restorePlacement();
       if (changed) scene.updateMatrixWorld();
-      // A repeated example request should undo manual pan and zoom. Merely
-      // toggling the fitted surface keeps the user's current camera.
-      if ((frame.refocus ?? 0)!==refocus) {
-        refocus = frame.refocus ?? 0;
-        last = null;
-      }
       if (!frame.solo || !target || last!==frame.follow) reference = undefined;
       if (target) {
         const sphere = target.geometry.boundingSphere!;

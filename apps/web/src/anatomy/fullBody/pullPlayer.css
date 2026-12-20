@@ -7,12 +7,8 @@
 [data-pull] .pull-views button {
   font-size:14px; padding:0 16px; color:#42645d; gap:6px;
 }
-[data-pull] .pull-views button:is([aria-pressed=true],[aria-expanded=true]) {
+[data-pull] .pull-views button[aria-pressed=true] {
   color:white; background:var(--pine);
-}
-[data-pull] .pull-views button:last-child { margin-left:9px; position:relative; }
-.pull-views button:last-child::before {
-  content:""; position:absolute; left:-8px; top:12px; height:20px; border-left:1px solid #9bbfb6;
 }
 .pull-hint { position:absolute; left:24px; bottom:18px; pointer-events:none; color:#42645d; font-size:13px; }
 [data-pull] .fb-console { width:min(850px,96%); padding:8px 0 max(10px,env(safe-area-inset-bottom)); }
@@ -53,8 +49,7 @@
     flex-direction:column; z-index:1; background:transparent;
   }
   [data-pull] .pull-views button { width:94px; padding:0; min-height:0; flex:1; max-height:44px; }
-  [data-pull] .pull-views button:last-child { margin:0; }
-  [data-pull] .pull-views button:last-child::before,.pull-hint { display:none; }
+  .pull-hint { display:none; }
   [data-pull] .fb-console { padding:0 0 4px; }
   [data-pull] .fb-player { padding:0; }
   [data-pull] .fb-picked {
@@ -63,10 +58,4 @@
   }
   [data-pull] .fb-picked strong { overflow-wrap:anywhere; font-size:12px; }
   [data-pull] .fb-picked button { font-size:12px; padding-inline:4px; }
-  [data-pull] .fb-fit {
-    position:absolute; left:104px; top:50%; transform:translateY(-55%);
-    flex-direction:column; border-radius:16px; font-size:12px;
-  }
-  [data-pull] .fb-fit button { width:78px; padding:0; margin:0; }
-  [data-pull] .fb-fit span { display:none; }
 }

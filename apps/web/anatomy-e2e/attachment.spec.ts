@@ -27,6 +27,8 @@ test('긴갈래를 선택하면 어깨 쪽 SLAP 사례와 팔꿈치 장면을 �
   const guide = page.getByRole('dialog',{name:'부상과 증상 비교'});
   await expect(guide).toBeVisible();
   await guide.getByRole('button',{name:'정상과 비교'}).click();
+  await expect(guide.getByRole('slider')).toHaveValue('0');
+  await guide.getByRole('button',{name:'변화 예시'}).click();
   await expect(guide.locator('.mesh-pin:visible')).toHaveCount(2);
   await guide.getByRole('button',{name:'운동으로 돌아가기'}).click();
   await expect(page.locator('.motion-view canvas').first()).toBeInViewport({ratio:0.9});

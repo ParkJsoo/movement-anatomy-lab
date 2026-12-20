@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bone, Scan, PersonStanding, Split, Check, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Bone, Scan, PersonStanding, Check, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
 import { LicenseLink } from '../../LicenseLink';
 import { AtlasView } from '../AtlasView';
 import { cameFrom, cameFromDirectory } from '../structureLinks';
@@ -47,13 +47,11 @@ export default function FullBodyPlayer(props:Props) {
 
 function Session({motion,definition}:Props) {
   const {initialFocus,comparison} = definition;
-  const [original,setOriginal] = useState(false);
-  const [refocus,setRefocus] = useState(0);
   const [alternate,setAlternate] = useState(false);
   const pair = useMemo(()=>comparison
     ? motions.filter(m=>m.id===motion.id || m.id===comparison.id) : [],[motion.id,comparison]);
   const active = alternate && comparison ? comparison : definition;
-  const {control,cue,muscleFit} = active;
+  const {control,cue} = active;
   const current = alternate ? pair.find(m=>m.id!==motion.id) ?? motion : motion;
   const {label,id,boneView} = current;
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
@@ -61,7 +59,6 @@ function Session({motion,definition}:Props) {
   const player = useMotionPlayback(ready,active.durationMs);
   function switchMotion(next:MotionEntry) {
     if (next.id===id) return;
-    if (next.id==='pull-up' && original) setCompare(true);
     setAlternate(next.id!==motion.id);
     // Keep one history entry so Back still returns to the original search.
     const url = new URL(location.href);
@@ -70,7 +67,6 @@ function Session({motion,definition}:Props) {
     document.title = 'Movement Anatomy Lab · 전신 '+next.label;
   }
   const pull = id==='pull-up' && !!definition.backFocus;
-  const [compare,setCompare] = useState(false);
   const [zoom,setZoom] = useState(0);
   const [items,setItems] = useState<Surface[]>([]);
   const [entry] = useState(()=>{
@@ -117,7 +113,6 @@ function Session({motion,definition}:Props) {
   const landmark = active.landmark;
   const bone = landmark && items.find(s=>s.layer==='bone' && s.label===landmark.labels[0] && s.side===landmark.side);
   const viewingBone = !!bone && follow===bone.id && !solo;
-  const example = muscleFit && items.find(s=>s.id===muscleFit.id);
   const selected = items.find(s=>s.id===chosen);
   const available = useMemo(()=>hasBonesAndMuscles(items,boneView),[boneView,items]);
   const highlighted = available && previous ? boneView?.muscles : undefined;
@@ -151,10 +146,6 @@ function Session({motion,definition}:Props) {
     return {visible,display:{hidden:[],faded}};
   },[items,chosen,opacity,solo,reveal,highlighted,group,filter,skeleton,region]);
 
-  function compareFit(before:boolean) {
-    player.pause();
-    setOriginal(before);
-  }
   function toggleBones() {
     // Keep the transport and free camera independent of the temporary view.
     pendingEntry.current = null;
@@ -284,10 +275,6 @@ function Session({motion,definition}:Props) {
       <button aria-pressed={view==='back'} onClick={()=>frameBack('back')}><Scan size={16}/>등 확대</button>
       <button aria-pressed={view==='angle'} onClick={()=>frameBack('angle')}><Rotate3D size={16}/>사선</button>
       <button aria-pressed={!follow && !view} aria-label="전신 맞춤" onClick={resetView}><PersonStanding size={17}/>전신</button>
-      <button aria-expanded={compare} onClick={()=>{
-        setCompare(!compare);
-        if (compare) setOriginal(false);
-      }}><Split size={15}/>형태 비교</button>
     </div>}
     {ready && !pull && !selected && <div className="fb-gestures" data-dismissed={explored}>
       <span><Rotate3D aria-hidden/>빈 곳 끌어 회전</span>
@@ -331,7 +318,7 @@ function Session({motion,definition}:Props) {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        motion={{definition,label,alternate,original,refocus,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
+        motion={{definition,label,alternate,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
       {ready && <>
         {pull && !selected && !explored && <div className="pull-hint">{view?'끌어 회전 · 눌러 선택':'골반 끌기'}</div>}
         {showControl && <MotionHandle key={id} control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
@@ -367,18 +354,6 @@ function Session({motion,definition}:Props) {
         <button aria-label="선택 해제" onClick={()=>{setChosen(null);setSolo(false); if (follow) resetView();}}><X size={17}/></button>
       </div>}
       {region && follow && !solo && <div className="fb-landmark">{region.note}</div>}
-      {muscleFit && !(region && follow) && (!pull || compare) && <div role="group" aria-label="근육 형태 비교" className="fb-fit">
-        <span>근육 형태</span>
-        <button aria-pressed={original} onClick={()=>compareFit(true)}>보정 전</button>
-        <button aria-pressed={!original} onClick={()=>compareFit(false)}>보정 후</button>
-        {example && <button className="fb-example" onClick={()=>{
-          pick(example,true);
-          // Resize the camera for the selection bar before framing the muscle.
-          setFocus(initialFocus());
-          setRefocus(n=>n+1);
-          player.seek(muscleFit.phase);
-        }}><ZoomIn aria-hidden size={16}/>변화 확대</button>}
-      </div>}
       <div role="group" aria-label={label+' 재생'} className="fb-player">
         <button aria-label={player.playing?'일시정지':'재생'} onClick={player.toggle}>
           {player.playing?<Pause size={19} fill="currentColor"/>:<Play size={19} fill="currentColor"/>}
@@ -424,11 +399,10 @@ function Session({motion,definition}:Props) {
         <h3>조작 방법</h3>
         {pull && <p>철봉 고정, 등 확대, 사선, 전신에서는 재생 중 카메라가 고정됩니다. 전신을 누르면 골반 고리가 나타납니다. 재생 막대 아래에서 자세를 누르면 그 순간에 멈춥니다.</p>}
         <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
-        {muscleFit && <p>가슴·어깨·팔의 21개 부위에 운동별 두께와 국소 형태 보정을 적용했습니다. 변화 확대를 누르면 예시 근육과 자세로 이동합니다. 보정 전후를 전환하면 같은 자세에서 멈춥니다. 두께 변화는 근활성도를 나타내지 않습니다.</p>}
         {active.info.map(text=><p key={text}>{text}</p>)}
         {fallback}
         <h3>표현 범위와 출처</h3>
-        <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 청록색은 선택한 구조입니다.{available && ' 광배근과 뼈 보기에서는 한 구조를 선택하기 전까지 양쪽 광배근을 청록색으로 표시합니다.'}</p>
+        <p>전신 탐색용 근사 동작입니다. 관절 회전과 근육 변형을 단순화해 일부 표면이 겹치거나 떨어질 수 있습니다. 근육의 두께로 근활성도를 알 수 없습니다. 청록색은 선택한 구조입니다.{available && ' 광배근과 뼈 보기에서는 한 구조를 선택하기 전까지 양쪽 광배근을 청록색으로 표시합니다.'}</p>
         <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 전신 지도의 자세와 표면을 실시간으로 변형했습니다.</p>
         <LicenseLink/>
       </>}

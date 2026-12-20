@@ -60,7 +60,6 @@ export interface ControlledRig extends BaseRig {
 type Playback = {
   durationMs:number;
   landmark?:{labels:readonly string[];solidAreas:readonly BodyAreaId[];side:'left'|'right';note:string};
-  muscleFit?:{id:string;phase:number};
   cue?:{label:string;phase:number};
   info:readonly string[];
 };

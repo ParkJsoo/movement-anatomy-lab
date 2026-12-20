@@ -5,7 +5,7 @@ import { barbell } from './barbell';
 import { bindBarGrip } from './barGrip';
 import { benchArms, type BenchArm } from './benchArms';
 import { bindBenchMuscles } from './benchMuscles';
-import { barControl, cycle, phaseAt } from './cycle';
+import { barControl, cycle } from './cycle';
 import { flatBench } from './flatBench';
 import { rad, setLegSupport } from './standingRig';
 import type { MotionDefinition } from './types';
@@ -32,7 +32,6 @@ const benchPress = {
     labels:girdle,side:'right',solidAreas:['upper-arm','elbow','forearm','wrist-hand'],
     note:'흉곽은 고정하고 어깨뼈는 움직이는 모형입니다.',
   },
-  muscleFit:{id:'FJ1487M',phase:phaseAt(416/512,0)},
   initialFocus:()=>({
     center:[0,600,0],span:1840,
     camera:{position:[2050,2070,2940],target:[0,600,0],zoom:1},

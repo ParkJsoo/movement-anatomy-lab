@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { bindFit } from './bindFit';
 import { pullFit, scapularFit } from './muscleFits';
-import { cycle, heightControl, phaseAt } from './cycle';
+import { cycle, heightControl } from './cycle';
 import { hang, latInfo } from './hanging';
 import { addLats } from './latissimus';
 import { pullArms } from './pullArms';
@@ -10,13 +10,12 @@ import type { MotionDefinition } from './types';
 
 function playback(straight:boolean) {
   return {
-    muscleFit:straight ? {id:'FJ1468',phase:phaseAt(334/512,0)} : {id:'FJ1478',phase:phaseAt(448/512,0)},
     durationMs:straight ? 3000 : 4200,
     cue:{label:straight ? '어깨 내리기' : '턱이 봉 위로',phase:.5},
     info:[
       straight ? '팔을 편 채 어깨를 내리고 다시 매달립니다.' : '손등이 얼굴 쪽을 향하는 풀업입니다.',
       '골반 고리를 위로 끌어 몸을 올리거나 방향키로 높이를 바꿔 보세요.',
-      '풀업과 견갑 풀업을 누르면 같은 진행 지점으로 전환합니다. 매달림과 각 동작의 최고점을 기준으로 맞춥니다. 한 주기는 풀업 4.2초, 견갑 풀업 3초이며 이동 높이도 다릅니다.',
+      '최고점에서 풀업과 견갑 풀업을 번갈아 누르며 팔꿈치가 굽혀진 정도와 어깨 위치를 비교해 보세요. 같은 진행 지점에서 전환합니다. 매달림과 각 동작의 최고점을 기준으로 맞춥니다. 한 주기는 풀업 4.2초, 견갑 풀업 3초이며 이동 높이도 다릅니다.',
       latInfo,
     ],
     control:heightControl(t=>-pullArms(t,straight).bar.y,'골반','풀업 높이 조절'),

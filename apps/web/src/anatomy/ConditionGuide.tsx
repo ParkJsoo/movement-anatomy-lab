@@ -62,7 +62,7 @@ export function ConditionGuide({ topic, returnToMap, close, related = conditions
       <section className="condition-panel" aria-label="부상 모형">
         <div className="guide-actions">
           <button className="compare-toggle" disabled={!ready} aria-pressed={compare}
-            onClick={() => { seek(compare ? frame : 120); setCompare(!compare); }}>
+            onClick={() => { setPlaying(false); setCompare(!compare); }}>
             <Columns2 size={17}/>정상과 비교
           </button>
           <div className="guide-tools">
@@ -91,7 +91,7 @@ export function ConditionGuide({ topic, returnToMap, close, related = conditions
         <div className="guide-caption">
           {compare && change > 0 ? <div className="guide-difference">
             <p><b>정상 예시</b>{topic.contrast[0]}</p><p><b>변화 예시</b>{topic.contrast[1]}</p>
-          </div> : <p>{topic.steps[step]}</p>}
+          </div> : <p>{topic.steps[step]}{compare && ' 지금은 양쪽이 같습니다. 차이를 보려면 ‘변화 예시’를 누르세요.'}</p>}
         </div>
         {ready && <MotionPlayback frame={frame} frameCount={121} fps={18} phase={titles[step]}
           comparing={false} playing={playing} setPlaying={setPlaying} setFrame={setFrame} />}

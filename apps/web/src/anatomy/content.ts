@@ -56,10 +56,10 @@ export const REFERENCES = [
 export function structureExplanation(structure: Surface) {
   if (['FJ1397', 'FJ1394'].includes(structure.id)) return '비복근은 대퇴골의 무릎 뒤쪽에서 시작해 아킬레스건으로 이어집니다. 무릎과 발목을 모두 가로지르므로 두 관절의 자세가 근육–힘줄 단위의 길이 관계에 영향을 줍니다.';
   if (structure.id === 'FJ1437') return '가자미근은 비복근보다 깊은 층에서 경골·비골에 연결됩니다. 비복근과 달리 무릎 관절을 가로지르지 않으며 아킬레스건을 통해 종골로 이어집니다.';
-  if (structure.id === 'FJ1405') return '아킬레스건은 비복근·가자미근에서 종골로 힘을 전달하는 경로입니다. 이 표면과 제작용 변형은 실제 건 변형률이나 내부 섬유의 움직임을 측정한 자료가 아닙니다.';
+  if (structure.id === 'FJ1405') return '아킬레스건은 비복근·가자미근에서 종골로 힘을 전달하는 경로입니다. 이 모형으로는 힘줄이 실제로 얼마나 늘어나는지, 안쪽 섬유가 어떻게 움직이는지 알 수 없습니다.';
   if (structure.id === 'FJ3360') return '종골은 뒤꿈치를 이루는 뼈입니다. 뒤쪽의 아킬레스건 연결과 주변 족근골의 관계를 관찰하세요.';
   if (structure.id === 'FJ3385') return '거골은 경골·비골과 발목 관절을 이루는 뼈입니다. 이 장면은 관절 연골·인대·개인별 관절축을 제공하지 않습니다.';
-  return '오른쪽 다리의 구조입니다. 주변 관계를 정적 표면으로 탐색할 수 있습니다. 관절면·부착영역과 제작용 동작의 해부학 검수는 완료되지 않았습니다.';
+  return '오른쪽 다리에서 이 구조가 어디에 있는지 옆과 뒤에서 살펴보세요. 관절이 맞닿는 면과 근육이 뼈에 붙는 위치는 아직 검수하지 않았습니다.';
 }
 export async function loadManifest(signal: AbortSignal): Promise<Manifest> {
   const bytes = await fetchAsset('/anatomy/manifest.json', signal, 128 * 1024);

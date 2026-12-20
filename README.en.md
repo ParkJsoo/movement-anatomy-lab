@@ -19,9 +19,9 @@ Squat · Deadlift · Bench press · Pull-up — Green handles mark where you can
 
 The app includes **seven full-body exercises**. Alongside the four shown above are the scapular pull-up, hanging knee raise and hanging leg raise. The atlas also lets you compare superficial and deeper muscles and find exercises by body region.
 
-Pull-ups, bench presses and scapular pull-ups use fitted muscle shapes for 21 regions of the chest, shoulders and arms. For pull-ups, open **형태 비교** (shape comparison) first. Choose **변화 확대** to focus on the example region, then compare **보정 전** (original) and **보정 후** (fitted) at the same pose. Some surfaces may still overlap. Thickness changes do not measure muscle activation.
+In the bench press, pause at **가슴 앞** (bar at chest), then select **어깨뼈** (shoulder blade). Follow the shoulder blade with the bar and arms in view. Zooming in or returning to **전신** (full body) keeps the same pose.
 
-Pull-ups open in **철봉 고정** (fixed bar). The camera stays still as the body rises and returns to the hang. Tap a phase to pause, then choose **등 확대** (back close-up) or **사선** (oblique) to inspect the lats and armpits. Use **형태 비교 → 변화 확대** to follow the long head of the right biceps and compare its original and fitted shapes. **전신** (full body) shows the feet and lets you drag the pelvis to adjust height.
+Pull-ups open in **철봉 고정** (fixed bar). Pause at **최고점** (top) and switch to **견갑 풀업** (scapular pull-up) to compare elbow bend and shoulder position. In a pull-up, try **등 확대** (back close-up) or **사선** (oblique), or drag the pelvis in **전신** (full body) to change height.
 
 ## Following the kneecap through a squat
 
@@ -56,8 +56,6 @@ npm --prefix apps/web run dev
 ```
 
 On the device running the development server, open the [local app](http://127.0.0.1:5173/) or [follow the right kneecap in a squat](http://127.0.0.1:5173/?motion=squat&structure=FJ3381).
-
-The development server also provides a [back and shoulder shape and material study](http://127.0.0.1:5173/material-study.html). Compare the original and revised latissimus dorsi, deltoid and trapezius shapes during pull-ups and scapular pull-ups. The initial and full-body views keep the bar fixed. The back, oblique, front and shoulder views follow the torso. Independently switch between plain colours, illustrated fibres and a deeper view. Fibre directions and pale regions are illustrative approximations. Static builds omit this page.
 
 All seven exercises are bundled. Comparing conditions and controlling the elbow or wrist directly require an [exercise catalog and clips](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) that are separate from this repository.
 

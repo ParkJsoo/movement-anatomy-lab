@@ -143,7 +143,7 @@ export default function AnatomyApp() {
       raw.assetVersion === pair?.seated.manifest.assetVersion;
     const saved = pair ? (seated ? pair.seated : pair.standing) : asset;
     const scene = validateScene(raw, saved.manifest);
-    if (scene.preview) throw new Error('이 버전에서는 제작용 동작을 열 수 없습니다. 원래 저장 내용은 보존됩니다.');
+    if (scene.preview) throw new Error('이 버전에서는 이전에 저장한 동작 미리보기를 열 수 없습니다. 원래 저장 내용은 보존됩니다.');
     if (saved.posture) setPosture(saved.posture);
     setSelected(scene.selected); setLayers(scene.layers); setIsolated(scene.isolated); setFilter('');
     changed.current = false;
@@ -217,14 +217,16 @@ export default function AnatomyApp() {
           <aside className="anatomy-explanation" aria-label="구조와 생리 설명">
             <p className="anatomy-eyebrow">선택한 구조</p><h2>{structure?.name.ko ?? '구조 선택'}</h2><p className="anatomy-english">{structure?.name.en}</p>
             <p>{structure ? structureExplanation(structure) : '왼쪽 목록 또는 3D 표면에서 구조를 선택하세요.'}</p>
-            {structure && <p className="anatomy-small">원본 {structure.id} · {structure.conceptId}<br />정적 표면 · 해부학 검수 전</p>}
+            {structure && <p className="anatomy-small">이 모형은 아직 해부학 전문가의 검수를 받지 않았습니다.</p>}
             <hr /><h3>동작의 단계별 설명</h3><p className="anatomy-small">목표 동작의 일반 설명입니다. 정적 3D 모델은 아래 단계 선택으로 움직이지 않습니다.</p>
             <div className="anatomy-phases" role="group" aria-label="목표 동작 설명 단계">{PHASES.map((p, i) => <button key={p.id} aria-pressed={phase === i} onClick={() => setPhase(i)}>{p.name}</button>)}</div>
             <p data-testid="phase-explanation">{phase === 0 && !original && posture === 'seated'
               ? '무릎을 굽히고 앉아 앞발과 뒤꿈치를 바닥에 둔 자세입니다. 의자와 반대쪽 다리는 생략합니다.'
               : PHASES[phase].text}</p>
             <button ref={conceptButton} className="anatomy-concept-link" onClick={() => setConcept(true)}>왜 내려갈 때도 힘을 쓰나요? ↗</button>
-            <details><summary>근거와 표현의 한계</summary><p>일반적인 구조와 생리 사실을 자체 문장으로 설명합니다. 실제 힘·근활성·근섬유 길이 또는 개인의 운동 적합성을 계산하지 않습니다.</p><ul>{REFERENCES.map(r => <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer">{r.label}</a></li>)}</ul><p>AI 에이전트의 근거 대조를 수행했습니다. 사람 전문가의 해부학·동작 검수와 사용자 연구는 수행하지 않았습니다.</p></details>
+            <details><summary>근거와 표현의 한계</summary>
+              {structure && <p>선택한 구조의 원본 번호 · {structure.id} · {structure.conceptId}</p>}
+              <p>일반적인 구조와 생리 사실을 자체 문장으로 설명합니다. 실제 힘·근활성·근섬유 길이 또는 개인의 운동 적합성을 계산하지 않습니다.</p><ul>{REFERENCES.map(r => <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer">{r.label}</a></li>)}</ul><p>AI로 자료를 대조했습니다. 전문가의 해부학·동작 검수와 사용자 연구는 아직 진행하지 않았습니다.</p></details>
           </aside>
         </div>
 

@@ -126,6 +126,7 @@
   .fb-filter .body-list { height:max(70px,calc(98dvh - 247px)); }
 }
 
+.fb-landmark { font-size:14px; color:var(--pine); background:white; padding:8px 14px; border-radius:20px; text-align:center; }
 .fb-fit { display:flex; align-items:center; background:#dfe8e3; padding:3px; border-radius:26px; font-size:14px; }
 .fb-fit span { margin:0 14px; color:#42645d; font-weight:600; }
 .full-body .fb-fit button { padding:0 12px; border-radius:24px; color:var(--pine); }

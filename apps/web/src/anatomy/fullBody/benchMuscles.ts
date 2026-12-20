@@ -1,17 +1,18 @@
+import { girdleSample } from './girdleMuscles';
 import { armProfiles, type Radii } from './armProfiles';
-import type { Mesh } from 'three';
-import { bindArmMuscles, type Profile } from './armMuscles';
+import { MathUtils, type Mesh, type Vector3 } from 'three';
+import { bindArmMuscles, type Path, type Profile } from './armMuscles';
 
 export const benchRadii:Radii = {
-  FJ1447:[0.267,-0.137,-0.04], // 큰가슴근 빗장부분
+  FJ1447:[0.163,-0.169,-0.075], // 큰가슴근 빗장부분
   FJ1464:[0.052,-0.082,-0.031], // 큰가슴근 복장갈비부분
-  FJ1446:[0.054,-0.243,-0.137], // 큰가슴근 배부분
-  FJ1468:[0.559,-0.099,0.079], // 어깨세모근 빗장부분
-  FJ1467:[0.388,0.235,0.345], // 어깨세모근 봉우리부분
-  FJ1513:[-0.204,0.272,-0.082], // 어깨세모근 가시부분
-  FJ1477:[0,-0.057,-0.039], // 위팔세갈래근 가쪽갈래
-  FJ1479:[-0.103,0.028,-0.054], // 위팔세갈래근 긴갈래
-  FJ1480:[0,-0.098,-0.10], // 위팔세갈래근 안쪽갈래
+  FJ1446:[0.056,-0.26,-0.148], // 큰가슴근 배부분
+  FJ1468:[0.415,-0.091,0.056], // 어깨세모근 빗장부분
+  FJ1467:[0.353,0.266,0.344], // 어깨세모근 봉우리부분
+  FJ1513:[-0.17,0.263,-0.077], // 어깨세모근 가시부분
+  FJ1477:[0.0,-0.045,-0.028], // 위팔세갈래근 가쪽갈래
+  FJ1479:[-0.1,0.05,-0.046], // 위팔세갈래근 긴갈래
+  FJ1480:[-0.006,-0.073,-0.089], // 위팔세갈래근 안쪽갈래
   FJ1488:[0.059,0.062,0.045], // 부리위팔근
   FJ1485:[0,-0.246,-0.157], // 팔꿈치근
   FJ1487:[0.027,0.301,0.149], // 위팔노근
@@ -21,20 +22,39 @@ export const benchRadii:Radii = {
   FJ1503:[0.326,0.361,0.353], // 네모엎침근
   FJ1472:[0.061,0.125,0.081], // 자쪽손목폄근(일부)
   FJ1518:[-0.006,-0.162,-0.109], // 자쪽손목굽힘근 자갈래
-  FJ1506:[0.054,0.078,0.075], // 가시위근
-  FJ1508:[-0.081,0.046,-0.068], // 작은원근
+  FJ1506:[0.061,0.08,0.076], // 가시위근
+  FJ1508:[-0.077,0.046,-0.064], // 작은원근
   FJ1474:[0.012,0.593,0.281], // 원엎침근 위팔갈래
 };
 
 const profiles:Record<string,Profile> = {
   ...armProfiles(benchRadii),
-  '큰원근':[111,1213,12,165,1268,74,-0.545,-0.03,-0.384],
+  '등세모근 아래부분':[68,1215,-6,122,1333,16,-0.1439,-0.0153,-0.0655],
+  '등세모근 중간부분':[5,1345,7,145,1347,48,-0.089,-0.0191,-0.0483],
+  '등세모근 위부분':[15,1440,36,100,1350,63,-0.0925,-0.0353,-0.059],
+  '큰마름근':[12,1277,7,58,1277,4,-0.2984,-0.0539,-0.1655],
+  '작은마름근':[12,1330,21,55,1330,12,-0.2551,-0.0553,-0.1432],
+  '어깨올림근':[34,1440,75,68,1336,22,-0.0348,0.0002,-0.0136],
+  '작은가슴근':[100,1222,159,120,1316,91,0.1069,0.0004,0.0405],
+  '앞톱니근':[92,1240,13,92,1240,55,0.1992,0.0017,0.0684],
+  '어깨밑근':[82,1252,13,152,1314,85,-0.0012,0.0307,0.0046],
+  '가시아래근':[92,1252,2,177,1303,56,0.0064,0.0023,0.001],
+  '목빗근':[30,1328,136,50,1478,65,0.009,0.0054,0.0067],
+  '짧은노쪽손목폄근':[249,808,105,241,1055,64,0.0407,-0.0182,-0.0036],
+  '노쪽손목굽힘근':[257,805,122,193,1044,80,-0.0263,0.05,0.0233],
+  '큰원근':[111,1213,12,165,1268,74,-0.5193,-0.0371,-0.3744],
 };
+
+// The back pad supports the posterior surface of the lower trapezius.
+function sample(label:string,area:string,p:Vector3):[Path,number]|undefined {
+  const route = girdleSample(label,area,p);
+  if (route && label==='등세모근 아래부분') route[1] *= MathUtils.smoothstep(p.z,-.021,.004);
+  return route;
+}
 
 export function bindBenchMuscles(meshes:Mesh[],radii?:Radii) {
   return bindArmMuscles(meshes.filter(mesh=>{
     const {area,label} = mesh.userData;
-    return area==='chest' ? label.startsWith('큰가슴근')
-      : ['shoulder','upper-arm','elbow','forearm','wrist-hand'].includes(area) && label!=='어깨올림근';
-  }),{profiles:radii ? {...profiles,...armProfiles(radii)} : profiles});
+    return label==='목빗근' || ['upper-back','chest','shoulder','upper-arm','elbow','forearm','wrist-hand'].includes(area);
+  }),{profiles:radii ? {...profiles,...armProfiles(radii)} : profiles,sample});
 }

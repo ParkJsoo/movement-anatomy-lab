@@ -55,7 +55,7 @@ it('벤치프레스에서 가슴·어깨·삼두근 양쪽의 부착과 부피�
     }
     for (const side of ['left','right'] as const) {
       const find = (name:string)=>meshes.find(m=>m.userData.label===name && (!m.userData.side || m.userData.side===side))!;
-      const {upper,ulna,radius,hand} = pose[side];
+      const {upper,ulna,radius,hand,scapula,clavicle} = pose[side];
       // A correct insertion alone cannot catch the belly bowing away
       // from the distal humerus as the elbow flexes. Check in its frame.
       const local = upper.clone().invert();
@@ -71,6 +71,8 @@ it('벤치프레스에서 가슴·어깨·삼두근 양쪽의 부착과 부피�
       }
       for (const [label,bone,l1,l2,r1,r2] of links) {
         const anchor = vertex(find(bone),side==='left' ? l2 : r2);
+        if (bone==='어깨뼈') anchor.applyMatrix4(scapula);
+        if (bone==='빗장뼈') anchor.applyMatrix4(clavicle);
         if (bone==='위팔뼈') anchor.applyMatrix4(upper);
         if (bone==='자뼈') anchor.applyMatrix4(ulna);
         if (bone==='노뼈') anchor.applyMatrix4(radius);
@@ -80,5 +82,20 @@ it('벤치프레스에서 가슴·어깨·삼두근 양쪽의 부착과 부피�
       }
       expect(find('엄지맞섬근').matrix.equals(hand)).toBe(true);
     }
+  }
+});
+
+it('흉곽과 견갑대를 잇는 양쪽 근육이 과도하게 팽창하거나 수축하지 않는다',async()=>{
+  const meshes = await atlasMeshes();
+  const muscles = meshes.filter(m=>/^(등세모근|큰마름근|작은마름근|어깨올림근|작은가슴근|앞톱니근|목빗근)/.test(m.userData.label));
+  expect(muscles).toHaveLength(18);
+  const checks = muscles.map(mesh=>{
+    const shape = measureShape(mesh);
+    return {shape,rest:shape().volume,label:mesh.userData.label};
+  });
+  const apply = bindBenchMuscles(muscles);
+  for (const depth of [0,.25,.5,.75,1,.5,0]) {
+    apply(benchArms(depth),depth);
+    for (const {shape,rest,label} of checks) expect(Math.abs(shape().volume/rest-1),label).toBeLessThan(.05);
   }
 });

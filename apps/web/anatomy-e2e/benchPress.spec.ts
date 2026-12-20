@@ -25,6 +25,24 @@ test('벤치프레스에서 바벨을 내리고 가슴을 따라가며 전신으
     await button('자세 되돌리기').click();
     await expect(slider).toHaveValue('0');
   }
+  const scapula = button('어깨뼈');
+  await scapula.click();
+  await expect(scapula).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByText(/흉곽은 고정/)).toBeVisible();
+  await expect(page.locator('.fb-picked')).toContainText('오른쪽 어깨뼈');
+  await expect(handle).toBeVisible();
+  await button('가슴 앞').click();
+  await expect(handle).toBeVisible();
+  await page.screenshot({path:info.outputPath('scapula.jpg'),scale:'css'});
+  await button('선택만 보기').click();
+  await expect(handle).toBeHidden();
+  await button('주변 복원').click();
+  await expect(handle).toBeVisible();
+  await scapula.click();
+  await expect(scapula).toHaveAttribute('aria-pressed','false');
+  await expect(page.getByText(/흉곽은 고정/)).toBeHidden();
+  await expect(slider).toHaveValue('500');
+  await button('처음 자세').click();
   await handle.press('ArrowDown');
   await expect(slider).not.toHaveValue('0');
   await button('가슴 앞').click();

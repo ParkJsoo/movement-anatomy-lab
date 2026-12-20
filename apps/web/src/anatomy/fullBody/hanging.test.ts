@@ -87,6 +87,20 @@ it.each([['풀업',pullUp,500],['견갑 풀업',scapular,30]] as const)('%s의 �
   sample(0);
   expect(bar.visible).toBe(true);
   expect(model.position.length()).toBeLessThan(.01);
+  const {id,phase} = definition.muscleFit!;
+  const frame = {definition,phase,label:'풀업',follow:id,solo:false,handle:{current:null},
+    overlays:[],opacity:1,reveal:false,refocus:1};
+  stage.update(frame);
+  const zoom = camera.zoom, target = controls.target.clone();
+  camera.zoom = .3;
+  controls.target.x += 30;
+  stage.update({...frame,original:true});
+  expect(camera.zoom).toBe(.3);
+  stage.update(frame);
+  expect(controls.target.x-target.x).toBeCloseTo(30);
+  stage.update({...frame,refocus:2});
+  expect(camera.zoom).toBe(zoom);
+  expect(controls.target.distanceTo(target)).toBeLessThan(.001);
   stage.dispose();
   controls.dispose();
 });

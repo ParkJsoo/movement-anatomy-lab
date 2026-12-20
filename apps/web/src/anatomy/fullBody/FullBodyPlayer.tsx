@@ -46,11 +46,13 @@ export default function FullBodyPlayer(props:Props) {
 
 function Session({motion,definition}:Props) {
   const {initialFocus,comparison} = definition;
+  const [original,setOriginal] = useState(false);
+  const [refocus,setRefocus] = useState(0);
   const [alternate,setAlternate] = useState(false);
   const pair = useMemo(()=>comparison
     ? motions.filter(m=>m.id===motion.id || m.id===comparison.id) : [],[motion.id,comparison]);
   const active = alternate && comparison ? comparison : definition;
-  const {control,cue} = active;
+  const {control,cue,muscleFit} = active;
   const current = alternate ? pair.find(m=>m.id!==motion.id) ?? motion : motion;
   const {label,id,boneView} = current;
   const [status,setStatus] = useState<'loading'|'ready'|'failed'>('loading');
@@ -106,6 +108,7 @@ function Session({motion,definition}:Props) {
     return rows.sort((a,b)=>rank(a.item)-rank(b.item));
   },[items,current]);
   const results = useMemo(()=>query.trim()?findSurfaces(index,query):index,[index,query]);
+  const example = muscleFit && items.find(s=>s.id===muscleFit.id);
   const selected = items.find(s=>s.id===chosen);
   const available = useMemo(()=>hasBonesAndMuscles(items,boneView),[boneView,items]);
   const highlighted = available && previous ? boneView?.muscles : undefined;
@@ -131,6 +134,10 @@ function Session({motion,definition}:Props) {
     return {visible,display:{hidden:[],faded}};
   },[items,chosen,opacity,solo,reveal,highlighted,group,filter]);
 
+  function compareFit(before:boolean) {
+    player.pause();
+    setOriginal(before);
+  }
   function toggleBones() {
     // Keep the transport and free camera independent of the temporary view.
     pendingEntry.current = null;
@@ -282,7 +289,7 @@ function Session({motion,definition}:Props) {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        motion={{definition,label,alternate,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
+        motion={{definition,label,alternate,original,refocus,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
       {ready && <>
         {control && <MotionHandle key={id} control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
         <div className="fb-actions" ref={actions}>
@@ -309,6 +316,18 @@ function Session({motion,definition}:Props) {
         <button onClick={()=>follow ? resetView():setFollow(selected.id)}>{follow?'전신':'따라가기'}</button>
         <button aria-pressed={solo} onClick={()=>isolate(selected)}>{solo?'주변 복원':'선택만 보기'}</button>
         <button aria-label="선택 해제" onClick={()=>{setChosen(null);setSolo(false); if (follow) resetView();}}><X size={17}/></button>
+      </div>}
+      {muscleFit && <div role="group" aria-label="근육 형태 비교" className="fb-fit">
+        <span>근육 형태</span>
+        <button aria-pressed={original} onClick={()=>compareFit(true)}>보정 전</button>
+        <button aria-pressed={!original} onClick={()=>compareFit(false)}>보정 후</button>
+        {example && <button className="fb-example" onClick={()=>{
+          pick(example,true);
+          // Resize the camera for the selection bar before framing the muscle.
+          setFocus(initialFocus());
+          setRefocus(n=>n+1);
+          player.seek(muscleFit.phase);
+        }}><ZoomIn aria-hidden size={16}/>변화 확대</button>}
       </div>}
       <div role="group" aria-label={label+' 재생'} className="fb-player">
         <button aria-label={player.playing?'일시정지':'재생'} onClick={player.toggle}>
@@ -348,6 +367,7 @@ function Session({motion,definition}:Props) {
       {panel==='모형 정보' && <>
         <h3>조작 방법</h3>
         <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
+        {muscleFit && <p>가슴·어깨·팔의 21개 부위에 운동별 두께와 국소 형태 보정을 적용했습니다. 변화 확대를 누르면 예시 근육과 자세로 이동합니다. 보정 전후를 전환하면 같은 자세에서 멈춥니다. 두께 변화는 근활성도를 나타내지 않습니다.</p>}
         {active.info.map(text=><p key={text}>{text}</p>)}
         {fallback}
         <h3>표현 범위와 출처</h3>

@@ -1,5 +1,7 @@
 import { Vector3 } from 'three';
-import { cycle, heightControl } from './cycle';
+import { bindFit } from './bindFit';
+import { pullFit, scapularFit } from './muscleFits';
+import { cycle, heightControl, phaseAt } from './cycle';
 import { hang, latInfo } from './hanging';
 import { addLats } from './latissimus';
 import { pullArms } from './pullArms';
@@ -8,6 +10,7 @@ import type { MotionDefinition } from './types';
 
 function playback(straight:boolean) {
   return {
+    muscleFit:straight ? {id:'FJ1468',phase:phaseAt(334/512,0)} : {id:'FJ1478',phase:phaseAt(448/512,0)},
     durationMs:straight ? 3000 : 4200,
     cue:{label:straight ? '어깨 내리기' : '턱이 봉 위로',phase:.5},
     info:[
@@ -33,13 +36,17 @@ export function pulling(straight:boolean):MotionDefinition {
     bind(meshes) {
       setLegSupport(meshes,0,20*rad,-5*rad,26*rad);
       const rig = hang(meshes,straight);
+      const pull = bindFit(meshes,pullFit), scapular = bindFit(meshes,scapularFit);
       return {
         ...rig,
         anchor:()=>new Vector3(0,.811,.08),
-        apply(phase,alternate=false) {
+        apply(phase,alternate=false,original=false) {
           const progress = cycle(phase);
           const armStraight = alternate ? !straight : straight;
-          rig.suspend(pullArms(progress,armStraight),progress,armStraight);
+          const pose = pullArms(progress,armStraight);
+          const fit = original ? undefined : armStraight ? scapular : pull;
+          rig.suspend(pose,progress,armStraight,fit?.radii);
+          fit?.apply(pose,progress);
         },
       };
     },

@@ -25,6 +25,8 @@ The [bench press](../../apps/web/src/anatomy/fullBody/benchPress.ts) reuses the 
 
 ## Fitting muscle thickness for upper-body exercises
 
+The full-body player defaults to [exercise-specific fits](../../apps/web/src/anatomy/fullBody/muscleFits.ts) for pull-ups, bench presses and scapular pull-ups. Use **변화 확대** to focus on an example muscle and pose. Switching between **보정 전** and **보정 후** preserves the viewpoint and pose. In the authoring tool, **기존** and `current` refer to **보정 전** in the player. The command below generates new candidates from that original shape and leaves the bundled fits unchanged.
+
 Use Node.js 22.12 or newer and install dependencies with `npm --prefix apps/web ci`. Run from the repository root.
 
 ```sh

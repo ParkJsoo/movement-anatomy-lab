@@ -94,7 +94,8 @@ export function rig(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=
     return {apply:bindPatch(target,p),upper};
   });
   return {meshes,parts,dispose:()=>motion.dispose?.(),apply(phase:number) {
-    motion.apply(phase);
+    // The optimizer measures the uncorrected baseline and owns every trial offset.
+    motion.apply(phase,false,true);
     const depth=cycle(phase);
     update?.(depth);
     for (const {apply,upper} of corrections) apply(depth,upper.matrix);

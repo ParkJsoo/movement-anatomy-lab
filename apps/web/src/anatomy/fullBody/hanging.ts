@@ -1,4 +1,5 @@
 import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import type { Radii } from './armProfiles';
 import { bindBarGrip } from './barGrip';
 import { bindLats } from './latissimus';
 import { pullArms, type PullArm } from './pullArms';
@@ -54,7 +55,7 @@ export function hang(meshes:Mesh[],straight=false) {
   const arm = (mesh:Mesh)=>mesh.userData.side==='left'?pose.left:pose.right;
   return {
     placement,decoration:bar,dispose,hideEquipmentOnFollow:true,
-    suspend(next:typeof pose,progress:number,armStraight=straight) {
+    suspend(next:typeof pose,progress:number,armStraight=straight,radii?:Radii) {
       pose = next;
       // Solve in atlas metres, then translate the body so that both
       // hands stay on the stationary shaft in stage millimetres.
@@ -63,7 +64,7 @@ export function hang(meshes:Mesh[],straight=false) {
         mesh.matrix.copy(arm(mesh)[joint]);
         mesh.matrixWorldNeedsUpdate = true;
       }
-      muscles(pose,progress,armStraight);
+      muscles(pose,progress,armStraight,radii);
       lats(pose);
     },
     orientation(mesh:Mesh) {

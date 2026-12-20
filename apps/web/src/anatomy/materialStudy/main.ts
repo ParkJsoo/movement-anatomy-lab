@@ -95,7 +95,8 @@ async function start() {
     phase=value;
     slider.value=String(Math.round(value*1000));
     output.value=Math.round(value*100)+'%';
-    rig.apply(value,alternate);
+    // Compare the study sculpt against its original, unfitted surface.
+    rig.apply(value,alternate,true);
     if (shaped) updateShape(value,alternate);
     const origin=rig.placement!.origin;
     const delta=origin.clone().sub(model.position);

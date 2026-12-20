@@ -1,4 +1,5 @@
 import { MathUtils, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import type { ArmId, Radii } from './armProfiles';
 import { bindSurface } from './bindSurface';
 import type { ArmPose } from './armChain';
 
@@ -179,22 +180,26 @@ function bind(mesh:Mesh,palette:Palette,motion:Motion) {
   if (!profile) return ()=>apply(1);
   const [extended,bent,mid] = profile.slice(6);
   const top = motion.straightTop?.[label] ?? extended;
-  const correction = mid-(extended+bent)/2;
-  return (depth:number,straight:boolean)=>apply(straight && !motion.fitStraight ? MathUtils.lerp(extended,top,depth)
-    : MathUtils.lerp(extended,bent,depth)+4*correction*depth*(1-depth));
+  const id = mesh.name.replace(/M$/,'') as ArmId;
+  return (depth:number,straight:boolean,radii?:Radii)=>{
+    const fitted = radii?.[id];
+    if (!fitted && straight && !motion.fitStraight) return apply(MathUtils.lerp(extended,top,depth));
+    const [a,b,c] = fitted ?? [extended,bent,mid];
+    apply(MathUtils.lerp(a,b,depth)+4*(c-(a+b)/2)*depth*(1-depth));
+  };
 }
 
 export function bindArmMuscles(meshes:Mesh[],motion:Motion) {
   const left:Palette = new Map(), right:Palette = new Map();
-  const updates:((depth:number,straight:boolean)=>void)[] = [];
+  const updates:ReturnType<typeof bind>[] = [];
   for (const mesh of meshes) {
     const {side,layer} = mesh.userData;
     if (layer!=='muscle' && layer!=='band') continue;
     updates.push(bind(mesh,side==='left' ? left : right,motion));
   }
-  return (pose:{left:MovingArm;right:MovingArm},depth:number,straight=false)=>{
+  return (pose:{left:MovingArm;right:MovingArm},depth:number,straight=false,radii?:Radii)=>{
     for (const slot of left.values()) slot.update(pose.left,straight ? 0 : depth);
     for (const slot of right.values()) slot.update(pose.right,straight ? 0 : depth);
-    for (const update of updates) update(depth,straight);
+    for (const update of updates) update(depth,straight,radii);
   };
 }

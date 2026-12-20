@@ -111,8 +111,8 @@ export function bindPullMuscles(meshes:Mesh[],straight=false,radii?:Radii) {
   }),{profiles:radii ? {...profiles,...armProfiles(radii)} : profiles,sample,clearance,straightTop,
     // Authoring can fit section changes independently of the straight elbow path.
     fitStraight:straight && !!radii});
-  return (pose:ReturnType<typeof pullArms>,progress:number,armStraight=straight)=>{
-    update(pose,progress,armStraight);
+  return (pose:ReturnType<typeof pullArms>,progress:number,armStraight=straight,fit?:Radii)=>{
+    update(pose,progress,armStraight,fit);
     teres(pose);
   };
 }

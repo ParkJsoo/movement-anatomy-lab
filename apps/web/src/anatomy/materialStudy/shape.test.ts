@@ -22,7 +22,7 @@ it('새 형상은 두 운동에서 부착부와 닫힌 표면을 유지하고 �
   const position=(m:Mesh)=>m.geometry.getAttribute('position');
   const snapshot=()=>muscles.map(m=>position(m).array.slice());
   const {count,junction}=latLayout;
-  rig.apply(0);
+  rig.apply(0,false,true);
   const before=snapshot();
   sculpt(0,false);
   const hang=snapshot();
@@ -31,7 +31,7 @@ it('새 형상은 두 운동에서 부착부와 닫힌 표면을 유지하고 �
     expect(hang[i].some((v,j)=>Math.abs(v-before[i][j])>.0001)).toBe(true);
   }
   for (const straight of [false,true]) for (const phase of [0,.125,.25,.375,.5,.75,1]) {
-    rig.apply(phase,straight);
+    rig.apply(phase,straight,true);
     const raw=snapshot();
     sculpt(phase,straight);
     for (const [i,m] of muscles.entries()) {
@@ -63,7 +63,7 @@ it('새 형상은 두 운동에서 부착부와 닫힌 표면을 유지하고 �
       }
     }
   }
-  rig.apply(0);
+  rig.apply(0,false,true);
   for (const [i,m] of muscles.entries()) expect(position(m).array.every((v,k)=>v===before[i][k])).toBe(true);
   rig.dispose?.();
 });

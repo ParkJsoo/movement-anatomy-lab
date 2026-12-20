@@ -34,7 +34,7 @@ export interface MotionControl {
 }
 
 interface BaseRig {
-  apply:(phase:number,alternate?:boolean)=>void;
+  apply:(phase:number,alternate?:boolean,original?:boolean)=>void;
   // Place the anatomical model (metres) in the stage (millimetres).
   // Equipment belongs to the stage and stays put during solo viewing.
   placement?:{origin:Vector3;rotation:Quaternion};
@@ -55,6 +55,7 @@ export interface ControlledRig extends BaseRig {
 
 type Playback = {
   durationMs:number;
+  muscleFit?:{id:string;phase:number};
   cue?:{label:string;phase:number};
   info:readonly string[];
 };

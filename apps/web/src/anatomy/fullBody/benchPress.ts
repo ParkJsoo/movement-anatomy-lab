@@ -1,9 +1,11 @@
 import { Group, Quaternion, Vector3, type Mesh } from 'three';
+import { bindFit } from './bindFit';
+import { benchFit } from './muscleFits';
 import { barbell } from './barbell';
 import { bindBarGrip } from './barGrip';
 import { benchArms, type ArmPose } from './benchArms';
 import { bindBenchMuscles } from './benchMuscles';
-import { barControl, cycle } from './cycle';
+import { barControl, cycle, phaseAt } from './cycle';
 import { flatBench } from './flatBench';
 import { rad, setLegSupport } from './standingRig';
 import type { MotionDefinition } from './types';
@@ -23,6 +25,7 @@ function segment({userData:{area,label}}:Mesh):keyof ArmPose|undefined {
 
 const benchPress = {
   durationMs:4200,
+  muscleFit:{id:'FJ1487M',phase:phaseAt(416/512,0)},
   initialFocus:()=>({
     center:[0,600,0],span:1840,
     camera:{position:[2050,2070,2940],target:[0,600,0],zoom:1},
@@ -42,6 +45,7 @@ const benchPress = {
     decoration.add(support.bench,equipment.bar);
     bindBarGrip(meshes);
     const muscles = bindBenchMuscles(meshes);
+    const fit = bindFit(meshes,benchFit);
     const bones = meshes.flatMap(mesh=>{
       const joint = mesh.userData.layer==='bone' && segment(mesh);
       if (!joint) return [];
@@ -53,14 +57,15 @@ const benchPress = {
     return {
       placement:{origin,rotation},
       decoration,hideEquipmentOnFollow:true,
-      apply(phase) {
+      apply(phase,_alternate=false,original=false) {
         const depth = cycle(phase);
         pose = benchArms(depth);
         for (const {mesh,joint} of bones) {
           mesh.matrix.copy(arm(mesh)[joint]);
           mesh.matrixWorldNeedsUpdate = true;
         }
-        muscles(pose,depth);
+        muscles(pose,depth,false,original ? undefined : fit.radii);
+        if (!original) fit.apply(pose,depth);
         equipment.bar.position.copy(stagePoint(pose.bar));
       },
       anchor:()=>pose.bar.clone(),

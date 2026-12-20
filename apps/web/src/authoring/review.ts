@@ -348,9 +348,8 @@ function review({atlas,reports,license}:Data) {
     const {peaks,traces}=report;
     const flags=(key:Method)=>traces.reduce((sum,t)=>sum+t[key].filter((v,i)=>
       v.value>=limits[t.kind] && t.before[i].value<limits[t.kind]).length,0);
-    const pull=exercise==='pull-up';
-    button('pull',pull);button('bench',!pull);
-    field('hint').textContent=pull?'매달림 0% → 턱이 봉 위로 100%':'팔 펴기 0% → 가슴 앞 100%';
+    for (const r of reports) button(exercises[r.exercise].button,r.exercise===exercise);
+    field('hint').textContent=exercises[exercise].hint;
     field('title').textContent='21개 부위 · 좌우 각각 검사';
     field('stats').textContent='검증 64개 자세의 최대 부피 오차 · 기존 '+percent(peaks.before)+
       ' → 두께만 '+percent(peaks.raw)+' → 최종 '+percent(peaks.after);
@@ -371,8 +370,13 @@ function review({atlas,reports,license}:Data) {
     for (const mode of methods) button(mode,mode===key);
     stop(nearest());
   };
-  field('pull').onclick=()=>change('pull-up');
-  field('bench').onclick=()=>change('bench-press');
+  for (const {exercise} of reports) {
+    const tab=document.createElement('button');
+    tab.id=exercises[exercise].button;
+    tab.textContent=exercises[exercise].label;
+    tab.onclick=()=>change(exercise);
+    field('exercises').append(tab);
+  }
   zoom.onclick=()=>{
     detail=!detail;
     stop(nearest());
@@ -401,7 +405,7 @@ function review({atlas,reports,license}:Data) {
   field('play').onclick=()=>{
     if (frame) return stop(nearest());
     field('play').textContent='정지';
-    const duration=exercises[report.exercise].durationMs;
+    const duration=exercises[report.exercise].motion.durationMs;
     const start=performance.now()-phase*duration;
     const tick = (now:number)=>{
       phase=((now-start)/duration+1)%1;
@@ -411,7 +415,7 @@ function review({atlas,reports,license}:Data) {
     frame=requestAnimationFrame(tick);
   };
   for (const mode of methods) button(mode,mode===method);
-  change('pull-up');
+  change(reports[0].exercise);
 }
 load().then(review).catch(error=>{
   field('title').textContent='검수 화면을 열지 못했습니다. WebGL 2 지원과 파일을 확인하세요.';

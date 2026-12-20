@@ -92,7 +92,7 @@ const profiles:Record<string,Profile> = {
 
 // Keep the straight arm in its hang pose. Only muscles crossing
 // the shoulder girdle change section during scapular depression.
-const straightTop:Record<string,number> = {
+export const straightTop:Record<string,number> = {
   '목빗근':0.01, '어깨세모근 빗장부분':0.613, '어깨세모근 봉우리부분':0.445,
   '어깨세모근 가시부분':-0.172, '가시아래근':0.042, '작은원근':0.07,
   '위팔세갈래근 긴갈래':-0.093, '큰가슴근 빗장부분':0.445, '큰가슴근 복장갈비부분':0.028,
@@ -108,7 +108,9 @@ export function bindPullMuscles(meshes:Mesh[],straight=false,radii?:Radii) {
     const {area,label} = mesh.userData;
     if (label==='넓은등근' || label==='큰원근') return false;
     return label==='목빗근' || ['upper-back','chest','shoulder','upper-arm','elbow','forearm','wrist-hand'].includes(area);
-  }),{profiles:radii ? {...profiles,...armProfiles(radii)} : profiles,sample,clearance,straightTop});
+  }),{profiles:radii ? {...profiles,...armProfiles(radii)} : profiles,sample,clearance,straightTop,
+    // Authoring can fit section changes independently of the straight elbow path.
+    fitStraight:straight && !!radii});
   return (pose:ReturnType<typeof pullArms>,progress:number,armStraight=straight)=>{
     update(pose,progress,armStraight);
     teres(pose);

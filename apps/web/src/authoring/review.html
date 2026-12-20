@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 body{margin:auto;max-width:1200px;padding:24px;background:#f3f5f4;color:#182f37;font:15px/1.55 system-ui,sans-serif;word-break:keep-all}
 header,nav,.line{display:flex;align-items:center;gap:8px}
-.line{flex-wrap:wrap}header{justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+nav,.line{flex-wrap:wrap}header{justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
 h1{font-size:23px;margin:0}h2{font-size:17px;margin:0}
 p{margin:6px 0}small,footer{color:#4c6065;font-size:13px}
 button,select{font:inherit;font-weight:600;min-height:44px;background:white;border:1px solid #cad4d5;color:#18323a;border-radius:9px;cursor:pointer;padding:6px 12px;min-width:0}
@@ -45,7 +45,7 @@ footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 @media(max-width:950px){main{grid-template-columns:minmax(0,1fr) 318px;gap:10px}body{padding:12px}aside{padding:12px}button{padding:6px 8px}}
 @media(max-width:730px){main{display:flex;flex-direction:column}section,aside{width:100%}body{padding:9px}header{margin:4px 0 10px}h1{font-size:19px}#stage{height:38svh;min-height:310px}.transport{padding:8px}#depth{font-size:13px}button,select{font-size:14px}}
 </style>
-<header><h1>근육 보정 검수</h1><nav><button id="pull">풀업</button><button id="bench">벤치프레스</button></nav></header>
+<header><h1>근육 보정 검수</h1><nav id="exercises" aria-label="운동 선택"></nav></header>
 <main>
 <section>
 <div id="stage"><div id="legend"></div><canvas></canvas><div id="marker"></div></div>

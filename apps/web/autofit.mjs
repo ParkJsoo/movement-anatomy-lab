@@ -14,9 +14,8 @@ const { optimize } = await load('src/authoring/sequence');
 const { balance, sampleDepths } = await load('src/authoring/balance');
 const { refine, validateVolume } = await load('src/authoring/resolve');
 const { training, initialGrid } = await load('src/authoring/fit');
-const { probes, hangingTriceps } = await load('src/authoring/links');
-const { pullRadii } = await load('src/anatomy/fullBody/pullMuscles');
-const { benchRadii } = await load('src/anatomy/fullBody/benchMuscles');
+const { exercises, selectExercises } = await load('src/authoring/rig');
+const selected = selectExercises(process.argv.slice(2));
 const models = {}, atlas = [], reports = [];
 for (const name of ['anatomy/body.glb','anatomy/body-extra.glb']) {
   const bytes = referenceFile(join(root,'public'),name,files[name]);
@@ -28,9 +27,9 @@ const base = join(root,'../../.local');
 mkdirSync(base,{recursive:true});
 const dir = mkdtempSync(join(base,'autofit-'));
 console.log(dir);
-for (const exercise of ['pull-up','bench-press']) {
+for (const exercise of selected) {
   console.time(exercise);
-  const current = exercise==='pull-up' ? pullRadii : benchRadii;
+  const {current,links} = exercises[exercise];
   const initial = audit(exercise,atlas);
   const rawStats = summary(initial);
   console.log('Checking local corrections for',rawStats.newFlags.length,'new flags');
@@ -54,7 +53,6 @@ for (const exercise of ['pull-up','bench-press']) {
     after:validateVolume(exercise,atlas,report.radii,report.patches),
   };
   const peaks = Object.fromEntries(Object.entries(validation).map(([key,v])=>[key,v.peak]));
-  const links = exercise==='pull-up' ? {...probes,FJ1479:[hangingTriceps,probes.FJ1479[1]]} : probes;
   writeFileSync(join(dir,exercise+'.json'),JSON.stringify({
     models,training,initialGrid,depths,limits,links,current,rawStats,stats,validation,...report,
   }));

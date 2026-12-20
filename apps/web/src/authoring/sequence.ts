@@ -1,12 +1,10 @@
 import type { Mesh } from 'three';
-import { benchArms } from '../anatomy/fullBody/benchArms';
-import { pullArms } from '../anatomy/fullBody/pullArms';
 import { phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, measure, type Reading, type Trace } from './audit';
 import { mm, pairMoves, regression, type Balanced } from './balance';
 import { bindPatch, influence, type Patch } from './patch';
 import { penetration } from './penetration';
-import { bindTargets, rig, sides, type Side } from './rig';
+import { bindTargets, exercises, rig, sides, type Side } from './rig';
 import { crossings, surface } from './surface';
 
 const peak=(rs:Reading[])=>Math.max(...rs.map(mm));
@@ -125,7 +123,7 @@ export function samplePair(report:Pick<Balanced,'exercise'|'radii'>,atlas:Mesh[]
   });
   const [a,b]=meshes.map(surface);
   const pose=bindTargets(report.exercise,meshes,report.radii);
-  const arms=report.exercise==='pull-up'?pullArms:benchArms;
+  const arms=exercises[report.exercise].arms;
   const side=a.mesh.userData.side as Side;
   const moves=patches.filter(p=>p.id===t.id||p.id===t.other)
     .map(p=>bindPatch(p.id===t.id?a.mesh:b.mesh,p));

@@ -12,10 +12,10 @@ import { benchRadii } from '../anatomy/fullBody/benchMuscles';
 import { pullRadii } from '../anatomy/fullBody/pullMuscles';
 import { depths, include, limits, measure, summary, type Trace, type Audit } from './audit';
 import { fit, initialGrid, quadratic, training, volume } from './fit';
-import { bindTargets, rig, targets } from './rig';
+import { bindTargets, exercises, rig, selectExercises, targets } from './rig';
 import { propose, selectOffset, validationDepths } from './resolve';
 import { bindPatch, influence } from './patch';
-import { probes } from './links';
+import { hangingTriceps, probes } from './links';
 import { crossings, strain, surface } from './surface';
 
 function triangles(points:number[],indices=[0,1,2]) {
@@ -72,14 +72,22 @@ it('fits the runtime order on disjoint grids and reports new flags at the same p
   expect(summary(report).newFlags.map(t=>t.depth)).toEqual([0,1]);
 });
 
-it.each(['pull-up','bench-press'] as const)('%s fits both sides independently of the saved profiles',async exercise=>{
+it('validates registered exercises before running a batch',()=>{
+  expect(selectExercises([])).toEqual(['pull-up','bench-press']);
+  expect(selectExercises(['scapular-pull-up','pull-up','scapular-pull-up'])).toEqual(['scapular-pull-up','pull-up']);
+  for (const key of ['constructor','__proto__','../pull-up','other']) expect(()=>selectExercises(['pull-up',key])).toThrow();
+  expect(exercises['scapular-pull-up'].links.FJ1479[0]).toBe(hangingTriceps);
+  expect(exercises['bench-press'].links).toBe(probes);
+});
+
+it.each(['pull-up','bench-press','scapular-pull-up'] as const)('%s fits both sides independently of the saved profiles',async exercise=>{
   const atlas = (await atlasMeshes()).filter(include);
   const pairs = targets(atlas);
   expect(pairs).toHaveLength(21);
   const first=pairs[0].pair[0];
   expect(()=>targets(atlas.filter(m=>m!==first))).toThrow('Check atlas pair');
   expect(()=>targets([...atlas,first])).toThrow('Check atlas pair');
-  const current=exercise==='pull-up'?pullRadii:benchRadii;
+  const current=exercises[exercise].current;
   const snapshot=JSON.stringify(current);
   const radii=fit(exercise,atlas);
   expect(Object.keys(radii)).toEqual(armIds);
@@ -101,7 +109,7 @@ it.each(['pull-up','bench-press'] as const)('%s fits both sides independently of
     for (const mesh of candidate.parts) peak=Math.max(peak,Math.abs(volume(mesh)/base.get(mesh.name)!-1));
   }
   expect(peak).toBeLessThan(limits.volume);
-  expect(peak).toBeCloseTo(exercise==='pull-up'?.03167:.02541,4);
+  if (exercise!=='scapular-pull-up') expect(peak).toBeCloseTo(exercise==='pull-up'?.03167:.02541,4);
   const sample=()=>{
     const mesh=candidate.parts[0];
     return new Vector3().fromBufferAttribute(mesh.geometry.attributes.position,100);

@@ -140,6 +140,7 @@ function section([x,y,z,u,v,w]:Profile,side:number) {
 
 type Motion = {
   profiles: Record<string,Profile>;
+  fitStraight?:boolean;
   straightTop?:Record<string,number>;
   clearance?:(path:Path,side:number,w:number,depth:number,point:Vector3)=>void;
   sample?:(label:string,area:string,p:Vector3)=>[Path,number]|undefined;
@@ -179,7 +180,7 @@ function bind(mesh:Mesh,palette:Palette,motion:Motion) {
   const [extended,bent,mid] = profile.slice(6);
   const top = motion.straightTop?.[label] ?? extended;
   const correction = mid-(extended+bent)/2;
-  return (depth:number,straight:boolean)=>apply(straight ? MathUtils.lerp(extended,top,depth)
+  return (depth:number,straight:boolean)=>apply(straight && !motion.fitStraight ? MathUtils.lerp(extended,top,depth)
     : MathUtils.lerp(extended,bent,depth)+4*correction*depth*(1-depth));
 }
 

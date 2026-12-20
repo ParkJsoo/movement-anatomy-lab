@@ -4,8 +4,7 @@ import type { Mesh } from 'three';
 import { type ArmId, type Radii } from '../anatomy/fullBody/armProfiles';
 import { phaseAt } from '../anatomy/fullBody/cycle';
 import { fit, initialGrid, training, volume } from './fit';
-import { hangingTriceps, probes } from './links';
-import { rig, type Exercise } from './rig';
+import { exercises, rig, type Exercise } from './rig';
 import { crossings, strain, surface, type Surface } from './surface';
 
 export const limits = {volume:.05, gap:3, stretch:2, collapse:.8, fold:1, bone:1, muscle:1};
@@ -43,10 +42,9 @@ export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patc
     check('collapse',()=>ratios.collapse);
     check('fold',()=>crossings(part,part));
     const key = id.replace(/M$/,'') as ArmId;
-    for (const link of probes[key]) {
+    for (const link of exercises[exercise].links[key]) {
       if (!link) { unavailable.push(id); continue; }
-      const [label,l,b,r,c] = exercise==='pull-up' && key==='FJ1479' && link[0]==='어깨뼈'
-        ? hangingTriceps : link;
+      const [label,l,b,r,c] = link;
       const guide = surfaces.find(s=>s.mesh.userData.label===label &&
         (!s.mesh.userData.side || s.mesh.userData.side===side));
       const a = part.vertices[side==='left'?l:r], p = guide?.vertices[side==='left'?b:c];

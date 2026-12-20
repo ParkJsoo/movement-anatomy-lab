@@ -9,7 +9,8 @@ const root = import.meta.dirname;
 const load = async name=>(await runnerImport(join(root,name+'.ts'),{configFile:false,envDir:false})).module;
 const { referenceFile } = await load('buildPolicy');
 const { audit, include, depths, limits, summary } = await load('src/authoring/audit');
-const { training, holdout } = await load('src/authoring/fit');
+const { refine, validateVolume } = await load('src/authoring/resolve');
+const { training, initialGrid } = await load('src/authoring/fit');
 const { probes, hangingTriceps } = await load('src/authoring/links');
 const { pullRadii } = await load('src/anatomy/fullBody/pullMuscles');
 const { benchRadii } = await load('src/anatomy/fullBody/benchMuscles');
@@ -26,17 +27,26 @@ const dir = mkdtempSync(join(base,'autofit-'));
 console.log(dir);
 for (const exercise of ['pull-up','bench-press']) {
   console.time(exercise);
-  const report = audit(exercise,atlas);
-  const stats = summary(report);
   const current = exercise==='pull-up' ? pullRadii : benchRadii;
+  const initial = audit(exercise,atlas);
+  const rawStats = summary(initial);
+  console.log('Checking local corrections for',rawStats.newFlags.length,'new flags');
+  const report = refine(initial,current,atlas);
+  const stats = summary(report);
+  const validation = {
+    before:validateVolume(exercise,atlas),
+    raw:validateVolume(exercise,atlas,initial.radii),
+    after:validateVolume(exercise,atlas,report.radii,report.patches),
+  };
+  const peaks = Object.fromEntries(Object.entries(validation).map(([key,v])=>[key,v.peak]));
   const links = exercise==='pull-up' ? {...probes,FJ1479:[hangingTriceps,probes.FJ1479[1]]} : probes;
   writeFileSync(join(dir,exercise+'.json'),JSON.stringify({
-    models,training,holdout,depths,limits,links,current,stats,...report,
+    models,training,initialGrid,depths,limits,links,current,rawStats,stats,validation,...report,
   }));
-  reports.push({...report,traces:report.traces.filter(t=>t.kind==='volume' ||
-    [...t.before,...t.after].some(r=>r.value>=limits[t.kind]))});
-  console.log('Maximum holdout error',stats.holdoutPeak,'new flags',stats.newFlags.length);
-  if (stats.holdoutPeak.after>=limits.volume) process.exitCode=1;
+  reports.push({...report,peaks,traces:report.traces.filter(t=>t.kind==='volume' ||
+    [...t.before,...t.raw,...t.after].some(r=>r.value>=limits[t.kind]))});
+  console.log('Maximum validation error',peaks,'new flags',stats.newFlags.length);
+  if (validation.after.peak>=limits.volume || stats.newFlags.length) process.exitCode=1;
   console.timeEnd(exercise);
 }
 

@@ -1,3 +1,4 @@
+import { bindPatch, type Patch } from './patch';
 import { Group, Mesh } from 'three';
 import { armAxes, armIds, type Radii } from '../anatomy/fullBody/armProfiles';
 import { bindBenchMuscles } from '../anatomy/fullBody/benchMuscles';
@@ -38,7 +39,7 @@ export function bindTargets(exercise:Exercise,meshes:Mesh[],radii:Radii) {
 
 // Keep the original rig for every guide and neighbouring surface. Only the
 // 42 target surfaces can receive new coefficients, always from fresh rest data.
-export function rig(exercise:Exercise,atlas:Mesh[],radii?:Radii) {
+export function rig(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[]) {
   const meshes = atlas.map(m=>{
     const copy = m.clone();
     copy.geometry = m.geometry.clone();
@@ -52,8 +53,15 @@ export function rig(exercise:Exercise,atlas:Mesh[],radii?:Radii) {
   const parts = targets(meshes).flatMap(t=>t.pair);
   const motion = exercises[exercise].bind(meshes.filter(m=>!radii || !parts.includes(m)));
   const update = radii && bindTargets(exercise,parts,radii);
+  const corrections=patches.map(p=>{
+    const target=parts.find(m=>m.name===p.id)!;
+    const upper=meshes.find(m=>m.userData.label==='위팔뼈' && m.userData.side===target.userData.side)!;
+    return {apply:bindPatch(target,p),upper};
+  });
   return {meshes,parts,dispose:()=>motion.dispose?.(),apply(phase:number) {
     motion.apply(phase);
-    update?.(cycle(phase));
+    const depth=cycle(phase);
+    update?.(depth);
+    for (const {apply,upper} of corrections) apply(depth,upper.matrix);
   }};
 }

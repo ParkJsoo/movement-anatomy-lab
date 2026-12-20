@@ -3,7 +3,7 @@ import { armIds, type Radii } from '../anatomy/fullBody/armProfiles';
 import { bindTargets, targets, type Exercise } from './rig';
 
 export const training = Array.from({length:9},(_,i)=>i/8);
-export const holdout = Array.from({length:64},(_,i)=>(2*i+1)/128);
+export const initialGrid = Array.from({length:64},(_,i)=>(2*i+1)/128);
 
 // Absolute signed tetrahedral sum, using the same surface convention as rigChecks.
 export function volume(m:Mesh) {

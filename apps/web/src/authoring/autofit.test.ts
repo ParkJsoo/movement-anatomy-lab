@@ -7,8 +7,11 @@ import { phaseAt } from '../anatomy/fullBody/cycle';
 import { benchRadii } from '../anatomy/fullBody/benchMuscles';
 import { pullRadii } from '../anatomy/fullBody/pullMuscles';
 import { depths, include, limits, summary, type Audit } from './audit';
-import { fit, holdout, quadratic, training, volume } from './fit';
-import { rig, targets } from './rig';
+import { fit, initialGrid, quadratic, training, volume } from './fit';
+import { bindTargets, rig, targets } from './rig';
+import { propose, selectOffset, validationDepths } from './resolve';
+import { bindPatch, influence } from './patch';
+import { probes } from './links';
 import { crossings, strain, surface } from './surface';
 
 function triangles(points:number[],indices=[0,1,2]) {
@@ -50,14 +53,15 @@ it('detects local stretching and collapse relative to rest and rejects invalid c
 
 it('fits the runtime order on disjoint grids and reports new flags at the same pose',()=>{
   expect(quadratic(training.map(d=>.2+d*d))).toEqual([.2,1.2,.45]);
-  expect(new Set(depths).size).toBe(73);
+  expect(new Set(depths).size).toBe(145);
+  expect(new Set([...depths,...validationDepths]).size).toBe(209);
   const report:Audit = {exercise:'pull-up',radii:pullRadii,unavailable:[],structures:{},traces:[
     {kind:'volume',id:'a',before:depths.map(()=>({value:0})),
       after:depths.map(d=>({value:d===0?.1:.01}))},
     {kind:'bone',id:'a',other:'b',before:depths.map(d=>({value:+(d===0)})),
       after:depths.map(d=>({value:+(d===1)}))},
   ]};
-  expect(summary(report).holdoutPeak.after).toBe(.01);
+  expect(summary(report).initialGridPeak.after).toBe(.01);
   expect(summary(report).newFlags.map(t=>t.depth)).toEqual([0,1]);
 });
 
@@ -85,7 +89,7 @@ it.each(['pull-up','bench-press'] as const)('%s fits both sides independently of
     }
   }
   let peak=0;
-  for (const d of holdout) {
+  for (const d of initialGrid) {
     candidate.apply(phaseAt(d,0));
     for (const mesh of candidate.parts) peak=Math.max(peak,Math.abs(volume(mesh)/base.get(mesh.name)!-1));
   }
@@ -101,4 +105,74 @@ it.each(['pull-up','bench-press'] as const)('%s fits both sides independently of
   candidate.apply(.75);
   expect(sample().distanceTo(mid)).toBeLessThan(1e-6);
   for (const m of [original,same,candidate]) m.dispose();
+},20000);
+
+it('rejects tradeoffs that create a new pose or worsen combined face counts',()=>{
+  const base={offset:0,hits:12,facePairs:35,regress:0,unresolved:1};
+  const small={...base,offset:.5,hits:9,facePairs:28,unresolved:0};
+  const failed=[base,{...small,hits:1,facePairs:36},{...small,hits:2,regress:1},{...small,hits:3,unresolved:1}];
+  expect(selectOffset(failed)).toBe(0);
+  expect(selectOffset([...failed,{...small,offset:2},small])).toBe(.5);
+});
+
+it('solves the lateral triceps crossing without moving pins or accumulating displacement',async()=>{
+  const exercise='pull-up', id='FJ1477', other='FJ1486';
+  const atlas=(await atlasMeshes()).filter(include);
+  const radii=fit(exercise,atlas);
+  function scan(profile:typeof radii) {
+    const pair=[id,other].map(name=>{
+      const m=atlas.find(m=>m.name===name)!;
+      const copy=m.clone();
+      copy.geometry=m.geometry.clone();
+      return copy;
+    });
+    const [muscle,peer]=pair.map(surface);
+    const apply=bindTargets(exercise,pair,profile);
+    return depths.map(d=>{
+      apply(d);
+      muscle.update();
+      peer.update();
+      return crossings(muscle,peer);
+    });
+  }
+  const before=scan(pullRadii), after=scan(radii);
+  expect(before.filter(v=>v.value)).toHaveLength(12);
+  expect(after.filter(v=>v.value)).toHaveLength(13);
+  const report:Audit={exercise,radii,unavailable:[],structures:{},traces:[{id,other,kind:'muscle',before,after}]};
+  const patches=propose(report,atlas,radii);
+  expect(patches).toHaveLength(1);
+  const [patch]=patches;
+  expect(influence(patch,patch.start)).toBe(1);
+  expect(influence(patch,patch.end+.16)).toBe(0);
+  const corrected=rig(exercise,atlas,radii,patches);
+  const reference=rig(exercise,atlas,radii);
+  const a=surface(corrected.parts.find(m=>m.name===id)!);
+  const b=surface(corrected.parts.find(m=>m.name===other)!);
+  const base=reference.parts.find(m=>m.name===id)!;
+  for (const d of depths) {
+    if (!influence(patch,d)) continue;
+    corrected.apply(phaseAt(d,0));
+    a.update();
+    b.update();
+    expect(crossings(a,b).value).toBe(0);
+  }
+  const position=()=>a.mesh.geometry.attributes.position.array.slice();
+  const phase=phaseAt(patch.start,0);
+  reference.apply(phase);
+  corrected.apply(phase);
+  const first=position();
+  corrected.apply(.5);
+  corrected.apply(1);
+  corrected.apply(phase);
+  expect(position()).toEqual(first);
+  const pin=probes[id][0][3];
+  const rest=atlas.find(m=>m.name===id)!;
+  const face=Math.floor(rest.geometry.index!.array.indexOf(pin)/3);
+  const move=bindPatch(base,{...patch,face},rest.geometry);
+  const vertex=()=>new Vector3().fromBufferAttribute(base.geometry.attributes.position,pin);
+  const initial=vertex();
+  move(patch.start,base.matrix);
+  expect(vertex()).toEqual(initial);
+  corrected.dispose();
+  reference.dispose();
 },20000);

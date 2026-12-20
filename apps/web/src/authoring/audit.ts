@@ -1,7 +1,8 @@
+import type { Patch } from './patch';
 import type { Mesh } from 'three';
 import { type ArmId, type Radii } from '../anatomy/fullBody/armProfiles';
 import { phaseAt } from '../anatomy/fullBody/cycle';
-import { fit, holdout, training, volume } from './fit';
+import { fit, initialGrid, training, volume } from './fit';
 import { hangingTriceps, probes } from './links';
 import { rig, type Exercise } from './rig';
 import { crossings, strain, surface, type Surface } from './surface';
@@ -10,7 +11,9 @@ export const limits = {volume:.05, gap:3, stretch:2, collapse:.8, fold:1, bone:1
 export type Kind = keyof typeof limits;
 export type Reading = {value:number;pointMm?:number[];faces?:number[]};
 export type Trace = {id:string;kind:Kind;other?:string;before:Reading[];after:Reading[]};
-export const depths = [...training,...holdout].sort((a,b)=>a-b);
+export const originalDepths = [...training,...initialGrid].sort((a,b)=>a-b);
+export const midpoints = originalDepths.slice(1).map((d,i)=>(originalDepths[i]+d)/2);
+export const depths = [...originalDepths,...midpoints].sort((a,b)=>a-b);
 
 export function include(mesh:Mesh) {
   const {area,label,layer} = mesh.userData;
@@ -18,8 +21,8 @@ export function include(mesh:Mesh) {
     || (layer==='bone' && ['어깨뼈','빗장뼈','위팔뼈','노뼈','자뼈','복장뼈몸통','다섯째 손허리뼈'].includes(label));
 }
 
-function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii) {
-  const model = rig(exercise,atlas,radii);
+export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[]) {
+  const model = rig(exercise,atlas,radii,patches);
   const surfaces = model.meshes.map(surface);
   const parts = surfaces.filter(s=>model.parts.includes(s.mesh));
   const checks:{id:string;kind:Kind;other?:string;read:()=>Reading;values:Reading[]}[] = [];
@@ -83,7 +86,7 @@ export type Audit = ReturnType<typeof audit>;
 export function summary(report:Audit) {
   const volumes = report.traces.filter(t=>t.kind==='volume');
   const peak = (method:'before'|'after')=>Math.max(...volumes.flatMap(t=>
-    t[method].filter((_,i)=>holdout.includes(depths[i])).map(r=>r.value)));
+    t[method].filter((_,i)=>initialGrid.includes(depths[i])).map(r=>r.value)));
   const newFlags = report.traces.flatMap(t=>t.after.flatMap((r,i)=>
     r.value>=limits[t.kind] && t.before[i].value<limits[t.kind]
       ? [{id:t.id,other:t.other,kind:t.kind,depth:depths[i],before:t.before[i].value,after:r.value}] : []));
@@ -92,5 +95,5 @@ export function summary(report:Audit) {
     const flagged = (method:'before'|'after')=>checks.filter(t=>t[method].some(r=>r.value>=limits[t.kind])).length;
     return {kind,checked:checks.length,before:flagged('before'),after:flagged('after')};
   });
-  return {holdoutPeak:{before:peak('before'),after:peak('after')},counts,newFlags};
+  return {initialGridPeak:{before:peak('before'),after:peak('after')},counts,newFlags};
 }

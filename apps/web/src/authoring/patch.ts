@@ -1,0 +1,50 @@
+import { MathUtils, Vector3, type Matrix4, type Mesh } from 'three';
+import type { ArmId } from '../anatomy/fullBody/armProfiles';
+import { probes, hangingTriceps } from './links';
+
+export type Patch = {
+  id:string; other:string; face:number;
+  start:number; end:number;
+  direction:number[]; offsetMm:number;
+};
+
+// A single rest-space neighbourhood follows the moving arm. Ease in/out
+// outside the flagged interval so scrubbing never switches meshes or faces.
+export function influence(patch:Patch,depth:number) {
+  const distance=Math.max(patch.start-depth,depth-patch.end,0);
+  return 1-MathUtils.smoothstep(distance,.035,.16);
+}
+
+export function bindPatch(mesh:Mesh,patch:Patch,rest=mesh.geometry) {
+  const {geometry,name,userData:{side}}=mesh;
+  const key=name.replace(/M$/,'') as ArmId;
+  const positions=geometry.getAttribute('position');
+  const point=(i:number)=>new Vector3().fromBufferAttribute(rest.getAttribute('position'),i);
+  const center=new Vector3();
+  for (let i=0;i<3;i++) center.add(point(geometry.index!.getX(3*patch.face+i)));
+  center.divideScalar(3);
+  const links=[...probes[key]];
+  if (key==='FJ1479') links.push(hangingTriceps);
+  const pins=links.flatMap(p=>p?[point(side==='left'?p[1]:p[3])]:[]);
+  const weights:{i:number;w:number}[]=[];
+  for (let i=0;i<positions.count;i++) {
+    const p=point(i);
+    const w=1-MathUtils.smoothstep(p.distanceTo(center),.003,.016);
+    if (!w) continue;
+    const lock=Math.min(...pins.map(v=>p.distanceTo(v)));
+    if (lock>.002) weights.push({i,w:w*MathUtils.smoothstep(lock,.002,.007)});
+  }
+  const delta=new Vector3();
+  return (depth:number,upper:Matrix4,offset=patch.offsetMm)=>{
+    const amount=influence(patch,depth)*offset;
+    if (!amount) return;
+    delta.fromArray(patch.direction).transformDirection(upper).multiplyScalar(amount*.001);
+    for (const {i,w} of weights) {
+      positions.setXYZ(i,positions.getX(i)+delta.x*w,positions.getY(i)+delta.y*w,positions.getZ(i)+delta.z*w);
+    }
+    positions.needsUpdate=true;
+    geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  };
+}

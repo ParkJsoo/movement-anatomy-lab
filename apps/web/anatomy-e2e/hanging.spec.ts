@@ -9,7 +9,7 @@ for (const [query,id,label,cue,part] of [
   ['매달려 다리 올리기','hanging-leg-raise','행잉 레그 레이즈','다리 위로','발목'],
   ['scapular pull-up','scapular-pull-up','견갑 풀업','어깨 내리기'],
 ]) {
-  test(label+'에서 높이를 조절하고 근육을 따라간 뒤 복원한다',async({page,isMobile},info)=>{
+  test(label+'에서 높이를 조절하고 근육을 따라간 뒤 복원한다',async({page,isMobile})=>{
     test.slow();
     const button = (name:string)=>page.getByRole('button',{name,exact:true});
     await page.goto('/');
@@ -35,7 +35,6 @@ for (const [query,id,label,cue,part] of [
       await expect(slider).not.toHaveValue('0');
       await button('자세 되돌리기').click();
       await expect(slider).toHaveValue('0');
-      await page.screenshot({path:info.outputPath(id+width+'.jpg'),scale:'css'});
     }
     await button(id==='pull-up'?'최고점 · 턱이 봉 위로':cue).click();
     await expect(slider).toHaveValue('500');

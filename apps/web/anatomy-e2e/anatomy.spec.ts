@@ -47,7 +47,6 @@ test('real surfaces, layers, concept return, saved view and comparison guidance'
   await page.getByRole('button', { name: '주변 구조 복원', exact: true }).click();
   await page.getByLabel('구조 검색', { exact: true }).fill('');
   await page.getByRole('button', { name: '후면', exact: true }).click();
-  await page.screenshot({ path: testInfo.outputPath('anatomy.png'), fullPage: true });
   await testInfo.attach('render-environment', { contentType: 'application/json', body: JSON.stringify(await page.evaluate(() => ({
     userAgent: navigator.userAgent, viewport: [innerWidth, innerHeight], renderer: 'SwiftShader test configuration',
     assetResources: performance.getEntriesByType('resource').filter(r => r.name.includes('/anatomy/')).map(r => ({ name: new URL(r.name).pathname, durationMs: r.duration })),

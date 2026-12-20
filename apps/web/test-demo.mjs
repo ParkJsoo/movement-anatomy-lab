@@ -113,7 +113,6 @@ try {
       await page.locator('.atlas-canvas[data-ready=true]').waitFor();
     }
     await fits();
-    await page.screenshot({ path: join(root, 'home-' + width + '.png') });
     await hit('더 보기');
     await expect(page.getByRole('dialog').locator('a[href*="area=calf"]')).toHaveCount(0);
     fail = '/anatomy/manifest.json';
@@ -171,7 +170,6 @@ try {
       const stage = page.locator('.motion-viewers');
       await hit('비스듬히');
       await hit('관절 확대');
-      await stage.screenshot({ path: join(root, 'compare-' + width + '.png') });
       const canvas = stage.locator('canvas').first();
       await canvas.scrollIntoViewIfNeeded();
       const box = await canvas.boundingBox();

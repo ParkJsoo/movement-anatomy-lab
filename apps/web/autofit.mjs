@@ -18,8 +18,8 @@ const { optimize } = await load('src/authoring/sequence');
 const { balance, sampleDepths } = await load('src/authoring/balance');
 const { refine, validateVolume } = await load('src/authoring/resolve');
 const { training, initialGrid } = await load('src/authoring/fit');
-const { exercises, selectExercises } = await load('src/authoring/rig');
-const selected = selectExercises(isMainThread ? process.argv.slice(2) : [workerData]);
+const { exercises, batchOptions } = await load('src/authoring/rig');
+const { selected, reviewHtml } = batchOptions(isMainThread ? process.argv.slice(2) : [workerData]);
 const models = {}, atlas = [], reports = [];
 for (const name of ['anatomy/body.glb','anatomy/body-extra.glb']) {
   const bytes = referenceFile(join(root,'public'),name,files[name]);
@@ -103,12 +103,12 @@ async function batch() {
       writeFileSync(join(dir,exercise+'.review.json'),JSON.stringify(queue,null,2));
       if (candidate) writeFileSync(join(dir,exercise+'.candidate.json'),JSON.stringify(candidate,null,2));
       else process.exitCode=1;
-      reports.push({...report,peaks,queue,traces:report.traces.filter(t=>t.kind==='volume' ||
+      if (reviewHtml) reports.push({...report,peaks,queue,traces:report.traces.filter(t=>t.kind==='volume' ||
         [...t.before,...t.raw,...t.local,...t.balanced,...t.after].some(r=>r.value>=limits[t.kind]))});
       console.log(exercise,'maximum validation error',peaks,'new flags',stats.newFlags.length);
     }
   }
-  await review(dir);
+  if (reviewHtml) await review(dir);
 }
 
 async function review(dir) {

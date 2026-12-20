@@ -50,6 +50,11 @@ export function selectExercises(args:string[]):Exercise[] {
   return [...new Set(args)] as Exercise[];
 }
 
+export function batchOptions(args:string[]) {
+  const selected = selectExercises(args.filter(arg=>arg!=='--review-html'));
+  return {selected,reviewHtml:args.includes('--review-html')};
+}
+
 export const sides = ['left','right'] as const;
 export type Side = typeof sides[number];
 

@@ -3,7 +3,7 @@ import { dragBar } from './dragBar';
 
 test.use({reducedMotion:'reduce'});
 
-test('검색한 데드리프트에서 바벨을 들어 올리고 허벅지 뒤쪽을 따로 본다',async ({page,isMobile},info)=>{
+test('검색한 데드리프트에서 바벨을 들어 올리고 허벅지 뒤쪽을 따로 본다',async ({page,isMobile})=>{
   test.slow();
   const button = (name:string)=>page.getByRole('button',{name,exact:true});
   const slider = page.getByLabel('데드리프트 재생 위치');
@@ -22,7 +22,6 @@ test('검색한 데드리프트에서 바벨을 들어 올리고 허벅지 뒤�
     const box = await dragBar(handle,isMobile,-65);
     await expect.poll(async()=>Math.abs((await handle.boundingBox())!.y-box.y+65)).toBeLessThan(3);
     expect(Number(await slider.inputValue())).toBeGreaterThan(0);
-    await page.screenshot({path:info.outputPath('lift'+width+'.jpg'),scale:'css'});
     await button('자세 되돌리기').click();
     await expect(slider).toHaveValue('0');
   }

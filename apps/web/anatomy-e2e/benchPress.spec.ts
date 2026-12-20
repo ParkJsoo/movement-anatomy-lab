@@ -3,7 +3,7 @@ import { dragBar } from './dragBar';
 
 test.use({reducedMotion:'reduce'});
 
-test('벤치프레스에서 바벨을 내리고 가슴을 따라가며 전신으로 복귀한다',async ({page,isMobile},info)=>{
+test('벤치프레스에서 바벨을 내리고 가슴을 따라가며 전신으로 복귀한다',async ({page,isMobile})=>{
   test.slow();
   const button = (name:string)=>page.getByRole('button',{name,exact:true});
   const slider = page.getByLabel('벤치프레스 재생 위치');
@@ -21,7 +21,6 @@ test('벤치프레스에서 바벨을 내리고 가슴을 따라가며 전신으
     const box = await dragBar(handle,isMobile,48);
     await expect.poll(async()=>(await handle.boundingBox())!.y-box.y).toBeGreaterThan(28);
     expect(Number(await slider.inputValue())).toBeGreaterThan(0);
-    await page.screenshot({path:info.outputPath('press'+width+'.jpg'),scale:'css'});
     await button('자세 되돌리기').click();
     await expect(slider).toHaveValue('0');
   }
@@ -33,7 +32,6 @@ test('벤치프레스에서 바벨을 내리고 가슴을 따라가며 전신으
   await expect(handle).toBeVisible();
   await button('가슴 앞').click();
   await expect(handle).toBeVisible();
-  await page.screenshot({path:info.outputPath('scapula.jpg'),scale:'css'});
   await button('선택만 보기').click();
   await expect(handle).toBeHidden();
   await button('주변 복원').click();
@@ -51,7 +49,6 @@ test('벤치프레스에서 바벨을 내리고 가슴을 따라가며 전신으
   await page.getByRole('searchbox').fill('큰가슴근 복장갈비부분');
   await page.getByRole('button',{name:/오른쪽 큰가슴근 복장갈비부분/}).click();
   await expect(handle).toBeHidden();
-  await page.screenshot({path:info.outputPath('chest.jpg'),scale:'css'});
   await button('선택만 보기').click();
   await expect(handle).toBeHidden();
   await slider.press('End');

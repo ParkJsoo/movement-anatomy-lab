@@ -12,7 +12,7 @@ import { benchRadii } from '../anatomy/fullBody/benchMuscles';
 import { pullRadii } from '../anatomy/fullBody/pullMuscles';
 import { depths, include, limits, measure, summary, type Trace, type Audit } from './audit';
 import { fit, initialGrid, quadratic, training, volume } from './fit';
-import { bindTargets, exercises, rig, selectExercises, targets } from './rig';
+import { batchOptions, bindTargets, exercises, rig, selectExercises, targets } from './rig';
 import { propose, selectOffset, validationDepths } from './resolve';
 import { bindPatch, fits, influence } from './patch';
 import { hangingTriceps, probes } from './links';
@@ -70,6 +70,14 @@ it('fits the runtime order on disjoint grids and reports new flags at the same p
   ]};
   expect(summary(report).initialGridPeak.after).toBe(.01);
   expect(summary(report).newFlags.map(t=>t.depth)).toEqual([0,1]);
+});
+
+it('writes review HTML only on explicit request and keeps the exercise list intact',()=>{
+  expect(batchOptions([])).toEqual({selected:['pull-up','bench-press'],reviewHtml:false});
+  expect(batchOptions(['bench-press'])).toEqual({selected:['bench-press'],reviewHtml:false});
+  expect(batchOptions(['--review-html','pull-up','pull-up'])).toEqual({selected:['pull-up'],reviewHtml:true});
+  expect(batchOptions(['--review-html']).selected).toEqual(selectExercises([]));
+  expect(()=>batchOptions(['--review-html','--unexpected'])).toThrow();
 });
 
 it('validates registered exercises before running a batch',()=>{

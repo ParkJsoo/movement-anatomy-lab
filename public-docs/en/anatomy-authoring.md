@@ -35,7 +35,7 @@ node apps/web/autofit.mjs
 
 The default batch covers pull-ups and bench presses. To include scapular pull-ups, run `node apps/web/autofit.mjs pull-up bench-press scapular-pull-up`. You can also specify a single exercise. Duplicate IDs run once. Up to two exercises run concurrently and appear in the order selected. The [exercise registry](../../apps/web/src/authoring/rig.ts) connects the rig, arm poses, radius profiles, probes and playback hints for movements using the same 21 regions.
 
-Each run creates a fresh `.local/autofit-*` directory for the selected exercises. The app and models stay unchanged. Open `index.html` directly in a browser supporting WebGL 2 and gzip decompression.
+Each run writes JSON files for the selected exercises to a fresh `.local/autofit-*` directory. The app and models stay unchanged. Add `--review-html` only when you need the interactive review described below. Open the resulting `index.html` directly in a browser supporting WebGL 2 and gzip decompression.
 
 1. Select an exercise, then choose a muscle and percentage under **두께 보정 때 생긴 경고** (new flags after thickness fitting). At 100% the pull-up or scapular pull-up reaches the top or the bench press bar is closest to the chest.
 2. Switch between **기존** (current), **두께만** (thickness only), **경고 보정** (flag correction), **구간 보정 전** (before interval correction) and **최종 후보** (final candidate). Yellow markers show sample locations even when occluded. A crossing marker disappears when that crossing clears. **전체 검토 대상** includes existing issues.

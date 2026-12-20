@@ -113,13 +113,12 @@ test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', as
   test.setTimeout(90000);
   for (const width of (info.project.name==='anatomy-mobile' ? [390] : [1280,820])) {
     await page.setViewportSize({width,height:width===820?1080:844});
-    const capture=async(name:string)=>{
+    const checkWidth=async()=>{
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      await page.screenshot({path:info.outputPath(name+width+'.jpg'),quality:92,scale:'css'});
     };
     await page.goto('/');
     await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:20000});
-    await capture('home');
+    await checkWidth();
     await page.getByRole('link',{name:'운동 찾기'}).click();
     const entries=page.locator('.motion-directory li');
     const groups = [['골반·다리',8],['어깨·팔',6],['몸통',2],['손목·손',2],['발목·발',2]] as const;
@@ -129,7 +128,7 @@ test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', as
     await expect(entries.getByRole('link',{name:'전신 벤치프레스'})).toHaveCount(1);
     await expect(entries.getByRole('link',{name:'전신 풀업',exact:true})).toHaveCount(1);
     await page.locator('.exercise-preview img').first().waitFor();
-    await capture('exercises');
+    await checkWidth();
     const categories=page.getByRole('navigation',{name:'운동 분류'});
     for(const [name,count] of [...groups,['전체',total]] as const){
       if (width<=600) await categories.getByRole('combobox').selectOption(name==='전체'?'':name);
@@ -148,11 +147,11 @@ test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', as
     await page.getByRole('button',{name:'뼈만'}).click();
     await expect(page.getByRole('button',{name:'뼈만'})).toHaveAttribute('aria-pressed','true');
     await page.getByRole('button',{name:'뼈만'}).click();
-    await capture('knee');
+    await checkWidth();
     const search=page.getByRole('searchbox');
     await search.fill('오른쪽 큰가슴근 빗장부분');
     await expect(page.getByRole('link',{name:'전신 벤치프레스'})).toHaveAttribute('href','/?motion=bench-press&structure=FJ1447');
-    await capture('chest');
+    await checkWidth();
     await search.fill('오른쪽 큰마름근');
     await expect(page.getByRole('link',{name:'전신 풀업',exact:true})).toHaveAttribute('href','/?motion=pull-up&structure=FJ1536');
     await expect(page.getByRole('link',{name:'전신 견갑 풀업',exact:true})).toHaveAttribute('href','/?motion=scapular-pull-up&structure=FJ1536');
@@ -162,12 +161,12 @@ test('분류와 부위에서 전체 운동과 전신 구조를 탐색한다', as
     await search.fill('손목');
     await expect(page.getByRole('region',{name:'손목·손 3D'})).toBeVisible();
     await expect(entries).toHaveCount(2);
-    await capture('wrist');
+    await checkWidth();
     await search.fill('머리');
     await expect(page.getByRole('link',{name:'상세 지도'})).toHaveAttribute('href','/anatomy/atlas?area=head');
     await page.getByRole('combobox',{name:'구조 선택'}).selectOption({index:1});
     await expect(page.getByRole('link',{name:'상세 지도'})).toHaveAttribute('href',/structure=FJ/);
-    await capture('head');
+    await checkWidth();
     await search.fill('왼쪽 손배뼈');
     await expect(page.getByRole('button',{name:/직접 움직이기/})).toHaveCount(0);
     await expect(page.getByRole('combobox',{name:'구조 선택'}).locator('option:checked')).toHaveText('왼쪽 손배뼈');

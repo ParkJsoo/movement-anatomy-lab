@@ -125,7 +125,7 @@ test('무릎뼈를 따라가며 골반을 끌고 선택과 자세를 유지해 �
   await expect(page.locator('.fb-picked')).toContainText('오른쪽 무릎뼈');
 });
 
-test('확대해도 골반에서 직접 끌고 화면 밖으로 나간 뒤 다시 잡는다',async ({page,isMobile},info)=>{
+test('확대해도 골반에서 직접 끌고 화면 밖으로 나간 뒤 다시 잡는다',async ({page,isMobile})=>{
   test.slow();
   const button = (name:string)=>page.getByRole('button',{name,exact:true});
   const handle = page.locator('.fb-handle');
@@ -151,7 +151,6 @@ test('확대해도 골반에서 직접 끌고 화면 밖으로 나간 뒤 다시
     await expect(slider).not.toHaveValue('0');
     await expect.poll(async()=>(await center())?.y??0).toBeGreaterThan(hip.y+15);
     await expect(handle).toBeVisible();
-    await page.screenshot({path:info.outputPath('hip'+width+'.jpg'),quality:92,scale:'css'});
     if (isMobile) {
       await page.mouse.move(hip.x,hip.y+200,{steps:4});
       await expect(handle).toBeHidden();

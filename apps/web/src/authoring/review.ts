@@ -6,7 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { cycle, phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, limits, type Kind } from './audit';
-import type { reshape } from './shape';
+import type { optimizeMovement } from './sweep';
 import type { delivery } from './delivery';
 import { exercises, rig, type Exercise } from './rig';
 
@@ -39,7 +39,7 @@ function format(k:Kind,x:number) {
 type Packed = {name:string;userData:Mesh['userData'];positions:string;indices:string};
 const methods=['before','raw','local','balanced','prior','after'] as const;
 type Method=typeof methods[number];
-type Report=ReturnType<typeof reshape> & {
+type Report=ReturnType<typeof optimizeMovement> & {
   peaks:Record<Exclude<Method,'prior'>,number>;
   queue:ReturnType<typeof delivery>['queue'];
 };
@@ -118,7 +118,7 @@ function review({atlas,reports,license}:Data) {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  let report:Report, models:Record<Method,ReturnType<typeof rig>>;
+  let report:Report, models:Record<Method|'preSweep',ReturnType<typeof rig>>;
   let method:Method='after', rows:Trace[]=[], trace:Trace;
   let phase=0, frame=0;
   const shapeFor=(t:Trace)=>report.shapes.find(g=>g.pairs.some(p=>t.id===p.id&&t.other===p.other));
@@ -146,15 +146,20 @@ function review({atlas,reports,license}:Data) {
   }
   let grid=depths;
   const curve=(t:Trace)=>report.curves.find(c=>c.id===t.id && c.other===t.other)!;
-  const baseline=()=>filter.value==='sequence'?'balanced':'local';
-  const baselineLabel=()=>comparing()?'형태 최적화 전':baseline()==='balanced'?'구간 보정 전':'경고 보정';
-  const peakMm=(t:Trace)=>Math.max(...(baseline()==='balanced'?curve(t).balanced:t.local).map(r=>r.pen?.mm??0));
+  const sweeping=()=>filter.value==='sweep';
+  const fineView=()=>sweeping()||filter.value==='sequence';
+  const activeModel=()=>models[sweeping() && method==='balanced'?'preSweep':method];
+  const referenceCurve=(t:Trace)=>sweeping()?curve(t).preSweep:curve(t).balanced;
+  const baseline=()=>fineView()?'balanced':'local';
+  const baselineLabel=()=>sweeping()?'최대 관통 보정 전':comparing()?'형태 최적화 전':baseline()==='balanced'?'구간 보정 전':'경고 보정';
+  const peakMm=(t:Trace)=>Math.max(...(baseline()==='balanced'?referenceCurve(t):t.local).map(r=>r.pen?.mm??0));
   const length=(mm:number)=>mm<.01?'0.01 mm 미만':mm.toFixed(2)+' mm';
   const distance=(r:Trace['after'][number])=>r.pen?length(r.pen.mm):r.value?'내부 정점 없음':'교차 없음';
   function profile() {
-    const active=filter.value==='sequence';
+    const active=fineView();
     field('profile').hidden=!active;
     if (!active) return;
+    field('lineLabel').textContent='┄ '+baselineLabel();
     const maximum=peakMm(trace);
     field('scale').textContent='최대 '+length(maximum);
     for (const mode of ['balanced','after'] as const) {
@@ -169,7 +174,7 @@ function review({atlas,reports,license}:Data) {
     }
   }
   function show(index:number,reset=false) {
-    const model = models[method];
+    const model = activeModel();
     model.apply(phase);
     const bounds = new Box3();
     for (const mesh of model.meshes) {
@@ -248,7 +253,7 @@ function review({atlas,reports,license}:Data) {
         field('penetration').textContent='관통 추정 · '+baselineLabel()+' '+distance((comparing()?trace.prior!:trace[baseline()])[index])+' → 최종 '+distance(trace.after[index]);
       }
       const b=trace.after[index].value,limit=limits[trace.kind];
-      if (filter.value==='sequence'||comparing()) {
+      if (fineView()||comparing()) {
         const ref=comparing()?trace.prior!:trace.balanced;
         field('reading').textContent='교차 면 · '+baselineLabel()+' '+format(trace.kind,ref[index].value)+' → 최종 '+format(trace.kind,b);
         field('flag').textContent=b>=limit?'교차가 남은 자세':'교차 없음';
@@ -279,7 +284,8 @@ function review({atlas,reports,license}:Data) {
     for (const model of Object.values(models)) for (const mesh of model.meshes) mesh.removeFromParent();
     const selected=rows[issue.selectedIndex];
     const item=filter.value==='queue'?report.queue.issues[issue.selectedIndex]:undefined;
-    const fine=filter.value==='sequence';
+    const fine=fineView();
+    field('balanced').textContent=sweeping()?'최대 관통 보정 전':'구간 보정 전';
     grid=fine?report.fineGrid:depths;
     seek.max=String(grid.length-1);
     const shape=comparing()?shapeFor(selected):undefined;
@@ -288,7 +294,7 @@ function review({atlas,reports,license}:Data) {
     field('prior').hidden=!shape;
     if (field(method).hidden) method='after';
     for (const key of methods) button(key,method===key);
-    trace=fine?{...selected,...curve(selected)}:selected;
+    trace=fine?{...selected,...curve(selected),balanced:referenceCurve(selected)}:selected;
     field('chosen').textContent=issue.selectedOptions[0].text;
     toggleNeighbours(shape?shape.extra.map(p=>p.id).filter(id=>id!==trace.id&&id!==trace.other):[]);
     field('shapePanel').hidden=!shape;
@@ -308,7 +314,7 @@ function review({atlas,reports,license}:Data) {
         return jump;
       }));
     }
-    const joint=fine && group(trace);
+    const joint=filter.value==='sequence' && group(trace);
     field('group').hidden=field('neighbours').hidden=!joint;
     if (joint) {
       const label=report.structures[joint.extra[0].id].label;
@@ -325,7 +331,7 @@ function review({atlas,reports,license}:Data) {
         return row;
       }));
     }
-    const relief=shape?undefined:residual(trace);
+    const relief=shape||sweeping()?undefined:residual(trace);
     field('residual').hidden=!relief;
     if (relief) {
       field('residualPeak').textContent='513개 자세의 최대 관통 · '+length(relief.beforeMm)+' → '+length(relief.afterMm);
@@ -355,16 +361,16 @@ function review({atlas,reports,license}:Data) {
     const values=filter.value==='new'?trace.raw:trace.after;
     profile();
     const reference=trace[baseline()];
-    const depthView=filter.value==='sequence'||filter.value==='adjusted'||filter.value==='distance';
+    const depthView=fineView()||filter.value==='adjusted'||filter.value==='distance';
     const peak = depthView ? reference.reduce((best,r,i)=>
       (r.pen?.mm??0)>(reference[best].pen?.mm??0)?i:best,0) : indices.reduce((best,i)=>values[i].value>values[best].value?i:best);
     const count = trace.after.filter(r=>r.value>=limits[trace.kind]).length;
     field('description').textContent='최종 후보에서 '+depths.length+'개 자세 중 '+count+'개 검토 · 두께 보정 때 생긴 경고 '+entries(trace).length+'건';
     field('peak').textContent=filter.value==='new'?'두께 경고로':'최종 최댓값';
     if (depthView) {
-      field('peak').textContent=baselineLabel()+' 최대';
+      field('peak').textContent=sweeping()?'보정 전 최대 관통으로':baselineLabel()+' 최대';
       const max=Math.max(...trace.after.map(r=>r.pen?.mm??0));
-      field('description').textContent=grid.length+'개 자세의 최대 추정치 · '+baselineLabel()+' '+length(peakMm(trace))+
+      field('description').textContent=(sweeping()?'선택한 한 쌍 · ':'')+grid.length+'개 자세의 최대 추정치 · '+baselineLabel()+' '+length(peakMm(trace))+
         ' → 최종 '+(max?length(max):'측정점 없음')+' · 최종 교차 '+count+'개 자세';
       field('positions').replaceChildren();
       if (max) {
@@ -400,6 +406,7 @@ function review({atlas,reports,license}:Data) {
       return;
     }
     rows=report.traces.filter(t=>{
+      if (sweeping()) return t.kind==='muscle' && report.sweeps.some(s=>s.extra.length && s.id===t.id && s.other===t.other);
       if (comparing()) return !!shapeFor(t);
       if (filter.value==='sequence') return sequence(t);
       if (filter.value==='adjusted') return !!pairing(t);
@@ -411,7 +418,7 @@ function review({atlas,reports,license}:Data) {
     });
     if (!rows.length) { filter.value='volume'; list(); return; }
     rows.sort((a,b)=>priority.indexOf(a.kind)-priority.indexOf(b.kind) || name(a.id).localeCompare(name(b.id),'ko'));
-    if (filter.value==='sequence'||filter.value==='distance'||filter.value==='adjusted') rows.sort((a,b)=>peakMm(b)-peakMm(a));
+    if (fineView()||filter.value==='distance'||filter.value==='adjusted') rows.sort((a,b)=>peakMm(b)-peakMm(a));
     issue.replaceChildren(...rows.map(t=>new Option(name(t.id)+' · '+labels[t.kind]+
       (t.other?' / '+report.structures[t.other].label:''))));
     choose();
@@ -425,6 +432,7 @@ function review({atlas,reports,license}:Data) {
     models={before:rig(exercise,source),raw:rig(exercise,source,report.rawRadii),
       local:rig(exercise,source,report.radii,report.localPatches),
       balanced:rig(exercise,source,report.radii,report.balancedPatches),
+      preSweep:rig(exercise,source,report.radii,report.patches.filter(p=>!p.sweep)),
       prior:rig(exercise,source,report.radii,report.patches.filter(p=>p.radiusMm===undefined)),
       after:rig(exercise,source,report.radii,report.patches)};
     const {peaks,traces}=report;
@@ -444,6 +452,13 @@ function review({atlas,reports,license}:Data) {
     field('missingTitle').textContent='부착 표지 부족 · '+missing.length+'개 표면';
     field('missingList').textContent=missing.map(m=>name(m.id)).join(', ');
     filter.length=3;
+    const {standard,fine}=report.maxima;
+    const change=(c:typeof standard)=>c.before && c.after?c.before.mm.toFixed(3)+' mm → '+c.after.mm.toFixed(3)+' mm':'측정점 없음';
+    field('peakSummary').textContent='운동 전체 최대 관통 · 근육 '+fine.pairs+'쌍';
+    field('finePeak').textContent='513개 자세　'+change(fine);
+    field('standardPeak').textContent='145개 자세　'+change(standard);
+    const applied=report.sweeps.filter(s=>s.extra.length);
+    if (applied.length) filter.add(new Option('최대 관통 보정 · '+applied.length+'쌍','sweep'));
     if (report.shapes.length) filter.add(new Option('세 부위 형태 최적화 · '+report.shapes.length+'그룹','shape'));
     if (issues.length) filter.add(new Option('남은 항목 · '+issues.length+'건','queue'));
     if (traces.some(sequence)) filter.add(new Option('전 구간 보정 · '+traces.filter(sequence).length+'쌍','sequence'));
@@ -452,11 +467,11 @@ function review({atlas,reports,license}:Data) {
     for (const kind of priority) {
       if (kind!=='volume' && traces.some(t=>t.kind===kind)) filter.add(new Option(labels[kind],kind));
     }
-    filter.value=report.shapes.length?'shape':traces.some(sequence)?'sequence':report.pairs.length?'adjusted':flags('raw')?'new':'volume';
+    filter.value=applied.length?'sweep':report.shapes.length?'shape':traces.some(sequence)?'sequence':report.pairs.length?'adjusted':flags('raw')?'new':'volume';
     list();
   }
   for (const key of methods) field(key).onclick=()=>{
-    for (const mesh of models[method].meshes) mesh.removeFromParent();
+    for (const mesh of activeModel().meshes) mesh.removeFromParent();
     method=key;
     for (const mode of methods) button(mode,mode===key);
     stop(nearest());
@@ -479,7 +494,7 @@ function review({atlas,reports,license}:Data) {
     field('stage').scrollIntoView({block:'start'});
   };
   field('neighbours').onclick=()=>{
-    for (const mesh of models[method].meshes) mesh.removeFromParent();
+    for (const mesh of activeModel().meshes) mesh.removeFromParent();
     toggleNeighbours(neighbours.length?[]:group(trace)!.contacts.map(c=>c.id));
     stop(nearest(),true);
   };

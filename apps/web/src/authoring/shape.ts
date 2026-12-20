@@ -147,26 +147,29 @@ export function foldTransitions(grid:number[],counts:number[]) {
   });
 }
 
-// Only the three edited surfaces can change. Reuse one posed atlas
-// for all joint trials, restoring the baseline before each comparison.
-function search(r:Report,atlas:Mesh[],c:Cluster) {
-  let trials=rank(r,atlas,c);
-  const d=depths[c.index],ids=new Set([c.hub,...c.leaves]);
+// All trials in a batch have the same temporal support. Reuse the
+// posed atlas and compare every edited interaction with its baseline.
+export function chooseEdits<R extends Report>(r:R,atlas:Mesh[],trials:{extra:Patch[]}[],
+  seeds:number[],limit:number,accept:(traces:R['traces'],curves:R['curves'])=>boolean) {
   const total=trials.length;
   if (!total) return {total,attempts:0,reason:'no-candidate'};
-  const grid=[...new Set([d,...depths,...shapeGrid])].filter(x=>influence(trials[0].extra[0],x));
+  const ids=new Set(trials.flatMap(t=>t.extra.map(p=>p.id)));
+  const grid=[...new Set([...seeds,...depths,...shapeGrid])].filter(x=>influence(trials[0].extra[0],x));
   const {model,surfaces,checks}=inspector(r.exercise,atlas,r.radii,r.patches,{ids,grid});
-  const upper=model.meshes.find(m=>m.userData.label==='위팔뼈' && m.userData.side===r.structures[c.hub].side)!;
+  const upper=model.meshes.find(m=>m.userData.label==='위팔뼈' && m.userData.side===r.structures[trials[0].extra[0].id].side)!;
   const base:Reading[][]=[];
   const order=grid.map((_,i)=>i);
   let attempts=0,reason='no-candidate';
   try {
-    while (trials.length && attempts<12) {
+    while (trials.length && attempts<limit) {
       attempts++;
       const {extra}=trials[0];
-      const edits=extra.map(p=>{
-        const s=surfaces.find(v=>v.mesh.name===p.id)!;
-        return {s,apply:bindPatch(s.mesh,p,atlas.find(m=>m.name===p.id)!.geometry)};
+      const edits=[...new Set(extra.map(p=>p.id))].map(id=>{
+        const moves=extra.filter(p=>p.id===id);
+        const s=surfaces.find(v=>v.mesh.name===id)!;
+        const rest=atlas.find(m=>m.name===id)!.geometry;
+        const bound=moves.map(p=>bindPatch(s.mesh,p,rest));
+        return {s,apply:(x:number)=>bound.forEach(move=>move(x,upper.matrix))};
       });
       let failed:Check|undefined;
       for (const i of order) {
@@ -175,7 +178,7 @@ function search(r:Report,atlas:Mesh[],c:Cluster) {
         for (const s of surfaces) s.update();
         base[i]??=checks.map(check=>check.read());
         for (const {s,apply} of edits) {
-          apply(x,upper.matrix);
+          apply(x);
           s.update();
         }
         for (const [j,check] of checks.entries()) {
@@ -203,7 +206,7 @@ function search(r:Report,atlas:Mesh[],c:Cluster) {
             model.apply(phaseAt(x,0));
             s.update();
             const before=check.read();
-            apply(x,upper.matrix);
+            apply(x);
             s.update();
             const issue=conflict(check,before,check.read());
             if (issue) {
@@ -219,7 +222,10 @@ function search(r:Report,atlas:Mesh[],c:Cluster) {
         // The same choices on the failed interaction give the same
         // readings regardless of the remaining surface's shape.
         const bad=extra.filter(p=>p.id===failed!.id||p.id===failed!.other);
-        trials=trials.filter(t=>!bad.every(p=>t.extra.includes(p)));
+        trials=trials.filter(t=>{
+          const related=t.extra.filter(p=>p.id===failed!.id||p.id===failed!.other);
+          return related.length!==bad.length || related.some((p,i)=>p!==bad[i]);
+        });
         continue;
       }
       const update=(id:string,other:string|undefined,kind:Trace['kind'],samples:Reading[],times:number[])=>{
@@ -228,9 +234,7 @@ function search(r:Report,atlas:Mesh[],c:Cluster) {
       };
       const traces=r.traces.map(t=>({...t,after:update(t.id,t.other,t.kind,t.after,depths)}));
       const curves=r.curves.map(t=>({...t,after:update(t.id,t.other,'muscle',t.after,fineGrid)}));
-      const pairs=c.edges.map(t=>({id:t.id,other:t.other,beforeMm:mm(t.after[c.index]),
-        afterMm:mm(traces[r.traces.indexOf(t)].after[c.index])}));
-      if (pairs.some(p=>p.beforeMm-p.afterMm<.05) ||
+      if (!accept(traces,curves) ||
           traces.some(t=>regression({...t,after:t.balanced},t.after)) ||
           curves.some(t=>regression({...t,kind:'muscle',before:[],after:t.balanced},t.after))) {
         reason='audit';
@@ -238,12 +242,23 @@ function search(r:Report,atlas:Mesh[],c:Cluster) {
         continue;
       }
       const updated={...r,traces,curves,patches:[...r.patches,...extra]};
-      return {total,attempts,updated,accepted:{hub:c.hub,depth:d,index:c.index,pairs,extra,total,attempts}};
+      return {total,attempts,updated,extra};
     }
     return {total,attempts,reason};
   } finally {
     model.dispose();
   }
+}
+
+function search(r:Report,atlas:Mesh[],c:Cluster) {
+  const d=depths[c.index];
+  const changes=(traces:Report['traces'])=>c.edges.map(t=>({id:t.id,other:t.other,beforeMm:mm(t.after[c.index]),
+    afterMm:mm(traces[r.traces.indexOf(t)].after[c.index])}));
+  const result=chooseEdits(r,atlas,rank(r,atlas,c),[d],12,
+    traces=>changes(traces).every(p=>p.beforeMm-p.afterMm>=.05));
+  if (!result.updated) return {...result,accepted:undefined};
+  const {total,attempts,updated,extra}=result;
+  return {total,attempts,updated,accepted:{hub:c.hub,depth:d,index:c.index,pairs:changes(updated.traces),extra,total,attempts}};
 }
 
 export function reshape(report:Report,atlas:Mesh[]) {

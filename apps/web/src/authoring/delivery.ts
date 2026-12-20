@@ -1,11 +1,11 @@
 import { armIds } from '../anatomy/fullBody/armProfiles';
 import { depths, limits, type summary } from './audit';
 import { mm } from './balance';
-import type { reshape } from './shape';
+import type { optimizeMovement } from './sweep';
 import { validationDepths, type validateVolume } from './resolve';
 import { exercises } from './rig';
 
-type Report=ReturnType<typeof reshape>;
+type Report=ReturnType<typeof optimizeMovement>;
 type Validation=ReturnType<typeof validateVolume>;
 export const reasons={
   new:'새 경고', bone:'뼈와 교차', outside:'공통 21개 부위 밖의 근육', unsampled:'관통 측정점 없음',
@@ -31,7 +31,7 @@ export function queueFor(report:Report) {
     const sample=t.after[peak];
     const pair=(p:{id:string;other:string})=>p.id===id && p.other===other;
     const relief=report.residual.find(pair);
-    const selected=report.shapes.some(g=>g.pairs.some(pair))||!!relief?.extra.length||report.groups.some(g=>pair(g)||g.contacts.some(c=>
+    const selected=report.sweeps.some(s=>s.extra.length && pair(s))||report.shapes.some(g=>g.pairs.some(pair))||!!relief?.extra.length||report.groups.some(g=>pair(g)||g.contacts.some(c=>
       (id===g.extra[0].id&&other===c.id)||(other===g.extra[0].id&&id===c.id))) ||
       report.steps.some(pair)||report.pairs.some(pair);
     const excluded=report.rejected.find(pair);
@@ -64,9 +64,9 @@ export function delivery(report:Report,models:Record<string,string>,stats:Return
   ];
   const passed=!blocked.length;
   const queue={exercise,label:exercises[exercise].label,passed,blocked,issues,missing,groups,stops:report.stops,
-    shapes:report.shapes,skippedShapes:report.skippedShapes,skipped:report.skipped,residual:report.residual,validationPeak:validation.peak,newFlags:stats.newFlags};
+    maxima:report.maxima,sweeps:report.sweeps,shapes:report.shapes,skippedShapes:report.skippedShapes,skipped:report.skipped,residual:report.residual,validationPeak:validation.peak,newFlags:stats.newFlags};
   const candidate=passed?{
-    format:patches.some(p=>p.radiusMm!==undefined)?'arm-fit-v2':'arm-fit-v1',exercise,models,reviewRequired:true,
+    format:patches.some(p=>p.sweep)?'arm-fit-v3':patches.some(p=>p.radiusMm!==undefined)?'arm-fit-v2':'arm-fit-v1',exercise,models,reviewRequired:true,
     order:['start','end','middle'],offsetUnit:'mm',radii,patches,
     validationPeak:validation.peak,reviewFile:exercise+'.review.json',
   }:undefined;

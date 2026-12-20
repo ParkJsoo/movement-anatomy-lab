@@ -3,6 +3,8 @@ import { expect, it } from 'vitest';
 import { atlasMeshes } from '../anatomy/fullBody/rigChecks';
 import { phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, include, limits, summary, type Reading } from './audit';
+import { maximum } from './maximum';
+import { finish, peakWindows } from './sweep';
 import { candidateRig } from './candidate';
 import { delivery, queueFor } from './delivery';
 import { influence, type Patch } from './patch';
@@ -67,7 +69,8 @@ const makeReport=()=>{
     traces:[{...shared,id:'a',kind:'volume'},{...shared,id:'b',kind:'volume'},
       {...shared,id:'a',kind:'muscle',other:'c',before:after,after}],
     pairs:[],reverted:[],rejected:[],unavailable:['b'],steps:[],stops:[],groups:[],skipped:[],
-    curves:[],fineGrid:[],neighbourGrid:[],residual:[],shapes:[],skippedShapes:[],
+    curves:[],fineGrid:[],neighbourGrid:[],residual:[],shapes:[],skippedShapes:[],sweeps:[],
+    maxima:{standard:{before:undefined,after:undefined},fine:{before:undefined,after:undefined,pairs:0}},
   };
   return report;
 };
@@ -228,4 +231,65 @@ it('replays complete linked shapes only, with a smooth taper and versioned radiu
   }
   model.dispose();
   ref.dispose();
+},20000);
+
+it('keeps separate peaks on both grids including the change of closest triangle',()=>{
+  const x=hit(8),y=hit(8.01);
+  y.pen!.face=2;
+  const windows=peakWindows([{grid:[0,.25,.75],values:[x,hit(6),x]},
+    {grid:[.01,.03,.99],values:[y,hit(8),hit(7)]}]);
+  expect(windows.map(w=>[w.start,w.end])).toEqual([[0,.03],[.75,.75]]);
+  expect(windows[0].seeds.map(s=>s.reading.pen!.face)).toEqual([2,0]);
+  expect(peakWindows([{grid:[0,1],values:[{value:1},{value:0}]}])).toEqual([]);
+});
+
+it('rolls back a local improvement if another pair still sets the movement maximum',()=>{
+  const r=makeReport(),before=maximum(r.traces)!;
+  expect(before).toEqual({id:'a',other:'c',depth:depths[1],mm:7});
+  const after={...before,mm:6.7};
+  const old=r.traces[2],next={...old,after:old.after.map((v,i)=>i===1?hit(6.7):v)};
+  const updated={...r,traces:[...r.traces.slice(0,2),next],patches:[...r.patches,primary],
+    sweeps:[{id:'a',other:'c',extra:[primary],beforeMm:7,afterMm:6.7,attempts:1}]};
+  const same={before,after:{...before,id:'b'}},better={before,after};
+  for (const [standard,fine] of [[same,better],[better,same]]) {
+    const out=finish(r,updated,{standard,fine:{...fine,pairs:2}});
+    expect(out.patches).toBe(r.patches);
+    expect(out.traces).toBe(r.traces);
+    expect(out.sweeps[0]).toMatchObject({extra:[],reason:'movement',afterMm:7});
+    expect(out.maxima.fine.after).toEqual(before);
+  }
+  const result=finish(r,updated,{standard:better,fine:{...better,pairs:2}});
+  expect(result.traces).toBe(updated.traces);
+  expect(result.maxima.fine.after).toEqual(after);
+  expect(maximum([...updated.traces,{...old,id:'b'}])?.id).toBe('b');
+});
+
+it('preserves a multi-pose plateau and rejects incompatible sweep metadata',async()=>{
+  const r=makeReport(),atlas=(await atlasMeshes()).filter(include);
+  const p:Patch={...primary,sweep:true,radiusMm:2,start:.2,end:.3};
+  r.patches=[...r.patches,p];
+  const {candidate}=delivery(r,models,summary(r),validation);
+  expect(candidate?.format).toBe('arm-fit-v3');
+  const open=(patches:unknown[],format='arm-fit-v3')=>candidateRig(r.exercise,atlas,models,JSON.stringify({...candidate,patches,format}));
+  expect(()=>open(r.patches,'arm-fit-v2')).toThrow();
+  expect(()=>open(extra)).toThrow();
+  for (const change of [{sweep:false},{radiusMm:3},{other:p.id},{other:p.other+'M'},{offsetMm:1}])
+    expect(()=>open([{...p,...change}])).toThrow();
+  expect(()=>open([p,primary])).toThrow();
+  const short:Patch={...p,sweep:'short',end:.205,offsetMm:.125};
+  expect(()=>open([{...short,end:.22}])).toThrow();
+  expect(()=>open([{...short,offsetMm:.25}])).toThrow();
+  expect(influence(short,.207)).toBeCloseTo(.5);
+  open([short]).dispose();
+  expect(influence(p,.25)).toBe(1);
+  expect(influence(p,.3125)).toBeCloseTo(.5);
+  expect(influence(p,.34)).toBe(0);
+  const model=open(r.patches),ref=rig(r.exercise,atlas,radii,extra);
+  for (const d of [.2,.25,.3,.34,.2]) {
+    model.apply(phaseAt(d,0));ref.apply(phaseAt(d,0));
+    const get=(m:typeof model)=>m.parts.find(t=>t.name===p.id)!.geometry.attributes.position.array;
+    const a=get(model),b=get(ref),i=p.vertex!*3;
+    expect(1000*Math.hypot(a[i]-b[i],a[i+1]-b[i+1],a[i+2]-b[i+2])).toBeCloseTo(p.offsetMm*influence(p,d),3);
+  }
+  model.dispose();ref.dispose();
 },20000);

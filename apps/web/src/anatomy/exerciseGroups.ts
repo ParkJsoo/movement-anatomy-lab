@@ -1,3 +1,4 @@
+import { compact, searchAreas } from './anatomyTerms';
 import type { BodyAreaId } from './bodyAreas';
 import type { Study } from './motion';
 import type { MotionEntry } from './fullBody/types';
@@ -21,14 +22,21 @@ export type Exercise = {
   full?:MotionEntry;
 };
 
+// Legacy catalogs can omit bodyAreas. Resolve whole region names only,
+// so 손목 never registers as 목. Explicit IDs always take precedence.
+function studyAreas(study:Study) {
+  if (study.bodyAreas) return study.bodyAreas;
+  return [...new Set(study.region.split('·').flatMap(part=>searchAreas(compact(part)).map(area=>area.id)))];
+}
+
 export function exerciseList(studies:Study[], motions:readonly MotionEntry[]):Exercise[] {
   const bundled:Exercise[] = motions.map(motion => {
     const study = studies.find(row=>row.id===motion.id);
     return {id:motion.id,label:motion.label,study,full:motion,
-      areas:[...new Set<BodyAreaId>([...motion.areas,...(study?.bodyAreas ?? [])])]};
+      areas:[...new Set<BodyAreaId>([...motion.areas,...(study ? studyAreas(study) : [])])]};
   });
   return bundled.concat(studies.filter(s=>!motions.some(m=>m.id===s.id)).map(study=>({
-    id:study.id,label:study.label,areas:study.bodyAreas ?? [],study,
+    id:study.id,label:study.label,areas:studyAreas(study),study,
   })));
 }
 

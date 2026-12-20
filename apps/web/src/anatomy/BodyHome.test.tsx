@@ -143,3 +143,18 @@ it.each([true,false])('광배근 이름을 입력하면 두 운동의 뼈 보기
     expect(results.getByRole('link',{name:'견갑 풀업 광배근과 뼈 보기'})).toHaveAttribute('href','/?motion=scapular-pull-up&view=lats');
   }
 });
+
+it.each([true,false])('부위 운동과 실제 관찰 구조, 미지원 구조를 구분해 제안한다 (%s)',configured=>{
+  home(configured);
+  const find = (value:string)=>{
+    fireEvent.change(screen.getByRole('searchbox'),{target:{value}});
+    return within(screen.getByRole('list',{name:'운동 검색 결과'}));
+  };
+  expect(find('등 운동').getAllByRole('link').map(a=>a.getAttribute('href'))).toEqual(
+    ['/?motion=pull-up','/?motion=scapular-pull-up']);
+  expect(find('복근').getAllByRole('link').map(a=>a.getAttribute('href'))).toEqual(
+    ['/?motion=hanging-knee-raise&observe=FJ1452,FJ1452M','/?motion=hanging-leg-raise&observe=FJ1452,FJ1452M']);
+  expect(find('복직근').getByRole('link',{name:'복부 3D로 보기'})).toHaveAttribute('href','/anatomy/studies?view=area&region=abdomen');
+  expect(find('회전근개').getAllByRole('link')).toHaveLength(8);
+  expect(find('오른쪽 극상근').getByRole('link')).toHaveAttribute('href','/anatomy/studies?view=area&region=shoulder&structure=FJ1506');
+});

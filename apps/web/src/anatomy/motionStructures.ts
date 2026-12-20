@@ -1,5 +1,6 @@
-import { areas, displayName, type Surface } from './atlas';
-import { alternativeName, findSurfaces, indexSurfaces, hamstrings, quadriceps } from './atlasSearch';
+import { displayName, type Surface } from './atlas';
+import { alternativeName, findSurfaces, indexSurfaces } from './atlasSearch';
+import { compact, muscleGroups, searchIntent } from './anatomyTerms';
 import type { MotionEntry } from './fullBody/types';
 
 type Name = Omit<Surface,'fit'>;
@@ -20,16 +21,13 @@ export function forStructure(motions:readonly MotionEntry[], item:Name) {
 export const motionUrl = (id:string,structure?:string) =>
   '/?motion='+encodeURIComponent(id)+(structure ? '&structure='+encodeURIComponent(structure) : '');
 
-const compact = (s:string)=>s.normalize('NFKC').toLowerCase().replace(/[\s·-]/g,'');
-const regionTerms = new Set(areas.flatMap(a=>[a.id,a.label,...a.label.split('·')]).map(compact));
-
 function description(items:Name[]) {
   const first = items[0];
   if (items.length===1) return displayName(first);
   const root = first.label.split(' ')[0];
   const roots = new Set(items.map(item=>item.label.split(' ')[0]));
-  const name = roots.size>1 && [...roots].every(r=>hamstrings.includes(r)) ? '햄스트링' :
-    roots.size>1 && [...roots].every(r=>quadriceps.includes(r)) ? '대퇴사두근' :
+  const group = roots.size>1 && muscleGroups.find(g=>[...roots].every(root=>g.roots.includes(root)));
+  const name = group ? group.label :
     items.every(item=>item.label===first.label) ? first.label :
     items.every(item=>item.label.split(' ')[0]===root) ? root : '관련 구조';
   return displayName({side:items.every(s=>s.side===first.side) ? first.side : '',label:name});
@@ -46,15 +44,10 @@ export function observation(motion:MotionEntry, params:URLSearchParams, items:Su
   if (matches.length===ids.length) return {ids,label:description(matches)};
 }
 
-export function structureLinks(motions:readonly MotionEntry[], query:string) {
-  const term = compact(query);
-  if (term.length<2 || regionTerms.has(term) || /^(왼쪽?|오른쪽?|좌측|우측|left|right)$/.test(term)) return [];
-  const matches = findSurfaces(surfaceIndex,query).map(row=>row.item);
-  const exactMatches = matches.filter(item=>{
-    const root = item.label.split(' ')[0];
-    return [root,alternativeName(root),item.label,alternativeName(item.label)].some(name=>compact(name)===term);
-  });
-  const structures = exactMatches.length ? exactMatches : matches;
+export function structureLinks(motions:readonly MotionEntry[], query:string, matches = findSurfaces(surfaceIndex,query)) {
+  const {term,regions} = searchIntent(query);
+  if (term.length<2 || regions.length || /^(왼쪽?|오른쪽?|좌측|우측|left|right)$/.test(term)) return [];
+  const structures = matches.map(row=>row.item);
   const links = [];
   for (const motion of motions) {
     const {id,label,boneView:view} = motion;

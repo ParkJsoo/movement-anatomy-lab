@@ -10,7 +10,7 @@ import { useJointVisit } from './useJointVisit';
 import { useStudies } from './useStudies';
 import { searchKey, studyPath } from './StudyDirectory';
 import { forStructure } from './motionStructures';
-import { motions, motionUrl, searchStructures, searchExercises } from './motions';
+import { motions, motionUrl, searchStructures, discover } from './motions';
 import { exerciseList } from './exerciseGroups';
 import { Favorites } from './Favorites';
 import { cameFrom, previousVisit, rememberVisit, returnToStudy, studiesFor } from './structureLinks';
@@ -69,10 +69,17 @@ export function BodyHome({configured}:{configured:boolean}) {
   const search = useRef<HTMLInputElement>(null);
   const [suggest,setSuggest] = useState(false);
   const [term,setTerm] = useState('');
-  const suggestions = !suggest ? [] : !term.trim() ? browse : [
-    ...searchExercises(term,catalog?.studies),
-    ...areas.filter(a=>a.label.includes(term.trim())).map(a=>({
-      label:a.label,href:byArea(a.id),detail:'부위',exact:a.label.split('·').includes(term.trim()),
+  const found = useMemo(()=>suggest && term.trim() ? discover(term,catalog?.studies) : null,[suggest,term,catalog]);
+  const atlasOnly = found && !found.results.length && !found.regions.length && found.surfaces.length>0;
+  const areaOnly = found && !found.results.length && found.regions.length>0;
+  const suggestions = !suggest ? [] : !found ? browse : atlasOnly ? found.surfaces.map(item=>({
+    label:displayName(item),href:byArea(item.area)+'&structure='+encodeURIComponent(item.id),detail:'구조',
+  })) : found.missing ? [
+    {label:found.missing.area.label+' 3D로 보기',href:byArea(found.missing.area.id),detail:''},
+  ] : [
+    ...found.results,
+    ...(found.exerciseOnly && !areaOnly ? [] : found.regions).map(a=>({
+      label:a.label,href:byArea(a.id),detail:'부위',exact:found.exactAreas.length===1,
     })),
   ].sort((a,b)=>Number(b.exact)-Number(a.exact));
   const ready = status==='ready';
@@ -206,10 +213,17 @@ export function BodyHome({configured}:{configured:boolean}) {
         }}
         onSubmit={event => {
           const value = search.current?.value ?? '';
-          const results = __DEMO__ ? [] : searchExercises(value,catalog?.studies);
+          const lookup = __DEMO__ ? null : found ?? discover(value,catalog?.studies);
+          const results = lookup?.results ?? [];
           const exact = results.find(row=>row.exact);
+          if (lookup && (lookup.exerciseOnly || lookup.views.length===1) && results.length===1) {
+            event.preventDefault();
+            leave();
+            location.assign(results[0].href);
+            return;
+          }
           if (!configured && !__DEMO__ && !exact) {
-            const region = areas.find(a=>a.label.split('·').includes(value.trim()));
+            const region = !lookup?.exerciseOnly && lookup?.exactAreas.length===1 && lookup.exactAreas[0];
             const injuries = ['부상','증상','부상과증상'].includes(value.replace(/\s/g,''));
             if (region || injuries) {
               event.preventDefault();
@@ -218,7 +232,7 @@ export function BodyHome({configured}:{configured:boolean}) {
               return;
             }
           }
-          if (!configured && value.trim() && !exact && results.length>1) {
+          if (lookup?.missing || (areaOnly && lookup?.exerciseOnly) || ((!configured || lookup?.exerciseOnly) && value.trim() && !exact && results.length>1)) {
             event.preventDefault();
             setSuggest(true);
             const form = event.currentTarget;
@@ -263,6 +277,9 @@ export function BodyHome({configured}:{configured:boolean}) {
           placeholder={!configured || __DEMO__ ? '운동, 근육, 뼈 검색' : '운동, 근육, 뼈, 부상 검색'}/>
         <button aria-label="검색"><ArrowRight size={19}/></button>
         {suggestions.length>0 && <ul className="exercise-suggestions" aria-label="운동 검색 결과">
+          {areaOnly && found.exerciseOnly && <li className="search-note">이 부위에 연결된 운동이 없어요.</li>}
+          {atlasOnly && <li className="search-note">연결된 운동이 없어 전신 구조를 보여 드려요.</li>}
+          {found?.missing && <li className="search-note" role="status">{found.missing.notice}</li>}
           {suggestions.map(row=><li key={row.href}>
             <a href={row.href} onMouseDown={e=>e.preventDefault()}>
               {row.label} {row.detail && <small>{row.detail}</small>}<ChevronRight size={16}/>

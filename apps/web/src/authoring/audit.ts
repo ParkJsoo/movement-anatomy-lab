@@ -23,7 +23,9 @@ export function include(mesh:Mesh) {
 }
 
 export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[],
-  trial?:{base:Trace[];extra:Patch[]}) {
+  options?:{base:Trace[];extra:Patch[]}|{grid:number[];ids:Set<string>}) {
+  const trial=options && 'base' in options ? options : undefined;
+  const subset=options && 'grid' in options ? options : undefined;
   const model = rig(exercise,atlas,radii,patches);
   const surfaces = model.meshes.map(surface);
   const parts = surfaces.filter(s=>model.parts.includes(s.mesh));
@@ -32,7 +34,8 @@ export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patc
   for (const part of parts) {
     const {mesh} = part, {name:id,userData:{side}} = mesh;
     const check = (kind:Kind,read:()=>Reading,other?:Surface)=>
-      checks.push({id,kind,other:other?.mesh.name,read,values:[]});
+      (!subset || subset.ids.has(id) || (other && subset.ids.has(other.mesh.name))) &&
+        checks.push({id,kind,other:other?.mesh.name,read,values:[]});
     const rest = volume(mesh), local = strain(part);
     let ratios:ReturnType<typeof local>;
     check('volume',()=>({value:Math.abs(volume(mesh)/rest-1)}));
@@ -56,13 +59,13 @@ export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patc
       if (parts.includes(other) && other.mesh.name<id) continue;
       check(layer==='bone'?'bone':'muscle',()=>{
         const hit=crossings(part,other);
-        return trial && hit.value ? {...hit,pen:penetration(part,other)} : hit;
+        return options && hit.value ? {...hit,pen:penetration(part,other)} : hit;
       },other);
     }
   }
   // Reuse the exact previous readings outside the patches' support.
   // Each strain check is paired with a stretch check on the same mesh.
-  for (const [index,depth] of depths.entries()) {
+  for (const [index,depth] of (subset?.grid??depths).entries()) {
     const moved=trial && new Set(trial.extra.filter(p=>influence(p,depth)).map(p=>p.id));
     if (!moved || moved.size) {
       model.apply(phaseAt(depth,0));

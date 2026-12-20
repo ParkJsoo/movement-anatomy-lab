@@ -9,6 +9,7 @@ const root = import.meta.dirname;
 const load = async name=>(await runnerImport(join(root,name+'.ts'),{configFile:false,envDir:false})).module;
 const { referenceFile } = await load('buildPolicy');
 const { audit, include, depths, limits, summary } = await load('src/authoring/audit');
+const { optimize } = await load('src/authoring/sequence');
 const { balance, sampleDepths } = await load('src/authoring/balance');
 const { refine, validateVolume } = await load('src/authoring/resolve');
 const { training, initialGrid } = await load('src/authoring/fit');
@@ -35,13 +36,17 @@ for (const exercise of ['pull-up','bench-press']) {
   const local = refine(initial,current,atlas);
   console.log('Sampling penetration and checking neighbouring surfaces');
   sampleDepths(local,atlas);
-  const report = balance(local,atlas);
+  const balanced = balance(local,atlas);
+  console.log('Optimizing peak penetration over the movement');
+  const report = optimize(balanced,atlas);
+  console.log('Accepted interval adjustments',report.steps.length);
   console.log('Adjusted muscle pairs',report.pairs.length,'rejected',report.rejected.length);
   const stats = summary(report);
   const validation = {
     before:validateVolume(exercise,atlas),
     raw:validateVolume(exercise,atlas,initial.radii),
     local:validateVolume(exercise,atlas,local.radii,local.patches),
+    balanced:validateVolume(exercise,atlas,balanced.radii,balanced.patches),
     after:validateVolume(exercise,atlas,report.radii,report.patches),
   };
   const peaks = Object.fromEntries(Object.entries(validation).map(([key,v])=>[key,v.peak]));
@@ -50,7 +55,7 @@ for (const exercise of ['pull-up','bench-press']) {
     models,training,initialGrid,depths,limits,links,current,rawStats,stats,validation,...report,
   }));
   reports.push({...report,peaks,traces:report.traces.filter(t=>t.kind==='volume' ||
-    [...t.before,...t.raw,...t.local,...t.after].some(r=>r.value>=limits[t.kind]))});
+    [...t.before,...t.raw,...t.local,...t.balanced,...t.after].some(r=>r.value>=limits[t.kind]))});
   console.log('Maximum validation error',peaks,'new flags',stats.newFlags.length);
   if (validation.after.peak>=limits.volume || stats.newFlags.length) process.exitCode=1;
   console.timeEnd(exercise);

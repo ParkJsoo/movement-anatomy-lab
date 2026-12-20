@@ -140,9 +140,9 @@ export function refine(report:Audit,current:Radii,atlas:Mesh[]) {
 
 export type Refined = ReturnType<typeof refine>;
 
-// The original 64 volume checks now inform correction decisions. Keep a
-// separate grid outside all 145 design poses for the final volume check.
-export const validationDepths=Array.from({length:64},(_,i)=>(8*i+3)/512);
+// The 513-pose pair check includes the older holdout. Keep the final
+// volume check strictly between its samples.
+export const validationDepths=Array.from({length:64},(_,i)=>(16*i+11)/1024);
 export function validateVolume(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[]) {
   const model=rig(exercise,atlas,radii,patches);
   const rest=model.parts.map(volume);

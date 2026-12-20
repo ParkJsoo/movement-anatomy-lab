@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { fineGrid, improves, intervals, neighbourGrid, samplePair } from './sequence';
 import { penetration } from './penetration';
 import { pairMoves, regression } from './balance';
 import { BufferGeometry, Float32BufferAttribute, Mesh, Vector3 } from 'three';
@@ -8,7 +9,7 @@ import { atlasMeshes } from '../anatomy/fullBody/rigChecks';
 import { phaseAt } from '../anatomy/fullBody/cycle';
 import { benchRadii } from '../anatomy/fullBody/benchMuscles';
 import { pullRadii } from '../anatomy/fullBody/pullMuscles';
-import { depths, include, limits, summary, type Trace, type Audit } from './audit';
+import { depths, include, limits, measure, summary, type Trace, type Audit } from './audit';
 import { fit, initialGrid, quadratic, training, volume } from './fit';
 import { bindTargets, rig, targets } from './rig';
 import { propose, selectOffset, validationDepths } from './resolve';
@@ -57,6 +58,9 @@ it('fits the runtime order on disjoint grids and reports new flags at the same p
   expect(quadratic(training.map(d=>.2+d*d))).toEqual([.2,1.2,.45]);
   expect(new Set(depths).size).toBe(145);
   expect(new Set([...depths,...validationDepths]).size).toBe(209);
+  expect(fineGrid).toHaveLength(513);
+  expect(depths.every(d=>fineGrid.includes(d))).toBe(true);
+  expect(new Set([...fineGrid,...neighbourGrid,...validationDepths]).size).toBe(641);
   const report:Audit = {exercise:'pull-up',radii:pullRadii,unavailable:[],structures:{},traces:[
     {kind:'volume',id:'a',before:depths.map(()=>({value:0})),
       after:depths.map(d=>({value:d===0?.1:.01}))},
@@ -241,3 +245,63 @@ it('moves two neighbouring surfaces apart at a measured crossing and restores re
   model.dispose();
   pair.dispose();
 });
+
+it('groups neighbouring peaks across changing exit faces while keeping endpoints separate',()=>{
+  const sample=(mm:number,face=1)=>({value:2,pen:{mm,reverse:false,vertex:0,face,insideMm:[],nearestMm:[]}});
+  const rs=depths.map(()=>sample(1));
+  rs[0]=sample(8.75);
+  rs[110]=sample(8.9);
+  rs[111]=sample(9);
+  rs[113]=sample(9.2,3);
+  expect(intervals(rs)).toEqual([
+    {start:depths[110],end:depths[113],seeds:[113,111]},
+    {start:0,end:0,seeds:[0]},
+  ]);
+  expect(intervals(depths.map(()=>({value:0})))).toEqual([]);
+  const t:Trace={id:'a',other:'b',kind:'muscle',before:[],after:rs};
+  const trial=rs.slice();
+  trial[113]=sample(8);
+  expect(improves(t,trial)).toBe(true);
+  trial[113]=sample(9.19);
+  expect(improves(t,trial)).toBe(false);
+  trial[113]=sample(8);
+  trial[111]={...trial[111],value:4};
+  expect(improves(t,trial)).toBe(false);
+});
+
+it('rechecks a crossing between audit poses and matches the complete pull-up rig',async()=>{
+  const atlas=(await atlasMeshes()).filter(include);
+  const exercise='pull-up',id='FJ1467',other='FJ1468';
+  const t:Trace={id,other,kind:'muscle',before:[],after:[]};
+  const model=rig(exercise,atlas,pullRadii);
+  const [a,b]=[id,other].map(name=>surface(model.parts.find(m=>m.name===name)!));
+  model.apply(0);
+  a.update();
+  b.update();
+  const pen=penetration(a,b)!;
+  const [inner]=pairMoves(model,id,other,pen,0,new Map([[id,.125],[other,.125]]));
+  const samples=samplePair({exercise,radii:pullRadii},atlas,t,[inner]);
+  const full=rig(exercise,atlas,pullRadii,[inner]);
+  const [x,y]=[id,other].map(name=>surface(full.parts.find(m=>m.name===name)!));
+  for (const i of [512,1,0,300,1]) {
+    full.apply(phaseAt(fineGrid[i],0));
+    x.update();
+    y.update();
+    expect(samples[i].value).toBe(crossings(x,y).value);
+    expect(samples[i].pen?.mm).toBeCloseTo(penetration(x,y)!.mm,5);
+  }
+  expect(depths.includes(fineGrid[1])).toBe(false);
+  model.dispose();
+  full.dispose();
+},20000);
+
+it('checks both sides of an edited mesh in off-grid neighbour checks',async()=>{
+  const atlas=(await atlasMeshes()).filter(include);
+  const id='FJ1468';
+  const grid=neighbourGrid.slice(0,3);
+  const {checks}=measure('pull-up',atlas,pullRadii,[],{grid,ids:new Set([id])});
+  expect(checks.every(c=>(c.id===id||c.other===id)&&c.values.length===3)).toBe(true);
+  expect(checks.some(c=>c.id===id&&c.other==='FJ1478'&&c.kind==='muscle')).toBe(true);
+  expect(checks.some(c=>c.other===id&&c.id==='FJ1464'&&c.kind==='muscle')).toBe(true);
+  expect(checks.find(c=>c.other===id&&c.id==='FJ1467')?.values[0].pen?.mm).toBeGreaterThan(8);
+},20000);

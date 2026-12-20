@@ -38,10 +38,25 @@ export function pulling(straight:boolean):MotionDefinition {
     ...playback(straight),
     lighting,
     comparison:{id:straight?'pull-up':'scapular-pull-up',...playback(!straight)},
-    backFocus:view=>({
-      view, center:[0,1140,25],span:760,
-      camera:{position:[view==='angle'?2300:0,1140,-3375],target:[0,1140,25],zoom:1.29},
-    }),
+    // Frame the whole excursion in stage millimetres. Only an explicitly
+    // selected structure can move the camera during playback.
+    backFocus(view) {
+      // The comparison opens paused at the ascent midpoint, at fibre scale.
+      if (view==='detail') {
+        const y = 1140 + 1000*(pullArms(0).bar.y-pullArms(.5).bar.y);
+        return {
+          view,center:[0,y,25],span:760,widthRatio:860/760,
+          camera:{position:[0,y,-3375],target:[0,y,25],zoom:1.29},
+        };
+      }
+      const bar = view==='bar';
+      const y = bar ? 1480 : 1400;
+      return {
+        view, center:[0,y,25], span:bar ? 1450 : 1120,
+        widthRatio:bar ? 1300/1450 : 690/1120,
+        camera:{position:[view==='angle'?2300:0,y,-3375],target:[0,y,25],zoom:1},
+      };
+    },
     initialFocus:()=>({
       center:[0,1040,0],span:2540,
       camera:{position:[1650,1170,-3150],target:[0,1040,0],zoom:1},

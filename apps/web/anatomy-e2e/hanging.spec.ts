@@ -21,7 +21,7 @@ for (const [query,id,label,cue,part] of [
     const handle = button(part ? part+'을 위아래로 끌어 높이 조절' : '골반을 위아래로 끌어 풀업 높이 조절');
     await expect(slider).toHaveValue('0',{timeout:20000});
     if (id==='pull-up') {
-      await expect(button('등 확대')).toHaveAttribute('aria-pressed','true');
+      await expect(button('철봉 고정')).toHaveAttribute('aria-pressed','true');
       await button('전신 맞춤').click();
     }
     await expect(page.getByText((part ?? '골반')+' 끌기',{exact:true})).toBeVisible();

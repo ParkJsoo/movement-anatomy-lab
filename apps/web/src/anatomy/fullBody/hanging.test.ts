@@ -189,32 +189,48 @@ it('풀업의 등판 양쪽은 몸통 기준으로 짧아지고 복귀하며 기
   rig.dispose?.();
 });
 
-it('등 확대와 사선은 모든 자세에서 몸통을 따라가고 확대 배율과 회전은 유지한다',()=>{
+it('풀업 시점은 광배근의 전체 움직임을 담고 철봉과 양쪽 그립의 화면 위치를 고정한다',()=>{
   const model=new Group(),scene=new Scene();
   scene.add(model);
   model.scale.setScalar(1000);
   pullUp.addSurfaces!(model);
-  const camera=new OrthographicCamera(-430,430,380,-380,1,9000);
+  const camera=new OrthographicCamera(-1,1,1,-1,1,9000);
   const controls=new OrbitControls(camera,document.createElement('canvas'));
   const meshes=model.children as Mesh[];
   const stage=motionStage(pullUp,scene,model,meshes,camera,controls);
-  for (const view of ['back','angle'] as const) {
-    const torso=pullUp.backFocus!(view);
-    controls.target.fromArray(torso.center);
-    camera.position.fromArray(torso.camera!.position);
-    camera.zoom=torso.camera!.zoom;
+  const bar=scene.children.find(m=>m!==model)!;
+  const update=(phase:number,original=false)=>{
+    stage.update({definition:pullUp,phase,original,label:'풀업',follow:null,solo:false,
+      handle:{current:null},overlays:[],opacity:1,reveal:false});
+    camera.updateMatrixWorld();
+  };
+  for (const view of ['bar','back','angle'] as const) {
+    const focus=pullUp.backFocus!(view);
+    controls.target.fromArray(focus.center);
+    camera.position.fromArray(focus.camera!.position);
+    controls.update();
+    camera.zoom=focus.camera!.zoom;
+    camera.top=focus.span/2;
+    camera.right=camera.top*focus.widthRatio!;
+    camera.left=-camera.right;
+    camera.bottom=-camera.top;
     camera.updateProjectionMatrix();
-    const direction=camera.position.clone().sub(controls.target);
-    const update=(phase:number,original=false)=>{
-      stage.update({definition:pullUp,phase,original,torso,label:'풀업',follow:null,solo:false,
-        handle:{current:null},overlays:[],opacity:1,reveal:false});
-      camera.updateMatrixWorld();
-    };
-    for (const phase of [.5,.75,1,0,.25,.5]) {
+    update(0);
+    const projectBar=()=>[-614,-345,345,614].map(x=>bar.localToWorld(new Vector3(x,0,0)).project(camera));
+    const fixed=projectBar();
+    if (view==='bar') for (const point of fixed) {
+      expect(Math.abs(point.x)).toBeLessThan(1);
+      expect(point.y).toBeGreaterThan(.4);
+      expect(point.y).toBeLessThan(.9);
+    }
+    const start=model.position.clone().project(camera);
+    for (const phase of [.25,.5,.75,1]) {
       update(phase);
-      const center=new Vector3().fromArray(torso.center).add(model.position);
-      expect(controls.target.distanceTo(center)).toBeLessThan(.001);
-      expect(camera.position.distanceTo(center.add(direction))).toBeLessThan(.001);
+      expect(bar.visible).toBe(true);
+      projectBar().forEach((p,i)=>expect(p.distanceTo(fixed[i])).toBeLessThan(1e-6));
+      const rise=model.position.clone().project(camera).y-start.y;
+      if (phase===.5) expect(rise).toBeGreaterThan(.65);
+      if (phase===1) expect(rise).toBeCloseTo(0);
       for (const mesh of meshes) {
         const p=mesh.geometry.attributes.position;
         let extent=0;
@@ -228,9 +244,12 @@ it('등 확대와 사선은 모든 자세에서 몸통을 따라가고 확대 �
     }
     camera.zoom=2;
     camera.position.x+=150;
-    const moved=camera.position.clone();
+    controls.update();
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const moved=projectBar();
     update(.5,true);
-    expect(camera.position.distanceTo(moved)).toBeLessThan(.001);
+    projectBar().forEach((p,i)=>expect(p.distanceTo(moved[i])).toBeLessThan(1e-6));
     expect(camera.zoom).toBe(2);
   }
   stage.dispose();

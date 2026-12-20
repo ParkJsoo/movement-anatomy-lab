@@ -83,7 +83,7 @@ function Session({motion,definition}:Props) {
   });
   const [focus,setFocus] = useState<MotionFocus>(()=>
     id==='pull-up' && definition.backFocus && !entry.structure && !entry.params.has('observe')
-      ? definition.backFocus('back') : initialFocus());
+      ? definition.backFocus('bar') : initialFocus());
   const [observing,setObserving] = useState(entry.params.has('observe'));
   const observed = useMemo(()=>observing ? observation(motion,entry.params,items,pair) : undefined,
     [observing,motion,entry,items,pair]);
@@ -91,6 +91,12 @@ function Session({motion,definition}:Props) {
   const [explored,setExplored] = useState(false);
   const [chosen,setChosen] = useState<string|null>(null);
   const [follow,setFollow] = useState<string|null>(null);
+  // The comparison crop only fits its paused sample. Leave it once, before
+  // drawing the next pose, so the camera never follows the bar during playback.
+  if (focus.view==='detail' && definition.backFocus &&
+      (follow || !pull || !compare || player.playing || player.phase!==.25)) {
+    setFocus(definition.backFocus('back'));
+  }
   const [opacity,setOpacity] = useState(1);
   const [reveal,setReveal] = useState(false);
   const [solo,setSolo] = useState(false);
@@ -238,8 +244,8 @@ function Session({motion,definition}:Props) {
     return null;
   });
   const fallback = configuredCatalog && <CatalogLink id={id} label={label}/>;
-  const torso = focus.view && !follow ? focus : undefined;
-  const showControl = control && !torso;
+  const view = !follow ? focus.view : undefined;
+  const showControl = control && !view;
   const step = Math.round(player.phase*1000);
   const currentStep = step===0?0:step<500?1:step===500?2:step<1000?3:4;
   return <main className="body-home full-body" data-pull={pull || undefined}>
@@ -265,9 +271,10 @@ function Session({motion,definition}:Props) {
       </div>
     </header>
     {ready && pull && <div className="pull-views" role="group" aria-label="풀업 시점">
-      <button aria-pressed={torso?.view==='back'} onClick={()=>frameBack('back')}><Scan size={16}/>등 확대</button>
-      <button aria-pressed={torso?.view==='angle'} onClick={()=>frameBack('angle')}><Rotate3D size={16}/>사선</button>
-      <button aria-pressed={!follow && !torso} aria-label="전신 맞춤" onClick={resetView}><PersonStanding size={17}/>전신</button>
+      <button aria-pressed={view==='bar'} onClick={()=>frameBack('bar')}><Minus size={16}/>철봉 고정</button>
+      <button aria-pressed={view==='back'} onClick={()=>frameBack('back')}><Scan size={16}/>등 확대</button>
+      <button aria-pressed={view==='angle'} onClick={()=>frameBack('angle')}><Rotate3D size={16}/>사선</button>
+      <button aria-pressed={!follow && !view} aria-label="전신 맞춤" onClick={resetView}><PersonStanding size={17}/>전신</button>
       <button aria-expanded={compare} onClick={()=>{
         setCompare(!compare);
         if (compare) setOriginal(false);
@@ -315,9 +322,9 @@ function Session({motion,definition}:Props) {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        motion={{definition,label,alternate,original,refocus,torso,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
+        motion={{definition,label,alternate,original,refocus,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
       {ready && <>
-        {pull && !selected && !explored && <div className="pull-hint">{torso?'끌어 회전 · 눌러 선택':'골반 끌기'}</div>}
+        {pull && !selected && !explored && <div className="pull-hint">{view?'끌어 회전 · 눌러 선택':'골반 끌기'}</div>}
         {showControl && <MotionHandle key={id} control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
         <div className="fb-actions" ref={actions}>
           <button title="표시층" aria-label="표시층" onClick={()=>show('표시층')}><Layers size={20}/></button>
@@ -348,11 +355,11 @@ function Session({motion,definition}:Props) {
         <span>근육 형태</span>
         <button aria-pressed={original} onClick={()=>compareFit(true)}>보정 전</button>
         <button aria-pressed={!original} onClick={()=>compareFit(false)}>보정 후</button>
-        {(pull || example) && <button className="fb-example" onClick={()=>{
+        {(pull || example) && <button className="fb-example" aria-pressed={pull ? view==='detail' : undefined} onClick={()=>{
           if (pull) {
             setLayers(1);
             setChosen(null);
-            frameBack('back');
+            frameBack('detail');
             player.seek(.25);
             return;
           }
@@ -407,7 +414,7 @@ function Session({motion,definition}:Props) {
       </>}
       {panel==='모형 정보' && <>
         <h3>조작 방법</h3>
-        {pull && <p>등 확대와 사선은 상체를 따라갑니다. 전신을 누르면 철봉이 고정되고 골반 고리가 나타납니다. 재생 막대 아래에서 자세를 누르면 그 순간에 멈춥니다.</p>}
+        {pull && <p>철봉 고정, 등 확대, 사선, 전신에서는 재생 중 카메라가 고정됩니다. 전신을 누르면 골반 고리가 나타납니다. 재생 막대 아래에서 자세를 누르면 그 순간에 멈춥니다.</p>}
         <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
         {muscleFit && <p>가슴·어깨·팔의 21개 부위에 운동별 두께와 국소 형태 보정을 적용했습니다. {pull?'형태 비교에서 변화 확대를 누르면 상승 중간의 양쪽 등을 보여 줍니다.':'변화 확대를 누르면 예시 근육과 자세로 이동합니다.'} 보정 전후를 전환하면 같은 자세에서 멈춥니다. 두께 변화는 근활성도를 나타내지 않습니다.</p>}
         {active.info.map(text=><p key={text}>{text}</p>)}

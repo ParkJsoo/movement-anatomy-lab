@@ -61,8 +61,8 @@ type Playback = {
   info:readonly string[];
 };
 
-export type BackView = 'back'|'angle';
-export type MotionFocus = Focus & {view?:BackView};
+export type BackView = 'bar'|'back'|'angle'|'detail';
+export type MotionFocus = Focus & {view?:BackView; widthRatio?:number};
 
 export type MotionDefinition = Playback & {
   backFocus?:(view:BackView)=>MotionFocus;

@@ -15,11 +15,11 @@ const items = [surface('bone','bone'),surface('left','muscle'),surface('right','
   surface('other','muscle'),surface('band','band'),surface('disc','disc')];
 
 vi.mock('../AtlasView',()=>({
-  AtlasView:({onLoad,onStatus,motion,visible,onSelect}:ComponentProps<typeof AtlasView>)=>{
+  AtlasView:({onLoad,onStatus,motion,visible,onSelect,focus}:ComponentProps<typeof AtlasView>)=>{
     useEffect(()=>{onLoad(items);onStatus?.('ready');},[]);
     return <>
       <output data-visible={[...visible].join(',')} data-highlighted={motion?.highlighted?.join(',')}
-        data-follow={motion?.follow}>{motion?.phase}</output>
+        data-view={focus.view} data-follow={motion?.follow}>{motion?.phase}</output>
       <button onClick={()=>onLoad(items.filter(item=>item.id!=='other'))}>retry partial</button>
       {items.filter(item=>visible.has(item.id)).map(item=>
         <button key={item.id} onClick={()=>onSelect(item)}>pick {item.id}</button>)}
@@ -176,4 +176,25 @@ it('다중 선택은 포함과 제외에 같은 구조 ID를 쓰고 모두 표�
   click('모두 표시');
   expect(frame).toHaveAttribute('data-visible','bone,left,right,other,band,disc');
   expect(frame).toHaveTextContent('0.3');
+});
+
+it('풀업의 변화 확대에서 구조 추적을 시작하면 첫 프레임에 확대 구도를 해제하고 재생 중에는 유지한다',()=>{
+  const pull:MotionDefinition = {
+    ...definition, muscleFit:{id:'left',phase:.25},
+    backFocus:view=>({view,center:[0,1400,0],span:1100}),
+  };
+  const {container}=render(<FullBodyPlayer motion={{...entry,id:'pull-up',label:'풀업'}} definition={pull}/>);
+  container.querySelector('dialog')!.close=vi.fn();
+  const frame=screen.getByRole('status');
+  expect(frame).toHaveAttribute('data-view','bar');
+  fireEvent.click(screen.getByText('형태 비교'));
+  fireEvent.click(screen.getByText('변화 확대'));
+  expect(frame).toHaveAttribute('data-view','detail');
+  fireEvent.click(screen.getByText('pick bone'));
+  fireEvent.click(screen.getByText('선택만 보기'));
+  expect(frame).toHaveAttribute('data-view','back');
+  expect(frame).toHaveAttribute('data-follow','bone');
+  fireEvent.click(screen.getByLabelText('재생'));
+  expect(frame).toHaveAttribute('data-view','back');
+  expect(frame).toHaveAttribute('data-follow','bone');
 });

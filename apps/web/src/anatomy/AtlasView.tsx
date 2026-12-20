@@ -12,13 +12,14 @@ import { positionTip } from './malletFinger';
 import { attachCalf } from './footTopics';
 import { conditionShape } from './conditionShape';
 import { stages, type Condition } from './conditions';
-import { supplementIntegrity, type AtlasCamera, type Focus, type Surface } from './atlas';
+import { supplementIntegrity, type AtlasCamera, type Surface } from './atlas';
 import { motionStage, type MotionFrame } from './fullBody/stage';
+import type { MotionFocus } from './fullBody/types';
 import { bindTap } from './bindTap';
 
 interface Props {
   motion?: MotionFrame;
-  focus: Focus;
+  focus: MotionFocus;
   onCamera?: (view: AtlasCamera) => void;
   onStatus?: (status: 'loading' | 'ready' | 'failed') => void;
   zoomStep?: number;
@@ -225,8 +226,8 @@ export function AtlasView(props: Props) {
           if (stage && latest.current.motion) stage.place(latest.current.motion,w,h,notice.current);
         });
       };
-      let focus: Focus | undefined;
-      let tracking: Focus | undefined;
+      let focus: MotionFocus | undefined;
+      let following = false;
       let guide: ReturnType<typeof conditionShape> | undefined;
       let topic: Condition | undefined;
       let previousFrame = -1;
@@ -252,7 +253,7 @@ export function AtlasView(props: Props) {
       const size = () => {
         const w = container.clientWidth / (split ? 2 : 1), h = container.clientHeight;
         if (!w || !h || !focus) return;
-        const widthRatio = latest.current.motion?.torso ? 860/760 : latest.current.motion?.definition.widthRatio ?? (focus.span > 1500 ? .39 : 1);
+        const widthRatio = focus.widthRatio ?? latest.current.motion?.definition.widthRatio ?? (focus.span > 1500 ? .39 : 1);
         const height = focus.span * Math.max(1, widthRatio * h / w);
         camera.right = height * w / h / 2; camera.left = -camera.right;
         camera.top = height / 2; camera.bottom = -camera.top;
@@ -315,8 +316,7 @@ export function AtlasView(props: Props) {
             size();
           }
           previousFrame = frame;
-        } else if (!condition && (latest.current.focus !== focus || tracking !== latest.current.motion?.torso)) {
-          tracking = latest.current.motion?.torso;
+        } else if (!condition && (latest.current.focus !== focus || (following && !latest.current.motion?.follow))) {
           focus = latest.current.focus;
           controls.target.fromArray(focus.camera?.target ?? focus.center);
           if (focus.camera) camera.position.fromArray(focus.camera.position);
@@ -353,6 +353,7 @@ export function AtlasView(props: Props) {
             motionLabel = frame.label;
             canvas.setAttribute('aria-label','전신 '+motionLabel+' · 끌어서 회전, 눌러서 구조 선택');
           }
+          following = !!frame.follow;
           stage.update(frame);
         }
         // Cross-fade the original supraspinatus with its authored tendon detail.

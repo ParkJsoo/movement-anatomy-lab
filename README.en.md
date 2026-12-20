@@ -21,6 +21,8 @@ The app includes **seven full-body exercises**. Alongside the four shown above a
 
 Pull-ups, bench presses and scapular pull-ups use fitted muscle shapes for 21 regions of the chest, shoulders and arms. Choose **변화 확대** to focus on an example muscle, then compare **보정 전** (original) and **보정 후** (fitted) at the same pose. Some surfaces may still overlap. Thickness changes do not measure muscle activation.
 
+In the pull-up, the latissimus dorsi extends from the armpit to the lower back. Its contours change on both sides as the body rises. Fibre strokes and pale borders are illustrative.
+
 ## Following the kneecap through a squat
 
 As the pelvis moves down and back up, the camera keeps the right kneecap centered. Teal marks the selection. The model approximates kneecap motion along one squat path.

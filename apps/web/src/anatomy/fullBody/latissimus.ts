@@ -229,6 +229,7 @@ function shape(mesh:Mesh,arm?:PullArm,strip?:Vector3[]) {
   redistributeFold(p.array,lift);
   p.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
+  if (mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
   mesh.geometry.computeBoundingSphere();
 }
 

@@ -145,3 +145,46 @@ it.each([['풀업',false,.42],['견갑 풀업',true,.85]] as const)('%s에서 �
     });
   }
 });
+
+it('풀업의 등판 양쪽은 몸통 기준으로 짧아지고 복귀하며 기존 형상과 전환해도 힘줄이 유지된다',()=>{
+  const model=new Group();
+  pullUp.addSurfaces!(model);
+  const lats=model.children as Mesh[];
+  const rig=pullUp.bind(lats);
+  const materials=lats.map(m=>pullUp.muscleMaterial!(m));
+  const originalFields=lats.map(m=>m.geometry.getAttribute('fibre'));
+  const {count,junction}=latLayout;
+  const sample=(phase:number,original=false)=>{
+    rig.apply(phase,false,original);
+    return lats.map(m=>m.geometry.attributes.position.array.slice());
+  };
+  const start=sample(0);
+  const fan=lats.map(m=>m.geometry.getAttribute('fibre'));
+  const mid=sample(.25);
+  const top=sample(.5);
+  const old=sample(.5,true);
+  lats.forEach((m,i)=>expect(m.geometry.getAttribute('fibre')).toBe(originalFields[i]));
+  const down=sample(.75);
+  const end=sample(1);
+  for (let i=0;i<2;i++) {
+    const flank=(14*count+count/2)*3;
+    const y=flank+1;
+    expect(start[i][y]-mid[i][y]).toBeGreaterThan(.005);
+    expect(mid[i][y]-top[i][y]).toBeGreaterThan(.005);
+    // Check the reference silhouette in metres, not just a nonzero delta.
+    expect(Math.abs(start[i][flank])).toBeCloseTo(.14134,3);
+    expect(Math.abs(top[i][flank])).toBeCloseTo(.14891,3);
+    const rim=Array.from({length:17},(_,r)=>start[i][(20+r)*count*3+1]);
+    expect(Math.max(...rim)-rim[16]).toBeLessThan(.006);
+    expect(lats[i].geometry.getAttribute('fibre')).toBe(fan[i]);
+    expect(fan[i]).not.toBe(originalFields[i]);
+    expect(fan[i].getZ(0)).toBeGreaterThan(.9);
+    expect(fan[i].getZ(14*count+8)).toBeLessThan(.05);
+    expect(top[i].slice(junction*count*3)).toEqual(old[i].slice(junction*count*3));
+    expect(top[i].slice(0,count*3)).toEqual(start[i].slice(0,count*3));
+    expect(down[i]).toEqual(mid[i]);
+    expect(end[i]).toEqual(start[i]);
+    materials[i].dispose();
+  }
+  rig.dispose?.();
+});

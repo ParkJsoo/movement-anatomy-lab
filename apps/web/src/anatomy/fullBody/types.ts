@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { Group, Mesh, Object3D, Quaternion, Vector3 } from 'three';
+import type { Group, Mesh, OrthographicCamera, Scene, ShaderMaterial, WebGLRenderer, Object3D, Quaternion, Vector3 } from 'three';
 import type { Focus, Surface } from '../atlas';
 import type { BodyAreaId } from '../bodyAreas';
 
@@ -55,12 +55,14 @@ export interface ControlledRig extends BaseRig {
 
 type Playback = {
   durationMs:number;
+  muscleMaterial?:(mesh:Mesh)=>ShaderMaterial;
   muscleFit?:{id:string;phase:number};
   cue?:{label:string;phase:number};
   info:readonly string[];
 };
 
 export type MotionDefinition = Playback & {
+  lighting?:(renderer:WebGLRenderer,camera:OrthographicCamera)=>((world:Scene)=>void) & {dispose:()=>void};
   // A paired exercise shares this rig, camera and normalized cycle.
   comparison?:Playback & {id:string;control:MotionControl};
   // Optional motion-specific surfaces join picking and disposal with the atlas.

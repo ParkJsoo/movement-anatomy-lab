@@ -5,7 +5,7 @@ import * as T from 'three';
 export function tissue() {
   return new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{accent:{value:0}},
+    uniforms:{accent:{value:0},alpha:{value:1}},
     vertexShader:`
       attribute vec3 fibre;
       varying vec3 paint, n;
@@ -16,7 +16,7 @@ export function tissue() {
       }`,
     fragmentShader:`
       varying vec3 paint,n;
-      uniform float accent;
+      uniform float accent,alpha;
       float hash(vec2 p){
         vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
         a+=dot(a,a.yzx+33.33);
@@ -61,7 +61,8 @@ export function tissue() {
         vec3 col=base*(vec3(.22,.14,.17)+light*vec3(1.23,1.26,1.25));
         col*=max(.33,1.+1.13*weave+.23*fleck(f/vec2(21.,75.)));
         col+=vec3(1.,.77,.64)*glow*(.145+.21*weave)+vec3(.35,.30,.27)*side+vec3(.14,.16,.18)*edge;
-        gl_FragColor=vec4(col,1.);
+        gl_FragColor=vec4(col,alpha);
+        #include <colorspace_fragment>
       }`,
   });
 }
@@ -111,7 +112,7 @@ export function lighting(renderer:T.WebGLRenderer,camera:T.OrthographicCamera) {
   quad.frustumCulled=false;
   screen.add(quad);
   const size=new T.Vector2();
-  return (scene:T.Scene,focus:boolean)=>{
+  const render=(scene:T.Scene,focus=false)=>{
     renderer.getDrawingBufferSize(size);
     target.setSize(size.x,size.y);
     post.uniforms.mm.value.set(camera.right-camera.left,camera.top-camera.bottom).divideScalar(camera.zoom);
@@ -121,4 +122,9 @@ export function lighting(renderer:T.WebGLRenderer,camera:T.OrthographicCamera) {
     renderer.setRenderTarget(null);
     renderer.render(screen,flat);
   };
+  return Object.assign(render,{dispose(){
+    target.dispose();
+    post.dispose();
+    quad.geometry.dispose();
+  }});
 }

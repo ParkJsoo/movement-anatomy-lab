@@ -1,6 +1,8 @@
 import { MathUtils, type Mesh } from 'three';
 import { cycle } from '../fullBody/cycle';
-import { latLayout } from '../fullBody/latissimus';
+import { bindSheet, loft } from '../fullBody/backSheet';
+import { pullArms } from '../fullBody/pullArms';
+import { bindLats, latLayout } from '../fullBody/latissimus';
 
 const smooth=MathUtils.smoothstep;
 const {count,fold,junction}=latLayout;
@@ -68,7 +70,6 @@ function shapeLat(mesh:Mesh,phase:number,straight:boolean) {
       }
     }
   }
-  refresh(mesh);
 }
 
 function refresh(mesh:Mesh) {
@@ -139,12 +140,40 @@ function deltoid(mesh:Mesh) {
   };
 }
 
+// Prepare the socket once at full hang, regardless of the first frame
+// requested by the player. Never use a previously displayed pose as rest.
+export function bindBackShape(meshes:Mesh[]) {
+  const lats=meshes.filter(m=>m.name.startsWith('latissimus-'));
+  const sheets=lats.map(mesh=>{
+    const copy=mesh.clone();
+    copy.geometry=mesh.geometry.clone();
+    bindLats([copy])(pullArms(0));
+    shapeLat(copy,0,false);
+    const rest=loft(copy.geometry.attributes.position.array as Float32Array,mesh.userData.side==='left'?1:-1);
+    copy.geometry.dispose();
+    return bindSheet(mesh,rest);
+  });
+  const blades=meshes.filter(m=>m.userData.label==='등세모근 아래부분').map(spine);
+  return (phase:number,enabled:boolean)=>{
+    const depth=enabled ? cycle(phase) : undefined;
+    for (const [i,mesh] of lats.entries()) {
+      if (enabled) shapeLat(mesh,phase,false);
+      sheets[i](depth);
+      if (enabled) refresh(mesh);
+    }
+    if (enabled) for (const update of blades) update();
+  };
+}
+
 export function bindStudyShape(meshes:Mesh[]) {
   const lats=meshes.filter(m=>m.name.startsWith('latissimus-'));
   const blades=meshes.filter(m=>m.userData.label==='등세모근 아래부분').map(spine);
   const shoulders=meshes.filter(m=>/^어깨세모근 (가시|봉우리)부분$/.test(m.userData.label)).map(deltoid);
   return (phase:number,straight:boolean)=>{
-    for (const lat of lats) shapeLat(lat,phase,straight);
+    for (const lat of lats) {
+      shapeLat(lat,phase,straight);
+      refresh(lat);
+    }
     for (const update of blades) update();
     for (const update of shoulders) update();
   };

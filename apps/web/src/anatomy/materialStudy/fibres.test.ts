@@ -2,7 +2,7 @@ import { DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } fro
 import { expect, it } from 'vitest';
 import pull from '../fullBody/pullUp';
 import { atlasMeshes } from '../fullBody/rigChecks';
-import { fibreField } from './fibres';
+
 
 it('두 동작의 변형 표면에 같은 결 좌표가 유지되고 근사 밝기는 범위 안에 있다',async()=>{
   const model=new Group();
@@ -11,8 +11,10 @@ it('두 동작의 변형 표면에 같은 결 좌표가 유지되고 근사 밝�
   const meshes=model.children as Mesh[];
   const rig=pull.bind(meshes);
   const fields=meshes.filter(m=>m.userData.layer==='muscle').map(mesh=>{
-    const paint=fibreField(mesh);
-    mesh.geometry.setAttribute('fibre',paint);
+    const material=pull.muscleMaterial!(mesh);
+    const paint=mesh.geometry.attributes.fibre;
+    expect(paint.count).toBe(mesh.geometry.attributes.position.count);
+    material.dispose();
     expect(paint.array.every((v,i)=>Number.isFinite(v) && (i%3!==2 || (v>=0 && v<=1))),mesh.name).toBe(true);
     return {mesh,paint};
   });

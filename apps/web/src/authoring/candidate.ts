@@ -19,7 +19,7 @@ function triple(v:unknown):v is number[] {
 // digests of the checked GLBs, independently of the candidate file.
 export function candidateRig(exercise:Exercise,atlas:Mesh[],models:Record<string,string>,json:string) {
   const data:Candidate=JSON.parse(json);
-  check(data && data.format==='arm-fit-v1' && data.exercise===exercise && data.reviewRequired===true);
+  check(data && (data.format==='arm-fit-v1'||data.format==='arm-fit-v2') && data.exercise===exercise && data.reviewRequired===true);
   check(data.offsetUnit==='mm' && JSON.stringify(data.order)==='["start","end","middle"]');
   check(Number.isFinite(data.validationPeak) && data.validationPeak>=0 && data.validationPeak<limits.volume);
   for (const key of ['anatomy/body.glb','anatomy/body-extra.glb']) {
@@ -44,10 +44,27 @@ export function candidateRig(exercise:Exercise,atlas:Mesh[],models:Record<string
     const vertex=p.vertex;
     check(vertex===undefined || (Number.isInteger(vertex) && vertex>=0 && vertex<mesh.geometry.attributes.position.count));
     check([p.narrow,p.compact,p.crest].every(v=>v===undefined || typeof v==='boolean'));
+    if (p.radiusMm!==undefined) {
+      check(data.format==='arm-fit-v2' && (p.radiusMm===3 || p.radiusMm===6));
+      check(vertex!==undefined && p.crest && p.start===p.end && p.offsetMm<=.5);
+    }
     check([p.start,p.end,p.offsetMm].every(Number.isFinite) && p.start>=0 && p.end<=1 && p.start<=p.end);
     check(triple(p.direction) && Math.abs(Math.hypot(...p.direction)-1)<1e-6);
     check(p.offsetMm>0 && fits(p,prior));
     prior.push(p);
+  }
+  const shaped=prior.filter(p=>p.radiusMm!==undefined);
+  check((data.format==='arm-fit-v2')===(shaped.length>0));
+  // Only whole groups can be replayed. The shared surface comes first.
+  check(shaped.length%3===0 && prior.slice(prior.length-shaped.length).every(p=>p.radiusMm!==undefined));
+  const sides=new Set<string>();
+  for (let i=0;i<shaped.length;i+=3) {
+    const group=shaped.slice(i,i+3),[hub,a,b]=group;
+    const side=meshes.get(hub.id)!.userData.side;
+    check(!sides.has(side) && new Set(group.map(p=>p.id)).size===3);
+    check(group.every(p=>p.start===hub.start && meshes.get(p.id)!.userData.side===side));
+    check(a.other===hub.id && b.other===hub.id && (hub.other===a.id || hub.other===b.id));
+    sides.add(side);
   }
   return rig(exercise,atlas,data.radii,prior);
 }

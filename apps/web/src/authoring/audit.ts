@@ -21,9 +21,8 @@ export function include(mesh:Mesh) {
     || (layer==='bone' && ['어깨뼈','빗장뼈','위팔뼈','노뼈','자뼈','복장뼈몸통','다섯째 손허리뼈'].includes(label));
 }
 
-export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[],
+export function inspector(exercise:Exercise,atlas:Mesh[],radii:Radii|undefined,patches:Patch[],
   options?:{base:Trace[];extra:Patch[]}|{grid:number[];ids:Set<string>}) {
-  const trial=options && 'base' in options ? options : undefined;
   const subset=options && 'grid' in options ? options : undefined;
   const model = rig(exercise,atlas,radii,patches);
   const surfaces = model.meshes.map(surface);
@@ -61,6 +60,14 @@ export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patc
       },other);
     }
   }
+  return {model,surfaces,checks,unavailable};
+}
+
+export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[],
+  options?:{base:Trace[];extra:Patch[]}|{grid:number[];ids:Set<string>}) {
+  const trial=options && 'base' in options ? options : undefined;
+  const subset=options && 'grid' in options ? options : undefined;
+  const {model,surfaces,checks,unavailable}=inspector(exercise,atlas,radii,patches,options);
   // Reuse the exact previous readings outside the patches' support.
   // Each strain check is paired with a stretch check on the same mesh.
   for (const [index,depth] of (subset?.grid??depths).entries()) {

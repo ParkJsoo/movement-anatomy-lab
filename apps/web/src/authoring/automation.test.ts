@@ -5,9 +5,10 @@ import { phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, include, limits, summary, type Reading } from './audit';
 import { candidateRig } from './candidate';
 import { delivery, queueFor } from './delivery';
-import { type Patch } from './patch';
+import { influence, type Patch } from './patch';
 import { polish } from './polish';
 import { bisect, relieve, unsafe } from './residual';
+import { clusters, conflict, foldTransitions, merit, reshape, shapeGrid } from './shape';
 import { validationDepths } from './resolve';
 import { exercises, rig } from './rig';
 
@@ -59,14 +60,14 @@ const hit=(mm:number):Reading=>({value:3,pen:{mm,reverse:false,face:0,vertex:1,i
 const makeReport=()=>{
   const before=depths.map(()=>({value:0}));
   const after=depths.map((_,i)=>i===8?hit(3):i===1?hit(7):{value:0});
-  const shared={before,after:before,raw:before,local:before,balanced:before};
+  const shared={before,prior:undefined,after:before,raw:before,local:before,balanced:before};
   const report:Parameters<typeof delivery>[0]={
     exercise:'pull-up',radii,rawRadii:radii,patches:extra,localPatches:[],balancedPatches:[],intervalPatches:[],
     structures:{a:{side:'left',label:'A'},b:{side:'left',label:'B'},c:{side:'left',label:'C'}},
     traces:[{...shared,id:'a',kind:'volume'},{...shared,id:'b',kind:'volume'},
       {...shared,id:'a',kind:'muscle',other:'c',before:after,after}],
     pairs:[],reverted:[],rejected:[],unavailable:['b'],steps:[],stops:[],groups:[],skipped:[],
-    curves:[],fineGrid:[],neighbourGrid:[],residual:[],
+    curves:[],fineGrid:[],neighbourGrid:[],residual:[],shapes:[],skippedShapes:[],
   };
   return report;
 };
@@ -153,3 +154,78 @@ it('keeps fixed neighbours in the review queue and distinguishes failed attempts
   expect(quiet.residual).toEqual([]);
   expect(quiet.patches).toBe(r.patches);
 });
+
+it('selects two stable contacts with a shared surface on the same side',()=>{
+  const r=makeReport();
+  const [a,b,ac]=r.traces;
+  const samples=depths.map((_,i)=>{
+    const mm=i===20?9:5;
+    return {value:3,pen:{...hit(mm).pen!,insideMm:[0,0,0],nearestMm:[mm,0,0]}};
+  });
+  const ab={...ac,other:'b',after:samples};
+  r.traces=[a,b,ab,{...ac,after:samples}];
+  expect(clusters(r,'left')).toEqual([]);
+  r.traces.push({...a,id:'c'});
+  expect(clusters(r,'left')).toMatchObject([{hub:'a',leaves:['b','c'],index:20}]);
+  expect(clusters(r,'right')).toEqual([]);
+  samples[21].pen.nearestMm=[-5,0,0];
+  expect(clusters(r,'left')[0].index).not.toBe(20);
+  samples.forEach((s,i)=>{s.pen.vertex=i;});
+  expect(clusters(r,'left')).toEqual([]);
+  expect(reshape(r,[]).shapes).toEqual([]);
+});
+
+it('covers transient self-crossings between fine samples without training on the volume holdout',()=>{
+  expect(shapeGrid).toContain(689/1024);
+  expect(shapeGrid.filter(d=>validationDepths.includes(d))).toEqual([]);
+  expect(shapeGrid).toContain(1377/2048);
+  expect(shapeGrid).toHaveLength(1985);
+  const left=1377/2048,right=689/1024;
+  const probes=foldTransitions([right,left,1],[71,68,71]);
+  expect(probes).toEqual([5509/8192,2755/4096,5511/8192]);
+  expect(foldTransitions([10/1024,12/1024],[68,71])).not.toContain(11/1024);
+  expect(conflict({kind:'fold'},{value:68},{value:71})).toBe('faces');
+});
+
+it('requires both contacts to improve and rejects a worse individual neighbour',()=>{
+  expect(merit(.049,2)).toBe(0);
+  expect(merit(.3,.3)).toBeGreaterThan(merit(.5,.1));
+  const c={kind:'muscle' as const};
+  expect(conflict(c,hit(2),hit(1.9))).toBeUndefined();
+  expect(conflict(c,hit(2),hit(2.01))).toBe('deeper');
+  expect(conflict(c,hit(2),{value:1})).toBe('unsampled');
+  expect(conflict(c,hit(2),{...hit(1),value:4})).toBe('faces');
+  expect(conflict({kind:'volume'},{value:.04},{value:.05})).toBe('flag');
+  expect(()=>conflict(c,{value:NaN},hit(1))).toThrow('Non-finite');
+});
+
+it('replays complete linked shapes only, with a smooth taper and versioned radius',async()=>{
+  const r=makeReport(),atlas=(await atlasMeshes()).filter(include);
+  const center={...primary,radiusMm:3};
+  const a={...center,id:primary.other,other:primary.id,vertex:257,radiusMm:6};
+  const b={...center,id:'FJ1447',other:primary.id,vertex:220};
+  r.patches=[center,a,b];
+  const {candidate}=delivery(r,models,summary(r),validation);
+  expect(candidate?.format).toBe('arm-fit-v2');
+  const open=(patches:Patch[],format='arm-fit-v2')=>candidateRig(r.exercise,atlas,models,JSON.stringify({...candidate,patches,format}));
+  expect(()=>open([center,a,b],'arm-fit-v1')).toThrow();
+  for (const list of [[],[center,a],[center,a,a],[center,a,{...b,id:b.id+'M'}],
+    [center,a,{...b,radiusMm:12}],[center,a,{...b,start:.5,end:.5}],[center,a,{...b,other:a.id}]])
+    expect(()=>open(list)).toThrow();
+  expect(influence(center,.01)).toBeCloseTo(.5);
+  expect(influence(center,.02)).toBe(0);
+  const model=open(r.patches),ref=rig(r.exercise,atlas,radii);
+  for (const d of [0,.01,.1,0]) {
+    ref.apply(phaseAt(d,0));
+    model.apply(phaseAt(d,0));
+    for (const p of r.patches) {
+      const get=(m:typeof model)=>m.parts.find(t=>t.name===p.id)!.geometry.attributes.position.array;
+      const orig=get(ref),next=get(model);
+      const i=p.vertex!*3;
+      const delta=Math.hypot(next[i]-orig[i],next[i+1]-orig[i+1],next[i+2]-orig[i+2]);
+      expect(delta*1000).toBeCloseTo(p.offsetMm*influence(p,d),3);
+    }
+  }
+  model.dispose();
+  ref.dispose();
+},20000);

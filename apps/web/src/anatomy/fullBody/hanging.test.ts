@@ -2,6 +2,7 @@ import { Group, Mesh, Triangle, OrthographicCamera, Scene, Vector3 } from 'three
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { expect, it } from 'vitest';
 import { addLats, bindLats, latLayout } from './latissimus';
+import { cycle } from './cycle';
 import { pullArms } from './pullArms';
 import { center } from './barGrip';
 import { atlasMeshes, measureShape } from './rigChecks';
@@ -146,58 +147,41 @@ it.each([['풀업',false,.42],['견갑 풀업',true,.85]] as const)('%s에서 �
   }
 });
 
-it('풀업의 등판 양쪽은 몸통 기준으로 짧아지고 복귀하며 기존 형상과 전환해도 힘줄이 유지된다',()=>{
-  const model=new Group();
-  pullUp.addSurfaces!(model);
-  const lats=model.children as Mesh[];
+it('두 풀업을 오가거나 팔 보정을 전환해도 전신 모형의 광배근과 힘줄을 유지한다',()=>{
+  const model=new Group(), reference=new Group();
+  addLats(model);
+  addLats(reference);
+  const lats=model.children as Mesh[], expected=reference.children as Mesh[];
+  const update=bindLats(expected);
   const rig=pullUp.bind(lats);
-  const materials=lats.map(m=>pullUp.muscleMaterial!(m));
-  const originalFields=lats.map(m=>m.geometry.getAttribute('fibre'));
-  const {count,junction}=latLayout;
-  const sample=(phase:number,original=false)=>{
-    rig.apply(phase,false,original);
-    return lats.map(m=>m.geometry.attributes.position.array.slice());
-  };
-  const start=sample(0);
-  const fan=lats.map(m=>m.geometry.getAttribute('fibre'));
-  const mid=sample(.25);
-  const top=sample(.5);
-  const old=sample(.5,true);
-  lats.forEach((m,i)=>expect(m.geometry.getAttribute('fibre')).toBe(originalFields[i]));
-  const down=sample(.75);
-  const end=sample(1);
-  for (let i=0;i<2;i++) {
-    const flank=(14*count+count/2)*3;
-    const y=flank+1;
-    expect(start[i][y]-mid[i][y]).toBeGreaterThan(.005);
-    expect(mid[i][y]-top[i][y]).toBeGreaterThan(.005);
-    // Check the reference silhouette in metres, not just a nonzero delta.
-    expect(Math.abs(start[i][flank])).toBeCloseTo(.14134,3);
-    expect(Math.abs(top[i][flank])).toBeCloseTo(.14891,3);
-    const rim=Array.from({length:17},(_,r)=>start[i][(20+r)*count*3+1]);
-    expect(Math.max(...rim)-rim[16]).toBeLessThan(.006);
-    expect(lats[i].geometry.getAttribute('fibre')).toBe(fan[i]);
-    expect(fan[i]).not.toBe(originalFields[i]);
-    expect(fan[i].getZ(0)).toBeGreaterThan(.9);
-    expect(fan[i].getZ(14*count+8)).toBeLessThan(.05);
-    expect(top[i].slice(junction*count*3)).toEqual(old[i].slice(junction*count*3));
-    expect(top[i].slice(0,count*3)).toEqual(start[i].slice(0,count*3));
-    expect(down[i]).toEqual(mid[i]);
-    expect(end[i]).toEqual(start[i]);
-    materials[i].dispose();
+  for (const alternate of [false,true,false]) for (const phase of [0,.25,.5,.75,1]) {
+    update(pullArms(cycle(phase),alternate));
+    for (const original of [false,true]) {
+      rig.apply(phase,alternate,original);
+      lats.forEach(({geometry},i)=>{
+        expect(geometry.hasAttribute('fibre')).toBe(false);
+        for (const key of ['position','color']) {
+          const values=expected[i].geometry.getAttribute(key).array;
+          expect(geometry.getAttribute(key).array.every((v,j)=>v===values[j])).toBe(true);
+        }
+      });
+    }
   }
   rig.dispose?.();
 });
 
-it('풀업 시점은 광배근의 전체 움직임을 담고 철봉과 양쪽 그립의 화면 위치를 고정한다',()=>{
+it('풀업 시점은 광배근의 전체 움직임을 담고 철봉과 양쪽 그립의 화면 위치를 고정한다',async()=>{
   const model=new Group(),scene=new Scene();
   scene.add(model);
   model.scale.setScalar(1000);
   pullUp.addSurfaces!(model);
   const camera=new OrthographicCamera(-1,1,1,-1,1,9000);
   const controls=new OrbitControls(camera,document.createElement('canvas'));
-  const meshes=model.children as Mesh[];
-  const stage=motionStage(pullUp,scene,model,meshes,camera,controls);
+  const lats=[...model.children] as Mesh[];
+  const hands=(await atlasMeshes()).filter(m=>m.userData.label==='손배뼈');
+  expect(hands).toHaveLength(2);
+  model.add(...hands);
+  const stage=motionStage(pullUp,scene,model,[...lats,...hands],camera,controls);
   const bar=scene.children.find(m=>m!==model)!;
   const update=(phase:number,original=false)=>{
     stage.update({definition:pullUp,phase,original,label:'풀업',follow:null,solo:false,
@@ -224,14 +208,19 @@ it('풀업 시점은 광배근의 전체 움직임을 담고 철봉과 양쪽 �
       expect(point.y).toBeLessThan(.9);
     }
     const start=model.position.clone().project(camera);
-    for (const phase of [.25,.5,.75,1]) {
+    for (const phase of [0,.25,.5,.75,1]) {
       update(phase);
       expect(bar.visible).toBe(true);
       projectBar().forEach((p,i)=>expect(p.distanceTo(fixed[i])).toBeLessThan(1e-6));
+      for (const hand of hands) {
+        const sign=hand.userData.side==='left'?1:-1;
+        const grip=hand.localToWorld(atSide(center,sign)).project(camera);
+        expect(grip.distanceTo(fixed[sign===1?2:1])).toBeLessThan(1e-6);
+      }
       const rise=model.position.clone().project(camera).y-start.y;
       if (phase===.5) expect(rise).toBeGreaterThan(.65);
       if (phase===1) expect(rise).toBeCloseTo(0);
-      for (const mesh of meshes) {
+      for (const mesh of lats) {
         const p=mesh.geometry.attributes.position;
         let extent=0;
         for (let i=0;i<latLayout.fold*latLayout.count;i++) {

@@ -178,9 +178,9 @@ it('다중 선택은 포함과 제외에 같은 구조 ID를 쓰고 모두 표�
   expect(frame).toHaveTextContent('0.3');
 });
 
-it('풀업의 변화 확대에서 구조 추적을 시작하면 첫 프레임에 확대 구도를 해제하고 재생 중에는 유지한다',()=>{
+it('풀업의 변화 확대는 보정하는 근육과 자세를 따라가고 등 확대에서 추적을 끝낸다',()=>{
   const pull:MotionDefinition = {
-    ...definition, muscleFit:{id:'left',phase:.25},
+    ...definition, muscleFit:{id:'left',phase:.36},
     backFocus:view=>({view,center:[0,1400,0],span:1100}),
   };
   const {container}=render(<FullBodyPlayer motion={{...entry,id:'pull-up',label:'풀업'}} definition={pull}/>);
@@ -189,10 +189,16 @@ it('풀업의 변화 확대에서 구조 추적을 시작하면 첫 프레임에
   expect(frame).toHaveAttribute('data-view','bar');
   fireEvent.click(screen.getByText('형태 비교'));
   fireEvent.click(screen.getByText('변화 확대'));
-  expect(frame).toHaveAttribute('data-view','detail');
+  expect(frame).toHaveAttribute('data-follow','left');
+  expect(frame).toHaveTextContent('0.36');
+  fireEvent.click(screen.getByText('보정 전'));
+  expect(frame).toHaveAttribute('data-follow','left');
+  expect(frame).toHaveTextContent('0.36');
+  fireEvent.click(screen.getByText('등 확대'));
+  expect(frame).toHaveAttribute('data-view','back');
+  expect(frame).not.toHaveAttribute('data-follow');
   fireEvent.click(screen.getByText('pick bone'));
   fireEvent.click(screen.getByText('선택만 보기'));
-  expect(frame).toHaveAttribute('data-view','back');
   expect(frame).toHaveAttribute('data-follow','bone');
   fireEvent.click(screen.getByLabelText('재생'));
   expect(frame).toHaveAttribute('data-view','back');

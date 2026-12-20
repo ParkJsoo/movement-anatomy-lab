@@ -125,7 +125,7 @@ export function AtlasView(props: Props) {
       }
       if (!signal.aborted) setIncomplete(!complete);
       latest.current.motion?.definition.addSurfaces?.(data.scene);
-      const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial|THREE.ShaderMaterial>[] = [];
+      const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
       data.scene.traverse(item => { if (item instanceof THREE.Mesh) meshes.push(item); });
       const release = () => meshes.forEach(item => { item.geometry.dispose(); item.material.dispose(); });
       if (signal.aborted) { release(); return; }
@@ -164,17 +164,6 @@ export function AtlasView(props: Props) {
       world.add(data.scene, light, rim, new THREE.HemisphereLight(0xffffff,0x777e80,1.65));
       const stage = latest.current.motion ? motionStage(latest.current.motion.definition,world,data.scene,meshes,camera,controls) : null;
       if (stage) cleanup.push(stage.dispose);
-      // Fibre coordinates live on the neutral atlas, after the rig replaces any surfaces but before the first pose.
-      const definition = latest.current.motion?.definition;
-      const lightPass = definition?.lighting?.(renderer,camera);
-      if (lightPass) cleanup.push(lightPass.dispose);
-      const paintMuscle = definition?.muscleMaterial ?? definition?.comparison?.muscleMaterial;
-      const materials = meshes.map(mesh=>{
-        const base = mesh.material;
-        const detail = mesh.userData.layer==='muscle' ? paintMuscle?.(mesh) : undefined;
-        if (detail) cleanup.push(()=>{mesh.material=base; detail.dispose();});
-        return {base,detail};
-      });
       const pins = [meshPin(container), meshPin(container)];
       cleanup.push(() => pins.forEach(pin => pin.dispose()));
       let anchorPoint: ReturnType<typeof changePoint> | undefined;
@@ -187,14 +176,7 @@ export function AtlasView(props: Props) {
         if (guide) guide.update(amount);
         if (topic?.id === 'slap') liftAnchor(amount);
         if (topic?.id === 'mallet') positionTip(fingertip,amount);
-        const active = latest.current.motion?.alternate ? definition?.comparison : definition;
-        if (lightPass && active?.muscleMaterial) {
-          renderer.setClearColor(0x101a23);
-          lightPass(world);
-        } else {
-          renderer.setClearColor(0xedf1ed);
-          renderer.render(world, camera);
-        }
+        renderer.render(world, camera);
         const pin = pins[side === 'right' ? 1 : 0];
         if (topic && guide && anchorPoint && latest.current.labels && stages(latest.current.frame ?? 0).zoom === 1) {
           const point = anchorPoint();
@@ -258,11 +240,6 @@ export function AtlasView(props: Props) {
         camera.right = height * w / h / 2; camera.left = -camera.right;
         camera.top = height / 2; camera.bottom = -camera.top;
         camera.updateProjectionMatrix();
-        if (lightPass) {
-          // Bound the multisampled colour and depth targets on high-DPI displays.
-          const ratio = Math.min(2,window.devicePixelRatio,Math.sqrt(3_000_000/(w*h)));
-          if (ratio!==renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
-        }
         renderer.getSize(viewport);
         if (viewport.x !== container.clientWidth || viewport.y !== h) renderer.setSize(container.clientWidth,h);
         render();
@@ -369,8 +346,6 @@ export function AtlasView(props: Props) {
             }
           }
         }
-        const motionFrame = latest.current.motion;
-        const activeMotion = motionFrame?.alternate ? definition?.comparison : definition;
         meshes.forEach((mesh, i) => {
           const item = items[i];
           const hide = topic?.hide?.includes(item.id);
@@ -382,15 +357,8 @@ export function AtlasView(props: Props) {
           const opacity = motion && item.layer==='muscle' ? motion.opacity : 1;
           const faded = !topic && latest.current.display?.faded.includes(item.id);
           const alpha = motion ? Math.min(opacity,motion.reveal ? .12 : 1) : .25;
-          const {base,detail} = materials[i];
-          mesh.material = activeMotion?.muscleMaterial && detail ? detail : base;
           setOpacity(mesh.material, faded ? alpha : 1-zoom*fade);
           const highlighted = selected ? item.id===selected : motion?.highlighted?.includes(item.id);
-          if (mesh.material instanceof THREE.ShaderMaterial) {
-            mesh.material.uniforms.alpha.value = mesh.material.opacity;
-            mesh.material.uniforms.accent.value = highlighted ? 1 : 0;
-            return;
-          }
           // The added latissimus carries its own belly-to-tendon gradient.
           if (mesh.material.vertexColors) {
             if (highlighted) mesh.material.color.setRGB(.03,1.9,2.1);

@@ -91,12 +91,6 @@ function Session({motion,definition}:Props) {
   const [explored,setExplored] = useState(false);
   const [chosen,setChosen] = useState<string|null>(null);
   const [follow,setFollow] = useState<string|null>(null);
-  // The comparison crop only fits its paused sample. Leave it once, before
-  // drawing the next pose, so the camera never follows the bar during playback.
-  if (focus.view==='detail' && definition.backFocus &&
-      (follow || !pull || !compare || player.playing || player.phase!==.25)) {
-    setFocus(definition.backFocus('back'));
-  }
   const [opacity,setOpacity] = useState(1);
   const [reveal,setReveal] = useState(false);
   const [solo,setSolo] = useState(false);
@@ -355,15 +349,7 @@ function Session({motion,definition}:Props) {
         <span>근육 형태</span>
         <button aria-pressed={original} onClick={()=>compareFit(true)}>보정 전</button>
         <button aria-pressed={!original} onClick={()=>compareFit(false)}>보정 후</button>
-        {(pull || example) && <button className="fb-example" aria-pressed={pull ? view==='detail' : undefined} onClick={()=>{
-          if (pull) {
-            setLayers(1);
-            setChosen(null);
-            frameBack('detail');
-            player.seek(.25);
-            return;
-          }
-          if (!example) return;
+        {example && <button className="fb-example" onClick={()=>{
           pick(example,true);
           // Resize the camera for the selection bar before framing the muscle.
           setFocus(initialFocus());
@@ -416,7 +402,7 @@ function Session({motion,definition}:Props) {
         <h3>조작 방법</h3>
         {pull && <p>철봉 고정, 등 확대, 사선, 전신에서는 재생 중 카메라가 고정됩니다. 전신을 누르면 골반 고리가 나타납니다. 재생 막대 아래에서 자세를 누르면 그 순간에 멈춥니다.</p>}
         <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
-        {muscleFit && <p>가슴·어깨·팔의 21개 부위에 운동별 두께와 국소 형태 보정을 적용했습니다. {pull?'형태 비교에서 변화 확대를 누르면 상승 중간의 양쪽 등을 보여 줍니다.':'변화 확대를 누르면 예시 근육과 자세로 이동합니다.'} 보정 전후를 전환하면 같은 자세에서 멈춥니다. 두께 변화는 근활성도를 나타내지 않습니다.</p>}
+        {muscleFit && <p>가슴·어깨·팔의 21개 부위에 운동별 두께와 국소 형태 보정을 적용했습니다. 변화 확대를 누르면 예시 근육과 자세로 이동합니다. 보정 전후를 전환하면 같은 자세에서 멈춥니다. 두께 변화는 근활성도를 나타내지 않습니다.</p>}
         {active.info.map(text=><p key={text}>{text}</p>)}
         {fallback}
         <h3>표현 범위와 출처</h3>

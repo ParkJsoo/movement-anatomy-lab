@@ -21,7 +21,7 @@ The app includes **seven full-body exercises**. Alongside the four shown above a
 
 Pull-ups, bench presses and scapular pull-ups use fitted muscle shapes for 21 regions of the chest, shoulders and arms. For pull-ups, open **형태 비교** (shape comparison) first. Choose **변화 확대** to focus on the example region, then compare **보정 전** (original) and **보정 후** (fitted) at the same pose. Some surfaces may still overlap. Thickness changes do not measure muscle activation.
 
-Pull-ups open in **철봉 고정** (fixed bar). The camera stays still as the body rises and returns to the hang. Tap a phase to pause, then choose **등 확대** (back close-up) or **사선** (oblique) to inspect the lats and armpits. Use **형태 비교 → 변화 확대** to examine the illustrated fibre directions halfway up. The strokes are approximate. **전신** (full body) shows the feet and lets you drag the pelvis to adjust height.
+Pull-ups open in **철봉 고정** (fixed bar). The camera stays still as the body rises and returns to the hang. Tap a phase to pause, then choose **등 확대** (back close-up) or **사선** (oblique) to inspect the lats and armpits. Use **형태 비교 → 변화 확대** to follow the long head of the right biceps and compare its original and fitted shapes. **전신** (full body) shows the feet and lets you drag the pelvis to adjust height.
 
 ## Following the kneecap through a squat
 

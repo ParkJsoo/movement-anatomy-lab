@@ -155,6 +155,7 @@ export function optimize(report:Balanced,atlas:Mesh[]) {
   const curves:{id:string;other:string;balanced:Reading[];after:Reading[]}[]=[];
   const ids=new Set(report.traces.filter(t=>t.kind==='volume').map(t=>t.id));
   const steps:{id:string;other:string;patch:Patch;beforeMm:number;afterMm:number}[]=[];
+  const stops:{id:string;other:string;reason:string;attempts:number}[]=[];
   let current=report;
   for (const side of sides) {
     const target=current.traces.filter(t=>t.kind==='muscle' && ids.has(t.other!) &&
@@ -166,18 +167,26 @@ export function optimize(report:Balanced,atlas:Mesh[]) {
     let after=balanced;
     // Recompute the worst interval after each accepted move. Before
     // committing, check every neighbour and the cumulative change too.
-    for (let pass=0;pass<3;pass++) {
+    // Every accepted step lowers the non-negative peak by at least
+    // 0.05 mm on both grids. Stop when no ranked move survives.
+    let attempts=0;
+    for (;;) {
       const t=current.traces[j];
       const options=rank(current,atlas,t);
       let accepted=false;
+      let reason='no-candidate';
       for (const patch of options.slice(0,4)) {
+        attempts++;
         const patches=[...current.patches,patch];
         const {checks}=measure(report.exercise,atlas,current.radii,patches,{base:current.traces,extra:[patch]});
+        reason='audit';
         if (checks.some((c,i)=>regression(current.traces[i],c.values)||regression(report.traces[i],c.values))) continue;
         const next=checks[j].values;
         if (!improves(t,next)) continue;
+        reason='peak';
         const fine=samplePair(current,atlas,t,patches);
         if (!improves({...t,after},fine) || regression({...t,after:balanced},fine)) continue;
+        reason='neighbour';
         if (neighbourRegression(report,atlas,patches.slice(report.patches.length)
           .filter(p=>report.structures[p.id].side===side))) continue;
         after=fine;
@@ -186,11 +195,14 @@ export function optimize(report:Balanced,atlas:Mesh[]) {
         accepted=true;
         break;
       }
-      if (!accepted) break;
+      if (!accepted) {
+        stops.push({id:t.id,other:t.other!,reason,attempts});
+        break;
+      }
     }
     curves.push({id:target.id,other:target.other!,balanced,after});
   }
-  return {...current,steps,curves,fineGrid,neighbourGrid,balancedPatches:report.patches,
+  return {...current,steps,stops,curves,fineGrid,neighbourGrid,balancedPatches:report.patches,
     traces:current.traces.map((t,i)=>({...t,balanced:report.traces[i].after}))};
 }
 export type Optimized=ReturnType<typeof optimize>;

@@ -1,3 +1,4 @@
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { gzipSync } from 'node:zlib';
 import { readFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,7 @@ const { balance, sampleDepths } = await load('src/authoring/balance');
 const { refine, validateVolume } = await load('src/authoring/resolve');
 const { training, initialGrid } = await load('src/authoring/fit');
 const { exercises, selectExercises } = await load('src/authoring/rig');
-const selected = selectExercises(process.argv.slice(2));
+const selected = selectExercises(isMainThread ? process.argv.slice(2) : [workerData]);
 const models = {}, atlas = [], reports = [];
 for (const name of ['anatomy/body.glb','anatomy/body-extra.glb']) {
   const bytes = referenceFile(join(root,'public'),name,files[name]);
@@ -23,27 +24,25 @@ for (const name of ['anatomy/body.glb','anatomy/body-extra.glb']) {
   const { scene } = await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer,'');
   scene.traverse(m=>{ if (m.isMesh && include(m)) atlas.push(m); });
 }
-const base = join(root,'../../.local');
-mkdirSync(base,{recursive:true});
-const dir = mkdtempSync(join(base,'autofit-'));
-console.log(dir);
-for (const exercise of selected) {
+
+if (!isMainThread) {
+  const [exercise]=selected;
   console.time(exercise);
   const {current,links} = exercises[exercise];
   const initial = audit(exercise,atlas);
   const rawStats = summary(initial);
-  console.log('Checking local corrections for',rawStats.newFlags.length,'new flags');
+  console.log(exercise,'Checking local corrections for',rawStats.newFlags.length,'new flags');
   const local = refine(initial,current,atlas);
-  console.log('Sampling penetration and checking neighbouring surfaces');
+  console.log(exercise,'Sampling penetration and checking neighbouring surfaces');
   sampleDepths(local,atlas);
   const balanced = balance(local,atlas);
-  console.log('Optimizing peak penetration over the movement');
+  console.log(exercise,'Optimizing peak penetration over the movement');
   const interval = optimize(balanced,atlas);
-  console.log('Checking simultaneous adjustments with neighbouring muscles');
+  console.log(exercise,'Checking simultaneous adjustments with neighbouring muscles');
   const report = coordinate(interval,atlas);
-  console.log('Accepted groups',report.groups.length,'skipped',report.skipped);
-  console.log('Accepted interval adjustments',report.steps.length);
-  console.log('Adjusted muscle pairs',report.pairs.length,'rejected',report.rejected.length);
+  console.log(exercise,'Accepted groups',report.groups.length,'skipped',report.skipped);
+  console.log(exercise,'Accepted interval adjustments',report.steps.length);
+  console.log(exercise,'Adjusted muscle pairs',report.pairs.length,'rejected',report.rejected.length);
   const stats = summary(report);
   const validation = {
     before:validateVolume(exercise,atlas),
@@ -52,33 +51,72 @@ for (const exercise of selected) {
     balanced:validateVolume(exercise,atlas,balanced.radii,balanced.patches),
     after:validateVolume(exercise,atlas,report.radii,report.patches),
   };
-  const peaks = Object.fromEntries(Object.entries(validation).map(([key,v])=>[key,v.peak]));
-  writeFileSync(join(dir,exercise+'.json'),JSON.stringify({
-    models,training,initialGrid,depths,limits,links,current,rawStats,stats,validation,...report,
-  }));
-  reports.push({...report,peaks,traces:report.traces.filter(t=>t.kind==='volume' ||
-    [...t.before,...t.raw,...t.local,...t.balanced,...t.after].some(r=>r.value>=limits[t.kind]))});
-  console.log('Maximum validation error',peaks,'new flags',stats.newFlags.length);
-  if (validation.after.peak>=limits.volume || stats.newFlags.length) process.exitCode=1;
   console.timeEnd(exercise);
+  parentPort.postMessage(JSON.stringify({training,initialGrid,depths,limits,links,current,rawStats,
+    stats,validation,...report}));
+} else {
+  await batch();
 }
 
-// Single-file offline review. Embed only the checked subset, with exact
-// Float32 positions and original vertex order. Never write into public/.
-const src = join(root,'src/authoring');
-const bundle = await build({
-  configFile:false,envDir:false,publicDir:false,logLevel:'error',
-  build:{write:false,lib:{entry:join(src,'review.ts'),formats:['iife'],name:'FitReview'}},
-});
-const [chunk] = bundle[0].output;
-const encode = array=>Buffer.from(array.buffer,array.byteOffset,array.byteLength).toString('base64');
-const data = gzipSync(JSON.stringify({
-  license:readFileSync(join(root,'node_modules/three/LICENSE'),'utf8'),
-  reports,atlas:atlas.map(({name,userData,geometry})=>({
-    name,userData,positions:encode(geometry.attributes.position.array),
-    indices:encode(Uint32Array.from(geometry.index.array)),
-  })),
-})).toString('base64');
-const html = readFileSync(join(src,'review.html'),'utf8');
-writeFileSync(join(dir,'index.html'),html.replace('<!--bundle-->',()=>
-  '<script type="application/octet-stream" id="data">'+data+'</script><script>'+chunk.code+'</script>'));
+function calculate(exercise) {
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL(import.meta.url),{workerData:exercise});
+    let result;
+    worker.once('message',data=>{result=data;});
+    worker.once('error',reject);
+    worker.once('exit',code=>{
+      if (code || !result) reject(Error('Incomplete calculation for '+exercise));
+      else resolve(result);
+    });
+  });
+}
+
+async function batch() {
+  const base = join(root,'../../.local');
+  mkdirSync(base,{recursive:true});
+  const dir = mkdtempSync(join(base,'autofit-'));
+  console.log(dir);
+  // Limit simultaneous atlas copies. Keep the user's selection order.
+  for (let i=0;i<selected.length;i+=2) {
+    const results=await Promise.all(selected.slice(i,i+2).map(calculate));
+    for (const result of results) {
+      const {training,initialGrid,depths,limits,links,current,rawStats,stats,validation,...report}=JSON.parse(result);
+      const {exercise}=report;
+      const peaks=Object.fromEntries(Object.entries(validation).map(([key,v])=>[key,v.peak]));
+      const {delivery}=await load('src/authoring/delivery');
+      const {queue,candidate}=delivery(report,models,stats,validation.after);
+      writeFileSync(join(dir,exercise+'.json'),JSON.stringify({
+        models,training,initialGrid,depths,limits,links,current,rawStats,stats,validation,...report,
+      }));
+      writeFileSync(join(dir,exercise+'.review.json'),JSON.stringify(queue,null,2));
+      if (candidate) writeFileSync(join(dir,exercise+'.candidate.json'),JSON.stringify(candidate,null,2));
+      else process.exitCode=1;
+      reports.push({...report,peaks,queue,traces:report.traces.filter(t=>t.kind==='volume' ||
+        [...t.before,...t.raw,...t.local,...t.balanced,...t.after].some(r=>r.value>=limits[t.kind]))});
+      console.log(exercise,'maximum validation error',peaks,'new flags',stats.newFlags.length);
+    }
+  }
+  await review(dir);
+}
+
+async function review(dir) {
+  // Single-file offline review. Embed only the checked subset, with exact
+  // Float32 positions and original vertex order. Never write into public/.
+  const src = join(root,'src/authoring');
+  const bundle = await build({
+    configFile:false,envDir:false,publicDir:false,logLevel:'error',
+    build:{write:false,lib:{entry:join(src,'review.ts'),formats:['iife'],name:'FitReview'}},
+  });
+  const [chunk] = bundle[0].output;
+  const encode = array=>Buffer.from(array.buffer,array.byteOffset,array.byteLength).toString('base64');
+  const data = gzipSync(JSON.stringify({
+    license:readFileSync(join(root,'node_modules/three/LICENSE'),'utf8'),
+    reports,atlas:atlas.map(({name,userData,geometry})=>({
+      name,userData,positions:encode(geometry.attributes.position.array),
+      indices:encode(Uint32Array.from(geometry.index.array)),
+    })),
+  })).toString('base64');
+  const html = readFileSync(join(src,'review.html'),'utf8');
+  writeFileSync(join(dir,'index.html'),html.replace('<!--bundle-->',()=>
+    '<script type="application/octet-stream" id="data">'+data+'</script><script>'+chunk.code+'</script>'));
+}

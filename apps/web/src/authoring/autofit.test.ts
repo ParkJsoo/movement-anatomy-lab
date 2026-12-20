@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { chooseCompanion, fits } from './group';
+import { chooseCompanion } from './group';
 import { fineGrid, improves, intervals, neighbourGrid, samplePair } from './sequence';
 import { penetration } from './penetration';
 import { pairMoves, regression } from './balance';
@@ -14,7 +14,7 @@ import { depths, include, limits, measure, summary, type Trace, type Audit } fro
 import { fit, initialGrid, quadratic, training, volume } from './fit';
 import { bindTargets, exercises, rig, selectExercises, targets } from './rig';
 import { propose, selectOffset, validationDepths } from './resolve';
-import { bindPatch, influence } from './patch';
+import { bindPatch, fits, influence } from './patch';
 import { hangingTriceps, probes } from './links';
 import { crossings, strain, surface } from './surface';
 

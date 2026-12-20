@@ -53,3 +53,11 @@ export function bindPatch(mesh:Mesh,patch:Patch,rest=mesh.geometry) {
     geometry.computeBoundingSphere();
   };
 }
+
+// Charge the full amount even for a partially overlapping taper. An
+// adjustment at the opposite end of the motion may have disjoint support.
+export function fits(p:Patch,previous:Patch[]) {
+  const used=previous.filter(q=>q.id===p.id &&
+    Math.max(q.start-p.end,p.start-q.end)<reach(p)+reach(q));
+  return used.reduce((s,q)=>s+q.offsetMm,p.offsetMm)<=2;
+}

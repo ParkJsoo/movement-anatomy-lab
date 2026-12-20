@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { cycle, phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, limits, type Kind } from './audit';
 import type { coordinate } from './group';
+import type { delivery } from './delivery';
 import { exercises, rig, type Exercise } from './rig';
 
 const field = (id:string)=>document.getElementById(id)!;
@@ -38,7 +39,17 @@ function format(k:Kind,x:number) {
 type Packed = {name:string;userData:Mesh['userData'];positions:string;indices:string};
 const methods=['before','raw','local','balanced','after'] as const;
 type Method=typeof methods[number];
-type Report=ReturnType<typeof coordinate> & {peaks:Record<Method,number>};
+type Report=ReturnType<typeof coordinate> & {
+  peaks:Record<Method,number>;
+  queue:ReturnType<typeof delivery>['queue'];
+};
+const stops:Record<string,string>={
+  'below-threshold':'관통 추정치가 1 mm 미만',budget:'이동량 한도',peak:'전체 구간 개선 기준 미달',
+  flag:'새 경고 발생',fold:'자기 교차 증가',unsampled:'측정점 소실',deeper:'일부 자세의 관통 증가',
+  sum:'관통 깊이 합계 증가',faces:'교차 면 쌍 합계 증가',neighbour:'주변 구조 검사 미통과',
+  'insufficient-neighbours':'함께 조정할 주변 부위가 2개 미만',audit:'전체 재검사 미통과',
+  'audit-peak':'145개 자세 개선 기준 미달',target:'개선 기준 미달','no-candidate':'더 개선할 후보 없음',
+};
 type Trace=Report['traces'][number];
 type Data = {atlas:Packed[];reports:Report[];license:string};
 function unpack(data:string) {
@@ -262,6 +273,7 @@ function review({atlas,reports,license}:Data) {
   function choose(reset=true) {
     for (const model of Object.values(models)) for (const mesh of model.meshes) mesh.removeFromParent();
     const selected=rows[issue.selectedIndex];
+    const item=filter.value==='queue'?report.queue.issues[issue.selectedIndex]:undefined;
     const fine=filter.value==='sequence';
     grid=fine?report.fineGrid:depths;
     seek.max=String(grid.length-1);
@@ -276,6 +288,8 @@ function review({atlas,reports,license}:Data) {
     if (joint) {
       const label=report.structures[joint.extra[0].id].label;
       field('jointPose').textContent='동시 보정 위치로 · '+percent(joint.extra[0].start);
+      const {rounds,start,pending}=joint.history;
+      field('rounds').textContent='추가 보정 '+rounds.length+'회 · 교차 면 쌍이 늘어난 항목 '+start.length+' → '+pending.length+'건';
       field('coordinated').textContent=joint.extra.length+'개 부위 동시 보정';
       field('groupPeak').textContent='최대 관통 추정 · 동시 보정 전 '+length(joint.beforeMm)+' → 최종 '+length(joint.afterMm);
       field('contactLabel').textContent=label+'과의 교차 면 쌍 수 · 동시 보정 전 → 단독 이동 → 동시 보정';
@@ -316,9 +330,26 @@ function review({atlas,reports,license}:Data) {
         field('positions').append(jump);
       }
     }
-    stop(peak,reset);
+    if (item) {
+      field('positions').replaceChildren();
+      field('peak').textContent='검토 위치로';
+      const stopReason=item.groupStop??item.excluded;
+      const note=stopReason?stops[stopReason]:undefined;
+      field('description').textContent=[item.explanation,note,
+        '145개 자세 중 '+item.poses+'개에서 기준 이상','검토 위치 '+percent(item.depth)].filter(Boolean).join(' · ');
+    }
+    stop(item?.index??peak,reset);
   }
   function list() {
+    if (filter.value==='queue') {
+      method='after';
+      rows=report.queue.issues.map(item=>report.traces.find(t=>
+        t.kind===item.kind && t.id===item.id && t.other===item.other)!);
+      issue.replaceChildren(...report.queue.issues.map((item,i)=>new Option(
+        (i+1)+'. '+item.label+' · '+labels[item.kind]+(item.sample.pen?' · '+length(item.sample.pen.mm):''))));
+      choose();
+      return;
+    }
     rows=report.traces.filter(t=>{
       if (filter.value==='sequence') return sequence(t);
       if (filter.value==='adjusted') return !!pairing(t);
@@ -354,7 +385,15 @@ function review({atlas,reports,license}:Data) {
     field('stats').textContent='검증 64개 자세의 최대 부피 오차 · 기존 '+percent(peaks.before)+
       ' → 두께만 '+percent(peaks.raw)+' → 최종 '+percent(peaks.after);
     field('changes').textContent='145개 자세의 신규 경고 · 두께만 '+flags('raw')+'건 → 최종 '+flags('after')+'건';
+    const {issues,missing,passed}=report.queue;
+    field('delivery').textContent=passed?'검수 후보 생성':'검수 후보 저장 보류';
+    field('outstanding').hidden=!issues.length;
+    field('outstanding').textContent='남은 항목 '+issues.length+'건 보기';
+    field('missing').hidden=!missing.length;
+    field('missingTitle').textContent='부착 표지 부족 · '+missing.length+'개 표면';
+    field('missingList').textContent=missing.map(m=>name(m.id)).join(', ');
     filter.length=3;
+    if (issues.length) filter.add(new Option('남은 항목 · '+issues.length+'건','queue'));
     if (report.steps.length||report.groups.length) filter.add(new Option('전 구간 보정 · '+traces.filter(sequence).length+'쌍','sequence'));
     if (report.pairs.length) filter.add(new Option('관통 보정 적용 · '+report.pairs.length+'쌍','adjusted'));
     if (traces.some(t=>peakMm(t)>0)) filter.add(new Option('관통 추정 · 경고 보정 후 깊이순','distance'));
@@ -393,6 +432,11 @@ function review({atlas,reports,license}:Data) {
     stop(nearest(),true);
   };
   field('reset').onclick=()=>stop(nearest(),true);
+  field('outstanding').onclick=()=>{
+    filter.value='queue';
+    list();
+    field('stage').scrollIntoView({block:'start'});
+  };
   field('next').onclick=()=>{ issue.selectedIndex=(issue.selectedIndex+1)%rows.length; choose(); };
   field('peak').onclick=()=>choose(false);
   filter.onchange=list;

@@ -2,7 +2,8 @@ import { Vector3, type Mesh } from 'three';
 import { phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, measure, type Reading } from './audit';
 import { mm, pairMoves, regression } from './balance';
-import { bindPatch, influence, reach, type Patch } from './patch';
+import { bindPatch, fits, influence, type Patch } from './patch';
+import { extension, polish } from './polish';
 import { rig } from './rig';
 import { fineGrid, improves, neighbourGrid, samplePair, type Optimized } from './sequence';
 import { crossings, surface } from './surface';
@@ -12,14 +13,6 @@ type Conflict={id:string;depth:number;before:number;solo:number};
 type Curve=Optimized['curves'][number];
 const peak=(rs:Reading[])=>Math.max(...rs.map(mm));
 const grids=[neighbourGrid,fineGrid,depths];
-
-// Charge the full amount even for a partially overlapping taper. An
-// adjustment at the opposite end of the motion may have disjoint support.
-export function fits(p:Patch,previous:Patch[]) {
-  const used=previous.filter(q=>q.id===p.id &&
-    Math.max(q.start-p.end,p.start-q.end)<reach(p)+reach(q));
-  return used.reduce((s,q)=>s+q.offsetMm,p.offsetMm)<=2;
-}
 
 function primary(report:Optimized,atlas:Mesh[],curve:Curve) {
   const maximum=peak(curve.after);
@@ -40,7 +33,8 @@ function primary(report:Optimized,atlas:Mesh[],curve:Curve) {
 }
 
 function window(p:Patch) {
-  const grid=[...new Set(grids.flat())].filter(d=>influence({...p,crest:false},d));
+  const support={...p,start:p.start-extension,end:p.end+extension,crest:false};
+  const grid=[...new Set(grids.flat())].filter(d=>influence(support,d));
   const indices=grids.map(g=>grid.flatMap((d,i)=>g.includes(d)?[i]:[]));
   return {grid,indices};
 }
@@ -134,7 +128,7 @@ function attempt(report:Optimized,atlas:Mesh[],curve:Curve) {
   const base=scan(primaryId,[]),solo=scan(primaryId,[p]);
   const shared=new Set(report.traces.filter(t=>t.kind==='volume').map(t=>t.id));
   const conflicts:Conflict[]=[];
-  const extra:Patch[]=[p];
+  const proposed:Patch[]=[p];
   for (const [j,c] of base.entries()) {
     const values=solo[j].values;
     const reason=worse(c,values,indices);
@@ -147,18 +141,20 @@ function attempt(report:Optimized,atlas:Mesh[],curve:Curve) {
     const move=companion(report,atlas,p,conflict,c);
     if (!move) return {reason:'neighbour'};
     conflicts.push(conflict);
-    extra.push(move);
+    proposed.push(move);
   }
-  if (extra.length<3) return {reason:'insufficient-neighbours'};
+  if (proposed.length<3) return {reason:'insufficient-neighbours'};
 
   // Recheck the entire group atomically, including contacts between
   // companions, bone, self-crossings, attachment probes and strain.
-  const ids=new Set(extra.map(p=>p.id));
-  const previous=scan(ids,[]),next=scan(ids,extra);
+  const ids=new Set(proposed.map(p=>p.id));
+  const previous=scan(ids,[]),initial=scan(ids,proposed);
   for (const [j,c] of previous.entries()) {
-    const reason=worse(c,next[j].values,indices);
+    const reason=worse(c,initial[j].values,indices);
     if (reason) return {reason};
   }
+  const {patches:extra,current:next,history}=polish(previous,initial,grid,indices,report.patches,proposed,
+    trial=>scan(ids,trial));
   const patches=[...report.patches,...extra];
   const {checks}=measure(report.exercise,atlas,report.radii,patches,{base:report.traces,extra});
   for (const [j,s] of report.traces.entries()) {
@@ -171,7 +167,7 @@ function attempt(report:Optimized,atlas:Mesh[],curve:Curve) {
     const check=next.find(s=>s.kind==='muscle'&&((s.id===p.id&&s.other===c.id)||(s.id===c.id&&s.other===p.id)))!;
     return {...c,after:check.values[grid.indexOf(c.depth)].value};
   });
-  return {updated:{...report,patches,traces,curves},group:{id,other,extra,contacts,beforeMm:peak(curve.after),afterMm:peak(fine)}};
+  return {updated:{...report,patches,traces,curves},group:{id,other,extra,contacts,history,beforeMm:peak(curve.after),afterMm:peak(fine)}};
 }
 
 export function coordinate(report:Optimized,atlas:Mesh[]) {

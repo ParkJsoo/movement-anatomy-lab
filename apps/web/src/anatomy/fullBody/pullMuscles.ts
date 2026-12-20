@@ -1,3 +1,4 @@
+import { girdleSample } from './girdleMuscles';
 import { armProfiles, type Radii } from './armProfiles';
 import { MathUtils, type Mesh, type Vector3 } from 'three';
 import { bindArmMuscles, type Path, type Profile } from './armMuscles';
@@ -7,24 +8,14 @@ import type { pullArms } from './pullArms';
 // Additional routes joining the moving shoulder girdle to the fixed thorax.
 // Weight is measured in the undeformed atlas, in metres.
 function sample(label:string,area:string,p:Vector3):[Path,number]|undefined {
-  const {y,z}=p, x=Math.abs(p.x);
+  const {y}=p, x=Math.abs(p.x);
   const linear = (v:number,a:number,b:number)=>MathUtils.clamp((v-a)/(b-a),0,1);
-  if (area==='upper-back') {
-    if (label==='등세모근 위부분') return ['clavicle',linear(x+z*.4,.041,.112)];
-    if (label==='등세모근 중간부분') return ['scapula',linear(x,.01,.122)];
-    if (label==='등세모근 아래부분') return ['scapula',linear(x,.012,.115)];
-    return ['scapula',linear(x,.012,.058)];
-  }
-  if (label==='목빗근') return ['clavicle',linear(x,.013,.028)*(1-linear(y,1.337,1.39))];
-  if (label==='어깨올림근') return ['scapula',1-linear(y,1.347,1.424)];
-  if (label==='작은가슴근') return ['scapula',1-linear(z,.098,.152)];
-  if (label==='앞톱니근') return ['scapula',1-linear(z,.014,.055)];
   if (label==='위팔세갈래근 긴갈래' && y>1.16) return ['shoulder',1-linear(y,1.255,1.293)];
   if (label==='어깨세모근 빗장부분') return ['front',linear(x-y,-1.19,-1.08)];
   if (label==='부리위팔근') return ['coracoid',1-linear(y,1.21,1.315)];
   if (label==='위팔두갈래근 짧은갈래') return ['shortHead',1-linear(y,1.216,1.315)];
   if (label==='가시위근') return ['cuff',MathUtils.smoothstep(x,.13,.174)];
-  if (label==='큰가슴근 빗장부분') return ['upperPec',MathUtils.smoothstep(x-.6*z,.019,.115)*(1-MathUtils.smoothstep(y,1.29,1.33))];
+  return girdleSample(label,area,p);
 }
 
 // Route the deltoid around the overhead humerus and the cuff over the

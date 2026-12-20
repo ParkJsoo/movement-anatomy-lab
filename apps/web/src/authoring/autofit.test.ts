@@ -109,7 +109,7 @@ it.each(['pull-up','bench-press','scapular-pull-up'] as const)('%s fits both sid
     for (const mesh of candidate.parts) peak=Math.max(peak,Math.abs(volume(mesh)/base.get(mesh.name)!-1));
   }
   expect(peak).toBeLessThan(limits.volume);
-  if (exercise!=='scapular-pull-up') expect(peak).toBeCloseTo(exercise==='pull-up'?.03167:.02541,4);
+  if (exercise!=='scapular-pull-up') expect(peak).toBeCloseTo(exercise==='pull-up'?.03167:.02643,4);
   const sample=()=>{
     const mesh=candidate.parts[0];
     return new Vector3().fromBufferAttribute(mesh.geometry.attributes.position,100);
@@ -224,7 +224,8 @@ it('guards neighbouring pairs at each pose and across the full movement',()=>{
 it('moves two neighbouring surfaces apart at a measured crossing and restores rest on seek',async()=>{
   const atlas=(await atlasMeshes()).filter(include);
   const model=rig('bench-press',atlas,benchRadii);
-  const id='FJ1467',other='FJ1468';
+  // Sample away from the pinned attachment neighbourhoods of both surfaces.
+  const id='FJ1447',other='FJ1468';
   const [a,b]=[id,other].map(name=>surface(model.parts.find(m=>m.name===name)!));
   model.apply(0);
   a.update(); b.update();

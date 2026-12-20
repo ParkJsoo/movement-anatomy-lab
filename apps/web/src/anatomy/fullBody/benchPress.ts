@@ -3,7 +3,7 @@ import { bindFit } from './bindFit';
 import { benchFit } from './muscleFits';
 import { barbell } from './barbell';
 import { bindBarGrip } from './barGrip';
-import { benchArms, type ArmPose } from './benchArms';
+import { benchArms, type BenchArm } from './benchArms';
 import { bindBenchMuscles } from './benchMuscles';
 import { barControl, cycle, phaseAt } from './cycle';
 import { flatBench } from './flatBench';
@@ -16,15 +16,22 @@ const rotation = new Quaternion().setFromAxisAngle(new Vector3(1,0,0),-Math.PI/2
 const origin = new Vector3(0,434.4,970);
 const stagePoint = (point:Vector3)=>point.clone().applyQuaternion(rotation).multiplyScalar(1000).add(origin);
 
-function segment({userData:{area,label}}:Mesh):keyof ArmPose|undefined {
+function segment({userData:{area,label}}:Mesh):keyof BenchArm|undefined {
+  if (label==='어깨뼈') return 'scapula';
+  if (label==='빗장뼈') return 'clavicle';
   if (area==='upper-arm') return 'upper';
   if (area==='wrist-hand') return 'hand';
   if (label==='자뼈') return 'ulna';
   if (label==='노뼈') return 'radius';
 }
 
+const girdle = ['어깨뼈','빗장뼈'];
 const benchPress = {
   durationMs:4200,
+  landmark:{
+    labels:girdle,side:'right',solidAreas:['upper-arm','elbow','forearm','wrist-hand'],
+    note:'흉곽은 고정하고 어깨뼈는 움직이는 모형입니다.',
+  },
   muscleFit:{id:'FJ1487M',phase:phaseAt(416/512,0)},
   initialFocus:()=>({
     center:[0,600,0],span:1840,
@@ -34,7 +41,7 @@ const benchPress = {
   cue:{label:'가슴 앞',phase:.5},
   info:[
     '플랫 벤치에서 양손으로 바벨을 잡은 자세입니다. 봉 가운데 고리를 위아래로 끌거나 고리에 초점을 두고 방향키로 높이를 바꿔 보세요.',
-    '큰가슴근, 어깨세모근, 위팔세갈래근을 골라 재생 막대를 움직여 보세요. 구조를 따라갈 때는 벤치와 바벨이 숨겨집니다.',
+    '이 모형은 흉곽을 벤치에 고정하고 어깨뼈의 움직임을 허용합니다. 구조 찾기에서 어깨뼈나 빗장뼈를 고르면 팔과 바벨을 함께 볼 수 있습니다.',
   ],
   control:barControl(depth=>benchArms(depth).bar.z),
   bind(meshes) {
@@ -69,6 +76,14 @@ const benchPress = {
         equipment.bar.position.copy(stagePoint(pose.bar));
       },
       anchor:()=>pose.bar.clone(),
+      followContext({userData:{label,side}}) {
+        if (!girdle.includes(label)) return;
+        const sign = side==='right' ? -1 : 1;
+        return {
+          center:new Vector3(sign*.022,1.25,.248),span:920,
+          direction:new Vector3(sign*.33,1.12,1.44),
+        };
+      },
       followDirection({userData:{area,side}}) {
         // From overhead the straight arm is viewed end-on. Start across
         // the plane of flexion, keeping the whole upper arm in profile.

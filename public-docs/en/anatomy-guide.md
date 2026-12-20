@@ -85,7 +85,8 @@ Search for “데드리프트” or “deadlift” to open the [conventional bar
 Search for “벤치프레스” or “bench press” to open the [flat barbell bench press](http://127.0.0.1:5173/?motion=bench-press). It uses WebGL 2 on the development server and in the standard static build. The restricted demo excludes it.
 
 - Drag the handle at the center of the bar down toward the chest or up to raise the bar. You can also focus the handle and use the up and down arrow keys. Choose **가슴 앞** (At the chest) to pause at the lowest position.
-- Use **구조 찾기** to find 큰가슴근 (pectoralis major), 어깨세모근 (deltoid) or 위팔세갈래근 (triceps brachii) and drag the timeline. The bench and bar hide while following a structure. Use **선택만 보기** to isolate it or **전신 맞춤** to show the equipment again.
+- Choose **어깨뼈** (Scapula) at the top to highlight the right scapula. Use **구조 찾기** to select either scapula or clavicle. Watch the arms and bar from a view fixed relative to the rib cage. Use **선택만 보기** to isolate a structure and **전신 맞춤** to return to the full body at the same point in the repetition.
+- This example holds the rib cage still and allows the scapulae to move. The scapulae come together as the bar descends and move apart as it rises. The clavicles rotate with them. Following other structures such as 큰가슴근 (pectoralis major), 어깨세모근 (deltoid) or 위팔세갈래근 (triceps brachii) hides the bench and bar.
 - The scene deforms BodyParts3D surfaces along a single path with fixed grip width and foot placement. Local gaps or overlaps may occur. The model does not calculate load, force or muscle activation.
 
 ### Pull-ups and scapular pull-ups

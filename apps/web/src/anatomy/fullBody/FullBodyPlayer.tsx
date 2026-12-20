@@ -120,15 +120,26 @@ function Session({motion,definition}:Props) {
     return rows.sort((a,b)=>rank(a.item)-rank(b.item));
   },[items,current]);
   const results = useMemo(()=>query.trim()?findSurfaces(index,query):index,[index,query]);
+  const landmark = active.landmark;
+  const bone = landmark && items.find(s=>s.layer==='bone' && s.label===landmark.labels[0] && s.side===landmark.side);
+  const viewingBone = !!bone && follow===bone.id && !solo;
   const example = muscleFit && items.find(s=>s.id===muscleFit.id);
   const selected = items.find(s=>s.id===chosen);
   const available = useMemo(()=>hasBonesAndMuscles(items,boneView),[boneView,items]);
   const highlighted = available && previous ? boneView?.muscles : undefined;
+  const region = selected && landmark?.labels.includes(selected.label) ? landmark : undefined;
+  const skeleton = !!region && !!follow && reveal;
   const group = highlighted ? undefined : observed;
   const surfaces = useMemo(()=>{
     const visible = new Set<string>(), faded:string[]=[];
     for (const s of items) {
       if (solo && chosen && s.id!==chosen) continue;
+      if (skeleton) {
+        if (s.layer!=='bone') continue;
+        visible.add(s.id);
+        if (s.id!==chosen && !region.solidAreas.includes(s.area)) faded.push(s.id);
+        continue;
+      }
       if (highlighted) {
         if (s.layer==='bone' || highlighted.includes(s.id)) visible.add(s.id);
         continue;
@@ -144,7 +155,7 @@ function Session({motion,definition}:Props) {
       if ((outside && opacity<1) || (reveal && s.id!==chosen)) faded.push(s.id);
     }
     return {visible,display:{hidden:[],faded}};
-  },[items,chosen,opacity,solo,reveal,highlighted,group,filter]);
+  },[items,chosen,opacity,solo,reveal,highlighted,group,filter,skeleton,region]);
 
   function compareFit(before:boolean) {
     player.pause();
@@ -208,7 +219,7 @@ function Session({motion,definition}:Props) {
   }
   function isolate(item:Surface) {
     if (!solo) setFollow(item.id);
-    setReveal(false);
+    if (!region) setReveal(false);
     setSolo(!solo);
   }
   function setLayers(value:number, next?:VisibilityFilter) {
@@ -259,6 +270,10 @@ function Session({motion,definition}:Props) {
           {pair.map(next=><button key={next.id} disabled={!ready} aria-pressed={next.id===id}
             onClick={()=>switchMotion(next)}>{next.label}</button>)}
         </div>}
+        {ready && bone && <button className="fb-bones" aria-pressed={viewingBone}
+          onClick={()=>viewingBone ? resetView() : pick(bone,true)}>
+          <Bone aria-hidden size={16}/>{bone.label}
+        </button>}
         {ready && available && boneView && <button className="fb-bones" aria-pressed={!!highlighted}
           onClick={toggleBones} title={highlighted?'이전 보기로 돌아가기':boneView.label}>
           {highlighted?<Check aria-hidden size={16}/>:<Bone aria-hidden size={16}/>}
@@ -347,11 +362,18 @@ function Session({motion,definition}:Props) {
       </div>}
       {selected && <div className="fb-picked" ref={picked}>
         <strong>{displayName(selected)}</strong>
-        <button onClick={()=>follow ? resetView():setFollow(selected.id)}>{follow?'전신':'따라가기'}</button>
+        <button onClick={()=>{
+          if (follow) resetView();
+          else {
+            if (region) setReveal(true);
+            setFollow(selected.id);
+          }
+        }}>{follow?'전신':'따라가기'}</button>
         <button aria-pressed={solo} onClick={()=>isolate(selected)}>{solo?'주변 복원':'선택만 보기'}</button>
         <button aria-label="선택 해제" onClick={()=>{setChosen(null);setSolo(false); if (follow) resetView();}}><X size={17}/></button>
       </div>}
-      {muscleFit && (!pull || compare) && <div role="group" aria-label="근육 형태 비교" className="fb-fit">
+      {region && follow && !solo && <div className="fb-landmark">{region.note}</div>}
+      {muscleFit && !(region && follow) && (!pull || compare) && <div role="group" aria-label="근육 형태 비교" className="fb-fit">
         <span>근육 형태</span>
         <button aria-pressed={original} onClick={()=>compareFit(true)}>보정 전</button>
         <button aria-pressed={!original} onClick={()=>compareFit(false)}>보정 후</button>
@@ -406,7 +428,7 @@ function Session({motion,definition}:Props) {
       {panel==='표시층' && <>
         <button onClick={()=>show('구조 필터')}>구조 필터 <span>{filter && !highlighted ? filter.ids.size+'개 수정' : '여러 개 선택'}</span></button>
         {highlighted && <button onClick={()=>{toggleBones();sheet.current?.close();}}>이전 보기로 돌아가기</button>}
-        <label>근육 불투명도<input type="range" min="0" max="100" value={highlighted?0:Math.round(opacity*100)}
+        <label>근육 불투명도<input type="range" min="0" max="100" value={highlighted || skeleton?0:Math.round(opacity*100)}
           onChange={e=>{setLayers(e.currentTarget.valueAsNumber/100);}}/></label>
         <button onClick={hideMuscles}>근육 숨기기</button>
         <button onClick={()=>{setLayers(1);sheet.current?.close();}}>모두 표시</button>

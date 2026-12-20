@@ -40,6 +40,8 @@ interface BaseRig {
   placement?:{origin:Vector3;rotation:Quaternion};
   // Initial direction towards the camera in model space, before user orbit.
   followDirection?:(mesh:Mesh)=>Vector3|undefined;
+  // Frame a fixed region in atlas metres with the equipment visible.
+  followContext?:(mesh:Mesh)=>{center:Vector3;span:number;direction:Vector3}|undefined;
   // Absolute orientation of the reference segment in model space.
   orientation?:(mesh:Mesh)=>Quaternion|undefined;
   decoration?:Object3D;
@@ -56,6 +58,7 @@ export interface ControlledRig extends BaseRig {
 type Playback = {
   durationMs:number;
   muscleMaterial?:(mesh:Mesh)=>ShaderMaterial;
+  landmark?:{labels:readonly string[];solidAreas:readonly BodyAreaId[];side:'left'|'right';note:string};
   muscleFit?:{id:string;phase:number};
   cue?:{label:string;phase:number};
   info:readonly string[];

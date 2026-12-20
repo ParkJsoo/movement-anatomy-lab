@@ -36,11 +36,16 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
   let phase = -1, alternate = false, original = false;
   let reference:Quaternion|undefined;
   let last:string|null = null;
+  let contextual = false;
   let refocus = 0;
   const tracked = new Vector3();
   return {
     update(frame:MotionFrame) {
-      if (decoration) decoration.visible = !frame.solo && !(rig.hideEquipmentOnFollow && frame.follow);
+      const target = frame.follow ? targets.get(frame.follow) : undefined;
+      const context = target && !frame.solo ? rig.followContext?.(target) : undefined;
+      if (decoration) decoration.visible = !frame.solo && (context!==undefined || !(rig.hideEquipmentOnFollow && frame.follow));
+      if (contextual!==!!context) last = null;
+      contextual = !!context;
 
       const changed = frame.phase!==phase || !!frame.alternate!==alternate || !!frame.original!==original;
       if (changed) {
@@ -59,11 +64,10 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
         refocus = frame.refocus ?? 0;
         last = null;
       }
-      const target = frame.follow && targets.get(frame.follow);
       if (!frame.solo || !target || last!==frame.follow) reference = undefined;
       if (target) {
         const sphere = target.geometry.boundingSphere!;
-        const center = target.localToWorld(sphere.center.clone());
+        const center = context ? model.localToWorld(context.center.clone()) : target.localToWorld(sphere.center.clone());
         const {area} = target.userData;
         const orientation = frame.solo && rig.orientation?.(target);
         if (orientation) {
@@ -79,11 +83,11 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
         const delta = center.clone().sub(last===frame.follow ? tracked : controls.target);
         if (last!==frame.follow) {
           const span = Math.min(camera.top-camera.bottom,camera.right-camera.left);
-          camera.zoom = Math.min(7, span/Math.max(300,sphere.radius*2550));
+          camera.zoom = Math.min(7, span/(context?.span ?? Math.max(300,sphere.radius*2550)));
           const {label,side} = target.userData;
           const back = /볼기근|오금근|장딴지|가자미근|아킬레스건|반막근|반힘줄근|넙다리두갈래근|등세모근/.test(label) || area.endsWith('-back');
           const lateral = label==='가쪽넓은근' ? 2.5 : .63;
-          const direction = rig.followDirection?.(target)?.clone() ?? new Vector3(side==='right'?-lateral:side==='left'?lateral:0,.15,back?-1:1);
+          const direction = context?.direction.clone() ?? rig.followDirection?.(target)?.clone() ?? new Vector3(side==='right'?-lateral:side==='left'?lateral:0,.15,back?-1:1);
           camera.position.copy(controls.target).addScaledVector(direction.applyQuaternion(rotation).normalize(),3400);
           camera.updateProjectionMatrix();
         }

@@ -3,16 +3,18 @@ import type { ArmId } from '../anatomy/fullBody/armProfiles';
 import { probes, hangingTriceps } from './links';
 
 export type Patch = {
-  id:string; other:string; face:number; vertex?:number; narrow?:boolean;
+  id:string; other:string; face:number; vertex?:number; narrow?:boolean; crest?:boolean; compact?:boolean;
   start:number; end:number;
   direction:number[]; offsetMm:number;
 };
 
 // A single rest-space neighbourhood follows the moving arm. Ease in/out
 // outside the flagged interval so scrubbing never switches meshes or faces.
+export const reach=(p:Patch)=>p.crest?.05:p.narrow?.075:.16;
+
 export function influence(patch:Patch,depth:number) {
   const distance=Math.max(patch.start-depth,depth-patch.end,0);
-  return patch.narrow ? 1-MathUtils.smoothstep(distance,.012,.075) : 1-MathUtils.smoothstep(distance,.035,.16);
+  return 1-MathUtils.smoothstep(distance,patch.crest?0:patch.narrow?.012:.035,reach(patch));
 }
 
 export function bindPatch(mesh:Mesh,patch:Patch,rest=mesh.geometry) {
@@ -32,7 +34,7 @@ export function bindPatch(mesh:Mesh,patch:Patch,rest=mesh.geometry) {
   const weights:{i:number;w:number}[]=[];
   for (let i=0;i<positions.count;i++) {
     const p=point(i);
-    const w=1-MathUtils.smoothstep(p.distanceTo(center),.003,patch.narrow?.009:.016);
+    const w=1-MathUtils.smoothstep(p.distanceTo(center),.003,patch.compact?.005:patch.narrow?.009:.016);
     if (!w) continue;
     const lock=Math.min(...pins.map(v=>p.distanceTo(v)));
     if (lock>.002) weights.push({i,w:w*MathUtils.smoothstep(lock,.002,.007)});

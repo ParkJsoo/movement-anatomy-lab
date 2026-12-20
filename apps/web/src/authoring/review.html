@@ -23,7 +23,7 @@ aside{padding:18px}
 #selection::after{content:'⌄'}
 #issue{position:absolute;inset:0;height:100%;margin:0;opacity:0}
 #stage{display:flex;flex-direction:column;background:#142730;position:relative;height:clamp(310px,51vh,610px)}
-canvas{width:100%;flex:1;min-height:0;height:0;display:block}
+canvas{margin-bottom:40px;width:100%;flex:1;min-height:0;height:0;display:block}
 #legend{padding:12px 14px 0;color:#fff;pointer-events:none;font-size:14px;text-shadow:0 1px 4px black}
 #marker:not(:empty){padding:3px 6px;background:#142730e8;border-radius:5px}
 #marker{position:absolute;bottom:12px;left:14px;font-size:13px;color:#ffe285;pointer-events:none}
@@ -34,19 +34,23 @@ input{width:100%;height:44px;accent-color:#00675e;margin:0}
 #profile .line{justify-content:space-between}
 #curve{display:block;width:100%;height:72px;cursor:crosshair;background:linear-gradient(to top,#edf3f2,white);border-bottom:1px solid #8a9e9c}
 #curve path{stroke-width:2.4;vector-effect:non-scaling-stroke;fill:none}
+#group{margin:14px 0;padding-top:12px;border-top:1px solid #d4dede;font-size:14px}
+#contacts{font-variant-numeric:tabular-nums}
+#contacts p{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#contacts b{white-space:nowrap}
 #value{background:#e8f3ef;padding:12px;border-radius:10px;margin:5px 0 12px;font-variant-numeric:tabular-nums}
 #penetration{font-weight:700}#flag{color:#00675e;font-weight:700}#flag.warning{color:#a33912}
 #peak{flex:1}#positions{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#positions button{font-size:14px;padding:5px 10px}
 footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 @media(max-width:950px){main{grid-template-columns:minmax(0,1fr) 318px;gap:10px}body{padding:12px}aside{padding:12px}button{padding:6px 8px}}
-@media(max-width:730px){main{display:flex;flex-direction:column}section,aside{width:100%}body{padding:9px}header{margin:4px 0 10px}h1{font-size:19px}#stage{height:36svh;min-height:220px}.transport{padding:8px}#depth{font-size:13px}button,select{font-size:14px}}
+@media(max-width:730px){main{display:flex;flex-direction:column}section,aside{width:100%}body{padding:9px}header{margin:4px 0 10px}h1{font-size:19px}#stage{height:38svh;min-height:310px}.transport{padding:8px}#depth{font-size:13px}button,select{font-size:14px}}
 </style>
 <header><h1>근육 보정 검수</h1><nav><button id="pull">풀업</button><button id="bench">벤치프레스</button></nav></header>
 <main>
 <section>
 <div id="stage"><div id="legend"></div><canvas></canvas><div id="marker"></div></div>
 <div class="transport">
-<div class="line"><button id="before">기존</button><button id="raw">두께만</button><button id="local">경고 보정</button><button id="balanced">구간 보정 전</button><button id="after">최종 후보</button><button id="zoom">관통 확대</button><button id="reset">시점 초기화</button><span id="depth"></span></div>
+<div class="line"><button id="before">기존</button><button id="raw">두께만</button><button id="local">경고 보정</button><button id="balanced">구간 보정 전</button><button id="after">최종 후보</button><button id="zoom">관통 확대</button><button id="neighbours" aria-pressed="false" hidden>주변 근육 보기</button><button id="reset">시점 초기화</button><span id="depth"></span></div>
 <div id="profile" hidden>
 <div class="line"><strong>관통 추정</strong><span style="color:#995328">┄ 구간 보정 전</span><span style="color:#00675e">━ 최종 후보</span><span id="scale"></span></div>
 <svg id="curve" viewBox="0 0 600 76" preserveAspectRatio="none" role="img" aria-label="운동 진행도에 따른 관통 깊이 비교. 아래 슬라이더로 자세를 이동할 수 있습니다.">
@@ -68,13 +72,20 @@ footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 <div id="selection"><span aria-hidden="true" id="chosen"></span><select id="issue"></select></div>
 <div id="value"><b id="type"></b><p id="penetration"></p><p id="reading"></p><div id="flag"></div></div>
 <p id="description"></p><div id="positions"></div>
+<div id="group" hidden>
+<strong id="coordinated"></strong>
+<p id="groupPeak"></p>
+<small id="contactLabel"></small>
+<div id="contacts"></div>
+<button id="jointPose">동시 보정 위치로</button>
+</div>
 <small>노란 점은 가려진 위치도 표시합니다. 경고 보정 단계부터 노란 선은 내부 정점과 가장 가까운 상대 표면을 잇습니다. 확대 시 흰 점이 상대 표면이며 길이에 따라 배율이 달라집니다. 교차가 사라지면 해당 점도 사라집니다. 드래그로 회전하고 휠이나 두 손가락으로 확대하세요.</small>
 </aside>
 </main>
 <footer>
 <p>모형의 접촉과 변형을 검토하는 제작용 자료입니다. 경고 보정은 두께 보정으로 새로 생긴 경고를 조정합니다. 구간 보정 전에는 한 자세의 관통을 중심으로 조정하고, 최종 후보는 전체 표본에서 가장 큰 관통을 줄입니다. 관통 깊이는 교차한 두 표면의 내부 정점에서 잰 거리 중 가장 큰 값입니다. 정점 사이의 겹침은 놓칠 수 있으며 표면이 접히면 안팎 판정이 달라질 수 있습니다. 부착 표지는 실제 부착면을 대신할 수 없습니다. 큰가슴근 배부분의 몸통 쪽과 자쪽손목굽힘근 자갈래의 손목 쪽은 양쪽 모두 표지가 없어 검사하지 못했습니다.</p>
 <details><summary>검사 범위와 출처</summary>
-<p>9개 자세에서 두께를 맞추고 145개 자세에서 교차와 변형을 검사합니다. 공통 근육 중 좌우에서 각각 가장 깊게 겹친 한 쌍을 513개 자세에서 비교합니다. 추가 64개 자세 중 이동 구간에서 주변 구조를 확인하고 별도 64개 자세에서 부피를 평가합니다. 신규 경고는 같은 자세에서 기존 앱이 기준 미만이고 후보가 기준 이상인 경우입니다. 기존에 있던 교차는 전체 검토 대상에서 볼 수 있습니다. 양쪽을 따로 검사하며 같은 쪽 가슴·어깨·위팔·팔꿈치·아래팔 근육과 지정 뼈 7종을 대조합니다. 표본 사이, 반대쪽, 접선·공면 접촉과 완전한 포함은 판정하지 않습니다.</p>
+<p>9개 자세에서 두께를 맞추고 145개 자세에서 교차와 변형을 검사합니다. 공통 근육 중 좌우에서 각각 가장 깊게 겹친 한 쌍을 513개 자세에서 비교합니다. 동시 보정에서는 이동 구간에 해당하는 513개 표본과 추가 64개 표본에서 주변 구조도 검사합니다. 교차 면 쌍은 각 구조 쌍의 합계로 비교하므로 개별 자세에서는 늘 수 있습니다. 별도 64개 자세에서 부피를 평가합니다. 신규 경고는 같은 자세에서 기존 앱이 기준 미만이고 후보가 기준 이상인 경우입니다. 기존에 있던 교차는 전체 검토 대상에서 볼 수 있습니다. 양쪽을 따로 검사하며 같은 쪽 가슴·어깨·위팔·팔꿈치·아래팔 근육과 지정 뼈 7종을 대조합니다. 표본 사이, 반대쪽, 접선·공면 접촉과 완전한 포함은 판정하지 않습니다.</p>
 <p>BodyParts3D Release 4.0 © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">원본</a> · 일부 표면 선별·변형, 자세와 색 조정, 풀업용 근육 추가</p>
 <pre style="white-space:pre-wrap" id="license"></pre></details>
 </footer>

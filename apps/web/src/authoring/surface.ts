@@ -71,7 +71,7 @@ function hits({a,b,c}:Face,f:Face) {
   return cut(a,b,f) || cut(b,c,f) || cut(c,a,f);
 }
 
-export function crossings(first:Surface,second:Surface) {
+export function crossings(first:Surface,second:Surface,visitHit?:(first:number,second:number)=>void) {
   let count = 0;
   let sample:{faces:number[];pointMm:number[]}|undefined;
   function visit(a:Node,b:Node) {
@@ -94,6 +94,10 @@ export function crossings(first:Surface,second:Surface) {
           f.b===g.a || f.b===g.b || f.b===g.c || f.c===g.a || f.c===g.b || f.c===g.c)) return;
       if (hits(f,g) || hits(g,f)) {
         count++;
+        if (visitHit) {
+          if (first.faces[f.index]===f) visitHit(f.index,g.index);
+          else visitHit(g.index,f.index);
+        }
         if (!sample) {
           const faces = first.faces[f.index]===f ? [f.index,g.index] : [g.index,f.index];
           sample = {faces,pointMm:point.toArray().map(x=>x*1000)};

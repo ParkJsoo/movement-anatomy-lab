@@ -6,7 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { cycle, phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, limits, type Kind } from './audit';
-import type { Optimized } from './sequence';
+import type { coordinate } from './group';
 import { exercises, rig, type Exercise } from './rig';
 
 const field = (id:string)=>document.getElementById(id)!;
@@ -38,7 +38,7 @@ function format(k:Kind,x:number) {
 type Packed = {name:string;userData:Mesh['userData'];positions:string;indices:string};
 const methods=['before','raw','local','balanced','after'] as const;
 type Method=typeof methods[number];
-type Report=Optimized & {peaks:Record<Method,number>};
+type Report=ReturnType<typeof coordinate> & {peaks:Record<Method,number>};
 type Trace=Report['traces'][number];
 type Data = {atlas:Packed[];reports:Report[];license:string};
 function unpack(data:string) {
@@ -71,10 +71,12 @@ function review({atlas,reports,license}:Data) {
   const light = new DirectionalLight(0xffffff,2.3);
   light.position.set(2,3,4);
   camera.add(light);
-  const pin = new Mesh(new SphereGeometry(.002,16,16),new MeshBasicMaterial({color:0xffdd65,depthTest:false}));
+  // Draw the witness after translucent neighbours, including in close-up.
+  const overlay={transparent:true,depthTest:false,depthWrite:false};
+  const pin = new Mesh(new SphereGeometry(.002,16,16),new MeshBasicMaterial({color:0xffdd65,...overlay}));
   const segment=new Line(new BufferGeometry().setFromPoints([new Vector3(),new Vector3()]),
-    new LineBasicMaterial({color:0xffdd65,depthTest:false}));
-  const tip=new Mesh(pin.geometry,new MeshBasicMaterial({color:0xffffff,depthTest:false}));
+    new LineBasicMaterial({color:0xffdd65,...overlay}));
+  const tip=new Mesh(pin.geometry,new MeshBasicMaterial({color:0xffffff,...overlay}));
   tip.renderOrder=7;
   scene.add(tip);
   segment.frustumCulled=false;
@@ -84,7 +86,16 @@ function review({atlas,reports,license}:Data) {
   scene.add(camera,new AmbientLight(0xffffff,1.25),pin);
   const primary = new MeshStandardMaterial({color:0xd87764,side:DoubleSide});
   const secondary = new MeshStandardMaterial({color:0x52bfc9,side:DoubleSide});
-  const draw = ()=>renderer.render(scene,camera);
+  const neighbour = new MeshStandardMaterial({color:0xb9a2f5,side:DoubleSide,transparent:true,opacity:.55,depthWrite:false});
+  let detail=false,focused=false;
+  function draw() {
+    if (!detail && pin.visible) {
+      // Keep a three-pixel radius when framing several long muscles.
+      const height=2*camera.position.distanceTo(pin.position)*Math.tan(camera.fov*Math.PI/360);
+      pin.scale.setScalar(Math.max(1,3*height/(Math.max(1,canvas.clientHeight)*pin.geometry.parameters.radius)));
+    }
+    renderer.render(scene,camera);
+  }
   controls.addEventListener('change',draw);
   function resize() {
     const {clientWidth:w,clientHeight:h} = canvas;
@@ -99,7 +110,6 @@ function review({atlas,reports,license}:Data) {
   let report:Report, models:Record<Method,ReturnType<typeof rig>>;
   let method:Method='after', rows:Trace[]=[], trace:Trace;
   let phase=0, frame=0;
-  let detail=false,focused=false;
   const zoom=field('zoom') as HTMLButtonElement;
   const priority:Kind[]=['bone','muscle','fold','gap','stretch','collapse','volume'];
   const highlight = (t:Trace,i:number)=>t.raw[i].value>=limits[t.kind] && t.before[i].value<limits[t.kind];
@@ -110,7 +120,16 @@ function review({atlas,reports,license}:Data) {
   }
   const focus = new Vector3();
   const pairing=(t:Trace)=>report.pairs.find(p=>p.id===t.id && p.other===t.other);
-  const sequence=(t:Trace)=>report.steps.some(s=>s.id===t.id && s.other===t.other);
+  const group=(t:Trace)=>report.groups.find(g=>g.id===t.id && g.other===t.other);
+  const sequence=(t:Trace)=>!!group(t)||report.steps.some(s=>s.id===t.id && s.other===t.other);
+  let neighbours:string[]=[];
+  function toggleNeighbours(ids:string[]) {
+    neighbours=ids;
+    button('neighbours',!!ids.length);
+    field('neighbours').textContent=ids.length?'주변 근육 숨기기':'주변 근육 보기';
+    field('legend').textContent='산호색 · '+name(trace.id)+(trace.other?'　청록색 · '+name(trace.other):'')+
+      (ids.length?'　보라색 · '+ids.map(id=>report.structures[id].label).join(', '):'');
+  }
   let grid=depths;
   const curve=(t:Trace)=>report.curves.find(c=>c.id===t.id && c.other===t.other)!;
   const baseline=()=>filter.value==='sequence'?'balanced':'local';
@@ -141,8 +160,8 @@ function review({atlas,reports,license}:Data) {
     const bounds = new Box3();
     for (const mesh of model.meshes) {
       const visible = mesh.name===trace.id || mesh.name===trace.other;
-      if (!visible) continue;
-      mesh.material=mesh.name===trace.id ? primary : secondary;
+      if (!visible && !neighbours.includes(mesh.name)) continue;
+      mesh.material=!visible ? neighbour : mesh.name===trace.id ? primary : secondary;
       if (!mesh.parent) scene.add(mesh);
       if (mesh.name===trace.id || trace.kind==='muscle') bounds.expandByObject(mesh,true);
     }
@@ -251,7 +270,22 @@ function review({atlas,reports,license}:Data) {
     for (const key of methods) button(key,method===key);
     trace=fine?{...selected,...curve(selected)}:selected;
     field('chosen').textContent=issue.selectedOptions[0].text;
-    field('legend').textContent='산호색 · '+name(trace.id)+(trace.other?'　청록색 · '+name(trace.other):'');
+    toggleNeighbours([]);
+    const joint=fine && group(trace);
+    field('group').hidden=field('neighbours').hidden=!joint;
+    if (joint) {
+      const label=report.structures[joint.extra[0].id].label;
+      field('jointPose').textContent='동시 보정 위치로 · '+percent(joint.extra[0].start);
+      field('coordinated').textContent=joint.extra.length+'개 부위 동시 보정';
+      field('groupPeak').textContent='최대 관통 추정 · 동시 보정 전 '+length(joint.beforeMm)+' → 최종 '+length(joint.afterMm);
+      field('contactLabel').textContent=label+'과의 교차 면 쌍 수 · 동시 보정 전 → 단독 이동 → 동시 보정';
+      field('contacts').replaceChildren(...joint.contacts.map(c=>{
+        const row=document.createElement('p'),values=document.createElement('b');
+        values.textContent=[c.before,c.solo,c.after].join(' → ');
+        row.append(report.structures[c.id].label+' · '+percent(c.depth),values);
+        return row;
+      }));
+    }
     field('type').textContent=labels[trace.kind]+'　기준 '+format(trace.kind,limits[trace.kind])+' 이상';
     const indices = filter.value==='new' ? entries(trace) : depths.map((_,i)=>i);
     field('positions').replaceChildren(...entries(trace).map(i=>{
@@ -322,13 +356,13 @@ function review({atlas,reports,license}:Data) {
       ' → 두께만 '+percent(peaks.raw)+' → 최종 '+percent(peaks.after);
     field('changes').textContent='145개 자세의 신규 경고 · 두께만 '+flags('raw')+'건 → 최종 '+flags('after')+'건';
     filter.length=3;
-    if (report.steps.length) filter.add(new Option('전 구간 보정 · '+traces.filter(sequence).length+'쌍','sequence'));
+    if (report.steps.length||report.groups.length) filter.add(new Option('전 구간 보정 · '+traces.filter(sequence).length+'쌍','sequence'));
     if (report.pairs.length) filter.add(new Option('관통 보정 적용 · '+report.pairs.length+'쌍','adjusted'));
     if (traces.some(t=>peakMm(t)>0)) filter.add(new Option('관통 추정 · 경고 보정 후 깊이순','distance'));
     for (const kind of priority) {
       if (kind!=='volume' && traces.some(t=>t.kind===kind)) filter.add(new Option(labels[kind],kind));
     }
-    filter.value=report.steps.length?'sequence':report.pairs.length?'adjusted':flags('raw')?'new':'volume';
+    filter.value=report.steps.length||report.groups.length?'sequence':report.pairs.length?'adjusted':flags('raw')?'new':'volume';
     list();
   }
   for (const key of methods) field(key).onclick=()=>{
@@ -342,6 +376,17 @@ function review({atlas,reports,license}:Data) {
   zoom.onclick=()=>{
     detail=!detail;
     stop(nearest());
+  };
+  field('jointPose').onclick=()=>{
+    const joint=group(trace)!;
+    toggleNeighbours(joint.contacts.map(c=>c.id));
+    stop(nearest(joint.extra[0].start),true);
+    field('stage').scrollIntoView({block:'start'});
+  };
+  field('neighbours').onclick=()=>{
+    for (const mesh of models[method].meshes) mesh.removeFromParent();
+    toggleNeighbours(neighbours.length?[]:group(trace)!.contacts.map(c=>c.id));
+    stop(nearest(),true);
   };
   field('reset').onclick=()=>stop(nearest(),true);
   field('next').onclick=()=>{ issue.selectedIndex=(issue.selectedIndex+1)%rows.length; choose(); };

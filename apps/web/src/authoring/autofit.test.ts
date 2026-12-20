@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { chooseCompanion, fits } from './group';
 import { fineGrid, improves, intervals, neighbourGrid, samplePair } from './sequence';
 import { penetration } from './penetration';
 import { pairMoves, regression } from './balance';
@@ -305,3 +306,42 @@ it('checks both sides of an edited mesh in off-grid neighbour checks',async()=>{
   expect(checks.some(c=>c.other===id&&c.id==='FJ1464'&&c.kind==='muscle')).toBe(true);
   expect(checks.find(c=>c.other===id&&c.id==='FJ1467')?.values[0].pen?.mm).toBeGreaterThan(8);
 },20000);
+
+it('reports all crossing faces in argument order after swapping hierarchy branches',()=>{
+  const shifted=flat.map((v,i)=>i%3===2?v+.25:v);
+  const far=flat.map((v,i)=>i%3===0?v+10:v);
+  const a=surface(triangles([...far,...shifted,...flat],[0,1,2,3,4,5,6,7,8]));
+  const b=surface(triangles(vertical));
+  const forward:string[]=[],reverse:string[]=[];
+  expect(crossings(a,b,(x,y)=>forward.push(x+'-'+y)).value).toBe(2);
+  crossings(b,a,(x,y)=>reverse.push(y+'-'+x));
+  expect(forward.sort()).toEqual(['1-0','2-0']);
+  expect(reverse.sort()).toEqual(forward);
+});
+
+it('charges overlapping tapers against the same surface budget even between audit poses',()=>{
+  const p={id:'a',other:'b',face:0,narrow:true,crest:true,start:0,end:0,direction:[1,0,0],offsetMm:.25};
+  expect(influence(p,0)).toBe(1);
+  expect(influence(p,.025)).toBeCloseTo(.5);
+  expect(influence(p,.05)).toBe(0);
+  const prior={...p,crest:false,start:.12499,end:.25,offsetMm:2};
+  expect(fits(p,[prior])).toBe(false);
+  expect(fits(p,[{...prior,offsetMm:1.75}])).toBe(true);
+  expect(fits(p,[{...prior,id:'b'}])).toBe(true);
+  expect(fits(p,[{...prior,start:.13}])).toBe(true);
+  expect(fits(p,[{...prior,narrow:false,start:.13}])).toBe(false);
+});
+
+it('refuses to hide off-grid crossings in the total and prefers the least disruptive tie',()=>{
+  const patch={id:'c',other:'a',face:0,start:0,end:0,direction:[1,0,0],offsetMm:.5};
+  const base=[72,72,72,72].map(value=>({value}));
+  const indices=[[0],[1,2,3],[1,3]];
+  const hidden={patch,counts:[74,72,62,72]};
+  const audit={patch,counts:[70,74,62,72]};
+  expect(chooseCompanion([hidden,audit],base,indices)).toBeUndefined();
+  const mixed={patch,counts:[72,70,74,70]};
+  const quiet={patch:{...patch,vertex:1},counts:[72,72,72,72]};
+  expect(chooseCompanion([mixed,quiet],base,indices)).toBe(quiet.patch);
+  const tiny={...mixed,patch:{...patch,offsetMm:.125}};
+  expect(chooseCompanion([quiet,tiny],base,indices)).toBe(tiny.patch);
+});

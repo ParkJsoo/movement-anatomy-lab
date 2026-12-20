@@ -37,8 +37,8 @@ export function pairMoves(model:ReturnType<typeof rig>,id:string,other:string,pe
     .transformDirection(upper.matrix.clone().invert());
   const patches:Patch[]=[];
   for (const name of [inner,outer]) {
-    const offsetMm=Math.min(budget.get(name)!,1,pen.mm*.4);
-    if (!offsetMm) continue;
+    const offsetMm=Math.min(budget.get(name)??0,1,pen.mm*.4);
+    if (offsetMm<=0) continue;
     const inside=name===inner;
     const mesh=model.parts.find(m=>m.name===name)!;
     const face=inside?Math.floor(mesh.geometry.index!.array.indexOf(pen.vertex)/3):pen.face;

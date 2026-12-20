@@ -7,6 +7,7 @@ import { candidateRig } from './candidate';
 import { delivery, queueFor } from './delivery';
 import { type Patch } from './patch';
 import { polish } from './polish';
+import { bisect, relieve, unsafe } from './residual';
 import { validationDepths } from './resolve';
 import { exercises, rig } from './rig';
 
@@ -65,7 +66,7 @@ const makeReport=()=>{
     traces:[{...shared,id:'a',kind:'volume'},{...shared,id:'b',kind:'volume'},
       {...shared,id:'a',kind:'muscle',other:'c',before:after,after}],
     pairs:[],reverted:[],rejected:[],unavailable:['b'],steps:[],stops:[],groups:[],skipped:[],
-    curves:[],fineGrid:[],neighbourGrid:[],
+    curves:[],fineGrid:[],neighbourGrid:[],residual:[],
   };
   return report;
 };
@@ -117,3 +118,38 @@ it('reopens only compatible review candidates and reproduces the edited meshes a
   model.dispose();
   expected.dispose();
 },20000);
+
+it('bisects two exits for one vertex and ignores a cancelling pair',()=>{
+  expect(bisect([1,0,0],[-1,0,0])).toBeUndefined();
+  const axis=bisect([1,0,0],[0,1,0])!;
+  expect(Math.hypot(...axis)).toBeCloseTo(1);
+  expect(axis[0]).toBeCloseTo(Math.SQRT1_2);
+  expect(axis[1]).toBeCloseTo(axis[0]);
+});
+
+it('rejects a single worse pose even when total intersections decrease',()=>{
+  for (const kind of ['muscle','bone','fold'] as const) {
+    const series=(...v:number[])=>[{...scan(...v)[0],kind}];
+    expect(unsafe(series(4,5,3),series(2,4,4),[[0,1],[2]])).toBe('faces');
+    expect(unsafe(series(4,5,3),series(2,4,3),[[0,1],[2]])).toBeUndefined();
+    expect(()=>unsafe(series(4,5,3),series(2,4),[[0,1]])).toThrow('Inconsistent');
+  }
+  const depth=(...v:number[])=>[{...scan()[0],values:v.map(hit)}];
+  expect(unsafe(depth(3,3,3),depth(2,2,3.03),[[0,1],[2]])).toBe('sum');
+  expect(unsafe(depth(3,3),scan(3,3),[[0,1]])).toBe('unsampled');
+});
+
+it('keeps fixed neighbours in the review queue and distinguishes failed attempts',()=>{
+  const r=makeReport(),a=r.traces[2];
+  const entry={id:'a',other:'c',beforeMm:7.2,afterMm:7,extra:[{...primary,id:'a',other:'c'}],attempts:1};
+  r.residual.push(entry);
+  const {queue}=delivery(r,models,summary(r),validation);
+  expect(queue.residual).toEqual([entry]);
+  expect(queue.issues[0].reason).toBe('residual');
+  r.residual[0]={...entry,extra:[],reason:'budget'};
+  expect(queueFor(r)[0]).toMatchObject({reason:'outside',residualStop:'budget'});
+  a.after=depths.map(()=>hit(.99));
+  const quiet=relieve(r,[]);
+  expect(quiet.residual).toEqual([]);
+  expect(quiet.patches).toBe(r.patches);
+});

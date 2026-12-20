@@ -1,11 +1,11 @@
 import { armIds } from '../anatomy/fullBody/armProfiles';
 import { depths, limits, type summary } from './audit';
 import { mm } from './balance';
-import type { coordinate } from './group';
+import type { relieve } from './residual';
 import { validationDepths, type validateVolume } from './resolve';
 import { exercises } from './rig';
 
-type Report=ReturnType<typeof coordinate>;
+type Report=ReturnType<typeof relieve>;
 type Validation=ReturnType<typeof validateVolume>;
 export const reasons={
   new:'새 경고', bone:'뼈와 교차', outside:'공통 21개 부위 밖의 근육', unsampled:'관통 측정점 없음',
@@ -30,16 +30,17 @@ export function queueFor(report:Report) {
     });
     const sample=t.after[peak];
     const pair=(p:{id:string;other:string})=>p.id===id && p.other===other;
-    const selected=report.groups.some(g=>pair(g)||g.contacts.some(c=>
+    const relief=report.residual.find(pair);
+    const selected=!!relief?.extra.length||report.groups.some(g=>pair(g)||g.contacts.some(c=>
       (id===g.extra[0].id&&other===c.id)||(other===g.extra[0].id&&id===c.id))) ||
       report.steps.some(pair)||report.pairs.some(pair);
     const excluded=report.rejected.find(pair);
-    const reason=added.length?'new':kind!=='muscle'?kind:!shared.has(other!)?'outside':
+    const reason=added.length?'new':kind!=='muscle'?kind:!shared.has(other!) && !relief?.extra.length?'outside':
       !sample.pen?'unsampled':selected?'residual':excluded?'excluded':'remaining';
     return [{id,other,kind,label:labels(id)+(other?' / '+labels(other):''),reason,
       explanation:reasons[reason],poses:flags.length,index:peak,depth:depths[peak],sample,
       newPoses:added.length,excluded:selected?undefined:excluded?.reason,intervalStop:report.stops.find(pair)?.reason,
-      groupStop:report.skipped.find(pair)?.reason}];
+      groupStop:report.skipped.find(pair)?.reason,residualStop:relief?.reason}];
   }).sort((a,b)=>b.newPoses-a.newPoses || mm(b.sample)-mm(a.sample) || b.poses-a.poses);
 }
 
@@ -63,7 +64,7 @@ export function delivery(report:Report,models:Record<string,string>,stats:Return
   ];
   const passed=!blocked.length;
   const queue={exercise,label:exercises[exercise].label,passed,blocked,issues,missing,groups,stops:report.stops,
-    skipped:report.skipped,validationPeak:validation.peak,newFlags:stats.newFlags};
+    skipped:report.skipped,residual:report.residual,validationPeak:validation.peak,newFlags:stats.newFlags};
   const candidate=passed?{
     format:'arm-fit-v1',exercise,models,reviewRequired:true,
     order:['start','end','middle'],offsetUnit:'mm',radii,patches,

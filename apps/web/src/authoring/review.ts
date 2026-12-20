@@ -6,7 +6,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { cycle, phaseAt } from '../anatomy/fullBody/cycle';
 import { depths, limits, type Kind } from './audit';
-import type { coordinate } from './group';
+import type { relieve } from './residual';
 import type { delivery } from './delivery';
 import { exercises, rig, type Exercise } from './rig';
 
@@ -39,7 +39,7 @@ function format(k:Kind,x:number) {
 type Packed = {name:string;userData:Mesh['userData'];positions:string;indices:string};
 const methods=['before','raw','local','balanced','after'] as const;
 type Method=typeof methods[number];
-type Report=ReturnType<typeof coordinate> & {
+type Report=ReturnType<typeof relieve> & {
   peaks:Record<Method,number>;
   queue:ReturnType<typeof delivery>['queue'];
 };
@@ -132,7 +132,8 @@ function review({atlas,reports,license}:Data) {
   const focus = new Vector3();
   const pairing=(t:Trace)=>report.pairs.find(p=>p.id===t.id && p.other===t.other);
   const group=(t:Trace)=>report.groups.find(g=>g.id===t.id && g.other===t.other);
-  const sequence=(t:Trace)=>!!group(t)||report.steps.some(s=>s.id===t.id && s.other===t.other);
+  const residual=(t:Trace)=>report.residual.find(s=>s.id===t.id && s.other===t.other && s.extra.length);
+  const sequence=(t:Trace)=>!!residual(t)||!!group(t)||report.steps.some(s=>s.id===t.id && s.other===t.other);
   let neighbours:string[]=[];
   function toggleNeighbours(ids:string[]) {
     neighbours=ids;
@@ -291,13 +292,32 @@ function review({atlas,reports,license}:Data) {
       const {rounds,start,pending}=joint.history;
       field('rounds').textContent='추가 보정 '+rounds.length+'회 · 교차 면 쌍이 늘어난 항목 '+start.length+' → '+pending.length+'건';
       field('coordinated').textContent=joint.extra.length+'개 부위 동시 보정';
-      field('groupPeak').textContent='최대 관통 추정 · 동시 보정 전 '+length(joint.beforeMm)+' → 최종 '+length(joint.afterMm);
+      field('groupPeak').textContent='최대 관통 추정 · 동시 보정 전 '+length(joint.beforeMm)+' → 동시 보정 후 '+length(joint.afterMm);
       field('contactLabel').textContent=label+'과의 교차 면 쌍 수 · 동시 보정 전 → 단독 이동 → 동시 보정';
       field('contacts').replaceChildren(...joint.contacts.map(c=>{
         const row=document.createElement('p'),values=document.createElement('b');
         values.textContent=[c.before,c.solo,c.after].join(' → ');
         row.append(report.structures[c.id].label+' · '+percent(c.depth),values);
         return row;
+      }));
+    }
+    const relief=residual(trace);
+    field('residual').hidden=!relief;
+    if (relief) {
+      field('residualPeak').textContent='513개 자세의 최대 관통 · '+length(relief.beforeMm)+' → '+length(relief.afterMm);
+      field('targets').replaceChildren(...relief.extra.map(p=>{
+        const jump=document.createElement('button');
+        jump.textContent=report.structures[p.id].label+' · '+percent(p.start)+(p.start===p.end?'':'–'+percent(p.end));
+        jump.onclick=()=>{
+          filter.value='sequence';
+          list();
+          issue.selectedIndex=rows.findIndex(s=>s.id===relief.id && s.other===relief.other);
+          method='after';
+          choose();
+          stop(nearest(p.start),true);
+          field('stage').scrollIntoView({block:'start'});
+        };
+        return jump;
       }));
     }
     field('type').textContent=labels[trace.kind]+'　기준 '+format(trace.kind,limits[trace.kind])+' 이상';
@@ -333,7 +353,7 @@ function review({atlas,reports,license}:Data) {
     if (item) {
       field('positions').replaceChildren();
       field('peak').textContent='검토 위치로';
-      const stopReason=item.groupStop??item.excluded;
+      const stopReason=relief?undefined:item.residualStop??item.groupStop??item.excluded;
       const note=stopReason?stops[stopReason]:undefined;
       field('description').textContent=[item.explanation,note,
         '145개 자세 중 '+item.poses+'개에서 기준 이상','검토 위치 '+percent(item.depth)].filter(Boolean).join(' · ');
@@ -394,13 +414,13 @@ function review({atlas,reports,license}:Data) {
     field('missingList').textContent=missing.map(m=>name(m.id)).join(', ');
     filter.length=3;
     if (issues.length) filter.add(new Option('남은 항목 · '+issues.length+'건','queue'));
-    if (report.steps.length||report.groups.length) filter.add(new Option('전 구간 보정 · '+traces.filter(sequence).length+'쌍','sequence'));
+    if (traces.some(sequence)) filter.add(new Option('전 구간 보정 · '+traces.filter(sequence).length+'쌍','sequence'));
     if (report.pairs.length) filter.add(new Option('관통 보정 적용 · '+report.pairs.length+'쌍','adjusted'));
     if (traces.some(t=>peakMm(t)>0)) filter.add(new Option('관통 추정 · 경고 보정 후 깊이순','distance'));
     for (const kind of priority) {
       if (kind!=='volume' && traces.some(t=>t.kind===kind)) filter.add(new Option(labels[kind],kind));
     }
-    filter.value=report.steps.length||report.groups.length?'sequence':report.pairs.length?'adjusted':flags('raw')?'new':'volume';
+    filter.value=traces.some(sequence)?'sequence':report.pairs.length?'adjusted':flags('raw')?'new':'volume';
     list();
   }
   for (const key of methods) field(key).onclick=()=>{

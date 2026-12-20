@@ -232,6 +232,8 @@ it('moves two neighbouring surfaces apart at a measured crossing and restores re
   expect(pen.mm).toBeGreaterThan(6);
   const patches=pairMoves(model,id,other,pen,0,new Map([[id,1],[other,1]]));
   expect(patches).toHaveLength(2);
+  expect(pairMoves(model,id,other,pen,0,new Map([[id,1]]))).toMatchObject([{id,offsetMm:1}]);
+  expect(pairMoves(model,id,other,pen,0,new Map([[id,-.1]]))).toEqual([]);
   expect(pairMoves(model,id,other,pen,0,new Map([[id,0],[other,.25]]))).toMatchObject([{id:other,offsetMm:.25}]);
   const pair=rig('bench-press',atlas,benchRadii,patches);
   const surfaces=[a,b].map(s=>surface(pair.parts.find(m=>m.name===s.mesh.name)!));

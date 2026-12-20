@@ -22,6 +22,7 @@ aside{padding:18px}
 #delivery{font-weight:700;font-size:14px}
 #outstanding{font-size:14px;color:#00675e;border-color:#75a8a2}
 #missing{margin:6px 0 12px;color:#4c6065;font-size:14px}
+#residual{margin:12px 0;padding:12px;background:#edf5f4;border-radius:10px;font-size:14px}#targets{margin-top:8px}
 #rounds{color:#375b59}
 #selection{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;margin:3px 0 10px;border:1px solid #cad4d5;border-radius:9px;font-weight:600}
 #selection:focus-within{outline:2px solid #00675e}
@@ -79,6 +80,12 @@ footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 <div id="selection"><span aria-hidden="true" id="chosen"></span><select id="issue"></select></div>
 <div id="value"><b id="type"></b><p id="penetration"></p><p id="reading"></p><div id="flag"></div></div>
 <p id="description"></p><div id="positions"></div>
+<div id="residual" hidden>
+<strong>잔여 관통 보정</strong>
+<p id="residualPeak"></p>
+<small>이동한 부위를 누르면 보정 구간으로 이동합니다.</small>
+<div class="line" id="targets"></div>
+</div>
 <div id="group" hidden>
 <strong id="coordinated"></strong>
 <p id="groupPeak"></p><p id="rounds"></p>
@@ -92,7 +99,7 @@ footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 <footer>
 <p>모형의 접촉과 변형을 검토하는 제작용 자료입니다. 경고 보정은 두께 보정으로 새로 생긴 경고를 조정합니다. 구간 보정 전에는 한 자세의 관통을 중심으로 조정하고, 최종 후보는 전체 표본에서 가장 큰 관통을 줄입니다. 관통 깊이는 교차한 두 표면의 내부 정점에서 잰 거리 중 가장 큰 값입니다. 정점 사이의 겹침은 놓칠 수 있으며 표면이 접히면 안팎 판정이 달라질 수 있습니다. 부착 표지는 실제 부착면을 대신할 수 없습니다. 큰가슴근 배부분의 몸통 쪽과 자쪽손목굽힘근 자갈래의 손목 쪽은 양쪽 모두 표지가 없어 검사하지 못했습니다.</p>
 <details><summary>검사 범위와 출처</summary>
-<p>9개 자세에서 두께를 맞추고 145개 자세에서 교차와 변형을 검사합니다. 공통 근육 중 좌우에서 각각 가장 깊게 겹친 한 쌍을 513개 자세에서 비교합니다. 동시 보정에서는 이동 구간에 해당하는 513개 표본과 추가 64개 표본에서 주변 구조도 검사합니다. 동시 보정 뒤 교차 면 쌍이 늘어난 자세는 주변 부위의 이동량과 구간을 다시 조정합니다. 자세와 구조 쌍의 조합을 한 건으로 셉니다. 남은 항목은 145개 자세에서 하나라도 기준 이상인 검사 항목이며, 신규 경고와 관통 추정치가 큰 항목을 먼저 표시합니다. 별도 64개 자세에서 부피를 평가합니다. 신규 경고는 같은 자세에서 기존 앱이 기준 미만이고 후보가 기준 이상인 경우입니다. 기존에 있던 교차는 전체 검토 대상에서 볼 수 있습니다. 양쪽을 따로 검사하며 같은 쪽 가슴·어깨·위팔·팔꿈치·아래팔 근육과 지정 뼈 7종을 대조합니다. 표본 사이, 반대쪽, 접선·공면 접촉과 완전한 포함은 판정하지 않습니다.</p>
+<p>9개 자세에서 두께를 맞추고 145개 자세에서 교차와 변형을 검사합니다. 공통 근육 중 좌우에서 각각 가장 깊게 겹친 한 쌍을 513개 자세에서 비교합니다. 동시 보정에서는 이동 구간에 해당하는 513개 표본과 추가 64개 표본에서 주변 구조도 검사합니다. 동시 보정 뒤 교차 면 쌍이 늘어난 자세는 주변 부위의 이동량과 구간을 다시 조정합니다. 자세와 구조 쌍의 조합을 한 건으로 셉니다. 남은 항목은 145개 자세에서 하나라도 기준 이상인 검사 항목이며, 신규 경고와 관통 추정치가 큰 항목을 먼저 표시합니다. 잔여 관통 보정은 공통 부위 밖의 근육과 겹친 경우도 포함합니다. 공통 21개 부위만 움직입니다. 별도 64개 자세에서 부피를 평가합니다. 신규 경고는 같은 자세에서 기존 앱이 기준 미만이고 후보가 기준 이상인 경우입니다. 기존에 있던 교차는 전체 검토 대상에서 볼 수 있습니다. 양쪽을 따로 검사하며 같은 쪽 가슴·어깨·위팔·팔꿈치·아래팔 근육과 지정 뼈 7종을 대조합니다. 표본 사이, 반대쪽, 접선·공면 접촉과 완전한 포함은 판정하지 않습니다.</p>
 <p>BodyParts3D Release 4.0 © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">원본</a> · 일부 표면 선별·변형, 자세와 색 조정, 풀업용 근육 추가</p>
 <pre style="white-space:pre-wrap" id="license"></pre></details>
 </footer>

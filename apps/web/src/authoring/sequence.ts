@@ -13,8 +13,8 @@ const total=(rs:Reading[])=>rs.reduce((s,r)=>s+mm(r),0);
 // Cluster high samples by movement progress. The grid is not uniform.
 // Nearby peaks share one plateau with smooth shoulders, even when the
 // closest exit switches to a different triangle inside that plateau.
-export function intervals(readings:Reading[]) {
-  const threshold=Math.max(1,peak(readings)-.65);
+export function intervals(readings:Reading[],margin=.65) {
+  const threshold=Math.max(1,peak(readings)-margin);
   const groups:number[][]=[];
   for (const [i,r] of readings.entries()) {
     if (mm(r)<threshold) continue;
@@ -48,7 +48,6 @@ function rank(report:Balanced,atlas:Mesh[],t:Trace) {
   const model=rig(report.exercise,atlas,report.radii,report.patches);
   const budget=remaining(model,report.patches);
   const [a,b]=[t.id,t.other!].map(id=>surface(model.parts.find(m=>m.name===id)!));
-  const upper=model.meshes.find(m=>m.userData.label==='위팔뼈' && m.userData.side===a.mesh.userData.side)!;
   const options=intervals(t.after).slice(0,2).flatMap(({start,end,seeds})=>seeds.flatMap(index=>{
     model.apply(phaseAt(depths[index],0));
     const pen=t.after[index].pen!;
@@ -81,6 +80,17 @@ function rank(report:Balanced,atlas:Mesh[],t:Trace) {
       }
     }
   }
+  evaluate(model,a,b,options);
+  model.dispose();
+  return options.filter(o=>improves(t,o.next))
+    .sort((x,y)=>peak(x.next)-peak(y.next)||total(x.next)-total(y.next)||x.patch.offsetMm-y.patch.offsetMm)
+    .map(o=>o.patch);
+}
+
+type Target=ReturnType<typeof surface>;
+export function evaluate(model:ReturnType<typeof rig>,a:Target,b:Target,
+  options:{patch:Patch;target:Target;move:ReturnType<typeof bindPatch>;next:Reading[]}[]) {
+  const upper=model.meshes.find(m=>m.userData.label==='위팔뼈' && m.userData.side===a.mesh.userData.side)!;
   for (const [i,d] of depths.entries()) {
     const active=options.filter(o=>influence(o.patch,d));
     if (!active.length) continue;
@@ -101,10 +111,6 @@ function rank(report:Balanced,atlas:Mesh[],t:Trace) {
       target.update();
     }
   }
-  model.dispose();
-  return options.filter(o=>improves(t,o.next))
-    .sort((x,y)=>peak(x.next)-peak(y.next)||total(x.next)-total(y.next)||x.patch.offsetMm-y.patch.offsetMm)
-    .map(o=>o.patch);
 }
 
 export function improves(t:Trace,next:Reading[]) {

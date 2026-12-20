@@ -1,6 +1,6 @@
 import { Vector3, type Quaternion, type Mesh, type Group, type OrthographicCamera, type Scene } from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { MotionDefinition } from './types';
+import type { MotionDefinition, MotionFocus } from './types';
 
 export interface MotionFrame {
   definition:MotionDefinition;
@@ -9,6 +9,7 @@ export interface MotionFrame {
   alternate?:boolean;
   original?:boolean;
   refocus?:number;
+  torso?:MotionFocus;
   follow:string|null;
   handle:{current:HTMLButtonElement|null};
   overlays:{current:HTMLElement|null}[];
@@ -38,6 +39,8 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
   let last:string|null = null;
   let refocus = 0;
   const tracked = new Vector3();
+  let torso:MotionFocus|undefined;
+  const previousOrigin = new Vector3();
   return {
     update(frame:MotionFrame) {
       if (decoration) decoration.visible = !frame.solo && !(rig.hideEquipmentOnFollow && frame.follow);
@@ -61,6 +64,17 @@ export function motionStage(definition:MotionDefinition, scene:Scene, model:Grou
       }
       const target = frame.follow && targets.get(frame.follow);
       if (!frame.solo || !target || last!==frame.follow) reference = undefined;
+      // A preset starts in torso coordinates. Track translation only, so
+      // orbit, manual zoom and the camera during a shape comparison are stable.
+      if (frame.torso && !target) {
+        if (torso!==frame.torso) previousOrigin.set(0,0,0);
+        const delta=origin.clone().sub(previousOrigin);
+        controls.target.add(delta);
+        camera.position.add(delta);
+        previousOrigin.copy(origin);
+        controls.update();
+      }
+      torso=target ? undefined : frame.torso;
       if (target) {
         const sphere = target.geometry.boundingSphere!;
         const center = target.localToWorld(sphere.center.clone());

@@ -226,6 +226,7 @@ export function AtlasView(props: Props) {
         });
       };
       let focus: Focus | undefined;
+      let tracking: Focus | undefined;
       let guide: ReturnType<typeof conditionShape> | undefined;
       let topic: Condition | undefined;
       let previousFrame = -1;
@@ -251,7 +252,7 @@ export function AtlasView(props: Props) {
       const size = () => {
         const w = container.clientWidth / (split ? 2 : 1), h = container.clientHeight;
         if (!w || !h || !focus) return;
-        const widthRatio = latest.current.motion?.definition.widthRatio ?? (focus.span > 1500 ? .39 : 1);
+        const widthRatio = latest.current.motion?.torso ? 860/760 : latest.current.motion?.definition.widthRatio ?? (focus.span > 1500 ? .39 : 1);
         const height = focus.span * Math.max(1, widthRatio * h / w);
         camera.right = height * w / h / 2; camera.left = -camera.right;
         camera.top = height / 2; camera.bottom = -camera.top;
@@ -314,7 +315,8 @@ export function AtlasView(props: Props) {
             size();
           }
           previousFrame = frame;
-        } else if (!condition && latest.current.focus !== focus) {
+        } else if (!condition && (latest.current.focus !== focus || tracking !== latest.current.motion?.torso)) {
+          tracking = latest.current.motion?.torso;
           focus = latest.current.focus;
           controls.target.fromArray(focus.camera?.target ?? focus.center);
           if (focus.camera) camera.position.fromArray(focus.camera.position);

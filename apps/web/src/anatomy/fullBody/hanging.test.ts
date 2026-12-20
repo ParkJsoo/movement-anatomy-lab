@@ -188,3 +188,51 @@ it('풀업의 등판 양쪽은 몸통 기준으로 짧아지고 복귀하며 기
   }
   rig.dispose?.();
 });
+
+it('등 확대와 사선은 모든 자세에서 몸통을 따라가고 확대 배율과 회전은 유지한다',()=>{
+  const model=new Group(),scene=new Scene();
+  scene.add(model);
+  model.scale.setScalar(1000);
+  pullUp.addSurfaces!(model);
+  const camera=new OrthographicCamera(-430,430,380,-380,1,9000);
+  const controls=new OrbitControls(camera,document.createElement('canvas'));
+  const meshes=model.children as Mesh[];
+  const stage=motionStage(pullUp,scene,model,meshes,camera,controls);
+  for (const view of ['back','angle'] as const) {
+    const torso=pullUp.backFocus!(view);
+    controls.target.fromArray(torso.center);
+    camera.position.fromArray(torso.camera!.position);
+    camera.zoom=torso.camera!.zoom;
+    camera.updateProjectionMatrix();
+    const direction=camera.position.clone().sub(controls.target);
+    const update=(phase:number,original=false)=>{
+      stage.update({definition:pullUp,phase,original,torso,label:'풀업',follow:null,solo:false,
+        handle:{current:null},overlays:[],opacity:1,reveal:false});
+      camera.updateMatrixWorld();
+    };
+    for (const phase of [.5,.75,1,0,.25,.5]) {
+      update(phase);
+      const center=new Vector3().fromArray(torso.center).add(model.position);
+      expect(controls.target.distanceTo(center)).toBeLessThan(.001);
+      expect(camera.position.distanceTo(center.add(direction))).toBeLessThan(.001);
+      for (const mesh of meshes) {
+        const p=mesh.geometry.attributes.position;
+        let extent=0;
+        for (let i=0;i<latLayout.fold*latLayout.count;i++) {
+          const vertex=new Vector3().fromBufferAttribute(p,i);
+          const ndc=mesh.localToWorld(vertex).project(camera);
+          extent=Math.max(extent,Math.abs(ndc.x),Math.abs(ndc.y));
+        }
+        expect(extent).toBeLessThan(1);
+      }
+    }
+    camera.zoom=2;
+    camera.position.x+=150;
+    const moved=camera.position.clone();
+    update(.5,true);
+    expect(camera.position.distanceTo(moved)).toBeLessThan(.001);
+    expect(camera.zoom).toBe(2);
+  }
+  stage.dispose();
+  controls.dispose();
+});

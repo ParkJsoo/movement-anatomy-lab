@@ -20,6 +20,10 @@ for (const [query,id,label,cue,part] of [
     const slider = page.getByLabel(label+' 재생 위치',{exact:true});
     const handle = button(part ? part+'을 위아래로 끌어 높이 조절' : '골반을 위아래로 끌어 풀업 높이 조절');
     await expect(slider).toHaveValue('0',{timeout:20000});
+    if (id==='pull-up') {
+      await expect(button('등 확대')).toHaveAttribute('aria-pressed','true');
+      await button('전신 맞춤').click();
+    }
     await expect(page.getByText((part ?? '골반')+' 끌기',{exact:true})).toBeVisible();
     for (const [width,height] of (isMobile ? [[390,844]] : [[1440,960],[820,1080]])) {
       await page.setViewportSize({width,height});
@@ -33,7 +37,7 @@ for (const [query,id,label,cue,part] of [
       await expect(slider).toHaveValue('0');
       await page.screenshot({path:info.outputPath(id+width+'.jpg'),scale:'css'});
     }
-    await button(cue).click();
+    await button(id==='pull-up'?'최고점 · 턱이 봉 위로':cue).click();
     await expect(slider).toHaveValue('500');
     const bones = button('광배근과 뼈 보기');
     if (part) await expect(bones).toHaveCount(0);
@@ -81,7 +85,7 @@ test('검색에서 열린 풀업과 견갑 풀업을 같은 단계에서 왕복�
   const search = page.getByRole('searchbox');
   await search.fill('광배근');
   await search.press('Enter');
-  await button('턱이 봉 위로').click({timeout:20000});
+  await button('최고점 · 턱이 봉 위로').click({timeout:20000});
   const canvas = page.locator('canvas').first();
   await canvas.evaluate(node=>node.dataset.comparison='same');
   await button('재생 속도 변경').click();

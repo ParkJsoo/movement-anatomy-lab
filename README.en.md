@@ -19,9 +19,9 @@ Squat · Deadlift · Bench press · Pull-up — Green handles mark where you can
 
 The app includes **seven full-body exercises**. Alongside the four shown above are the scapular pull-up, hanging knee raise and hanging leg raise. The atlas also lets you compare superficial and deeper muscles and find exercises by body region.
 
-Pull-ups, bench presses and scapular pull-ups use fitted muscle shapes for 21 regions of the chest, shoulders and arms. Choose **변화 확대** to focus on an example muscle, then compare **보정 전** (original) and **보정 후** (fitted) at the same pose. Some surfaces may still overlap. Thickness changes do not measure muscle activation.
+Pull-ups, bench presses and scapular pull-ups use fitted muscle shapes for 21 regions of the chest, shoulders and arms. For pull-ups, open **형태 비교** (shape comparison) first. Choose **변화 확대** to focus on the example region, then compare **보정 전** (original) and **보정 후** (fitted) at the same pose. Some surfaces may still overlap. Thickness changes do not measure muscle activation.
 
-In the pull-up, the latissimus dorsi extends from the armpit to the lower back. Its contours change on both sides as the body rises. Fibre strokes and pale borders are illustrative.
+The pull-up opens in **등 확대** (back close-up) and tracks both sides of the latissimus dorsi. Tap a phase below the model to pause at the hang, ascent, top, descent or return. Choose **사선** (oblique view) to inspect the folds near the armpits or **전신** (full body) to see the bar and feet. Fibre strokes illustrate approximate fibre directions.
 
 ## Following the kneecap through a squat
 

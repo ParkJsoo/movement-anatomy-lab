@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bone, Check, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Bone, Scan, PersonStanding, Split, Check, ChevronsLeftRight, ChevronsUpDown, Rotate3D, ZoomIn, Expand, Info, Layers, Minus, Pause, Play, Plus, RotateCcw, Search, Undo2, X } from 'lucide-react';
 import { LicenseLink } from '../../LicenseLink';
 import { AtlasView } from '../AtlasView';
 import { cameFrom, cameFromDirectory } from '../structureLinks';
@@ -9,12 +9,13 @@ import { observation, structureRank } from '../motionStructures';
 import { motions, studyUrl } from '../motions';
 import { StructureFilter, matchesFilter, type VisibilityFilter } from './StructureFilter';
 import { MotionHandle } from './MotionHandle';
-import type { MotionDefinition, MotionEntry } from './types';
+import type { BackView, MotionDefinition, MotionEntry, MotionFocus } from './types';
 import { configuredCatalog, useStudies } from '../useStudies';
 import { useMotionPlayback } from './useMotionPlayback';
 import '../atlas.css';
 import '../bodyHome.css';
 import './player.css';
+import './pullPlayer.css';
 
 type Panel = '구조 필터'|'구조 찾기'|'표시층'|'모형 정보';
 type Selection = {chosen:string|null; follow:string|null; reveal:boolean; solo:boolean};
@@ -60,6 +61,7 @@ function Session({motion,definition}:Props) {
   const player = useMotionPlayback(ready,active.durationMs);
   function switchMotion(next:MotionEntry) {
     if (next.id===id) return;
+    if (next.id==='pull-up' && original) setCompare(true);
     setAlternate(next.id!==motion.id);
     // Keep one history entry so Back still returns to the original search.
     const url = new URL(location.href);
@@ -67,7 +69,8 @@ function Session({motion,definition}:Props) {
     try { history.replaceState(history.state,'',url); } catch { /* Restricted history. */ }
     document.title = 'Movement Anatomy Lab · 전신 '+next.label;
   }
-  const [focus,setFocus] = useState(initialFocus);
+  const pull = id==='pull-up' && !!definition.backFocus;
+  const [compare,setCompare] = useState(false);
   const [zoom,setZoom] = useState(0);
   const [items,setItems] = useState<Surface[]>([]);
   const [entry] = useState(()=>{
@@ -78,6 +81,9 @@ function Session({motion,definition}:Props) {
       bones:!ids.length && views.length===1 && views[0]===boneView?.id,
     };
   });
+  const [focus,setFocus] = useState<MotionFocus>(()=>
+    id==='pull-up' && definition.backFocus && !entry.structure && !entry.params.has('observe')
+      ? definition.backFocus('back') : initialFocus());
   const [observing,setObserving] = useState(entry.params.has('observe'));
   const observed = useMemo(()=>observing ? observation(motion,entry.params,items,pair) : undefined,
     [observing,motion,entry,items,pair]);
@@ -187,6 +193,13 @@ function Session({motion,definition}:Props) {
     setFollow(null);
     setFocus(initialFocus());
   }
+  function frameBack(view:BackView) {
+    pendingEntry.current = null;
+    setSolo(false);
+    setReveal(false);
+    setFollow(null);
+    if (definition.backFocus) setFocus(definition.backFocus(view));
+  }
   function isolate(item:Surface) {
     if (!solo) setFollow(item.id);
     setReveal(false);
@@ -205,7 +218,7 @@ function Session({motion,definition}:Props) {
     if (!items.some(s=>matchesFilter(next,s.id))) return;
     setLayers(1,next);
     setChosen(null);
-    if (follow) resetView();
+    if (follow || (focus.view && next.mode==='only')) resetView();
     sheet.current?.close();
   }
   function hideMuscles() {
@@ -225,7 +238,11 @@ function Session({motion,definition}:Props) {
     return null;
   });
   const fallback = configuredCatalog && <CatalogLink id={id} label={label}/>;
-  return <main className="body-home full-body">
+  const torso = focus.view && !follow ? focus : undefined;
+  const showControl = control && !torso;
+  const step = Math.round(player.phase*1000);
+  const currentStep = step===0?0:step<500?1:step===500?2:step<1000?3:4;
+  return <main className="body-home full-body" data-pull={pull || undefined}>
     <header className="fb-bar">
       {returnLabel ? <button aria-label={returnLabel+(returnLabel==='상세 지도'?'로':'으로')+' 돌아가기'} onClick={()=>history.back()}>
         <ArrowLeft size={20}/><span>{returnLabel}</span>
@@ -247,10 +264,19 @@ function Session({motion,definition}:Props) {
         <button aria-label="모형 정보" title="모형 정보" onClick={()=>show('모형 정보')}><Info size={20}/></button>
       </div>
     </header>
-    {ready && !selected && <div className="fb-gestures" data-dismissed={explored}>
+    {ready && pull && <div className="pull-views" role="group" aria-label="풀업 시점">
+      <button aria-pressed={torso?.view==='back'} onClick={()=>frameBack('back')}><Scan size={16}/>등 확대</button>
+      <button aria-pressed={torso?.view==='angle'} onClick={()=>frameBack('angle')}><Rotate3D size={16}/>사선</button>
+      <button aria-pressed={!follow && !torso} aria-label="전신 맞춤" onClick={resetView}><PersonStanding size={17}/>전신</button>
+      <button aria-expanded={compare} onClick={()=>{
+        setCompare(!compare);
+        if (compare) setOriginal(false);
+      }}><Split size={15}/>형태 비교</button>
+    </div>}
+    {ready && !pull && !selected && <div className="fb-gestures" data-dismissed={explored}>
       <span><Rotate3D aria-hidden/>빈 곳 끌어 회전</span>
       <span><ZoomIn aria-hidden/><span className="fb-wheel">휠로 확대</span><span className="fb-pinch">두 손가락 벌려 확대</span></span>
-      {control && <span className="fb-gesture-part">
+      {showControl && <span className="fb-gesture-part">
         {control.axis==='x' ? <ChevronsLeftRight aria-hidden/> : <ChevronsUpDown aria-hidden/>}
         {control.part} 끌기
       </span>}
@@ -289,14 +315,15 @@ function Session({motion,definition}:Props) {
         }
       }} onStatus={setStatus} onSelect={item=>pick(item)}
         visible={surfaces.visible} display={surfaces.display}
-        motion={{definition,label,alternate,original,refocus,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
+        motion={{definition,label,alternate,original,refocus,torso,phase:player.phase,follow,handle,overlays:[actions,picked],opacity,reveal:!!group || reveal,solo,highlighted:group?.ids ?? highlighted}}/>
       {ready && <>
-        {control && <MotionHandle key={id} control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
+        {pull && !selected && !explored && <div className="pull-hint">{torso?'끌어 회전 · 눌러 선택':'골반 끌기'}</div>}
+        {showControl && <MotionHandle key={id} control={control} handle={handle} player={player} onUndo={phase=>{setExplored(true);setUndo(phase);}}/>}
         <div className="fb-actions" ref={actions}>
           <button title="표시층" aria-label="표시층" onClick={()=>show('표시층')}><Layers size={20}/></button>
           <button title="확대" aria-label="확대" onClick={()=>{setExplored(true);setZoom(z=>z+1);}}><Plus size={20}/></button>
           <button title="축소" aria-label="축소" onClick={()=>{setExplored(true);setZoom(z=>z-1);}}><Minus size={20}/></button>
-          <button title="전신 맞춤" aria-label="전신 맞춤" onClick={resetView}><Expand size={19}/></button>
+          {!pull && <button title="전신 맞춤" aria-label="전신 맞춤" onClick={resetView}><Expand size={19}/></button>}
           {undo!==undefined && <button title="자세 되돌리기" aria-label="자세 되돌리기" onClick={()=>{player.seek(undo);setUndo(undefined);}}><Undo2 size={20}/></button>}
         </div>
       </>}
@@ -317,11 +344,19 @@ function Session({motion,definition}:Props) {
         <button aria-pressed={solo} onClick={()=>isolate(selected)}>{solo?'주변 복원':'선택만 보기'}</button>
         <button aria-label="선택 해제" onClick={()=>{setChosen(null);setSolo(false); if (follow) resetView();}}><X size={17}/></button>
       </div>}
-      {muscleFit && <div role="group" aria-label="근육 형태 비교" className="fb-fit">
+      {muscleFit && (!pull || compare) && <div role="group" aria-label="근육 형태 비교" className="fb-fit">
         <span>근육 형태</span>
         <button aria-pressed={original} onClick={()=>compareFit(true)}>보정 전</button>
         <button aria-pressed={!original} onClick={()=>compareFit(false)}>보정 후</button>
-        {example && <button className="fb-example" onClick={()=>{
+        {(pull || example) && <button className="fb-example" onClick={()=>{
+          if (pull) {
+            setLayers(1);
+            setChosen(null);
+            frameBack('back');
+            player.seek(.25);
+            return;
+          }
+          if (!example) return;
           pick(example,true);
           // Resize the camera for the selection bar before framing the muscle.
           setFocus(initialFocus());
@@ -337,7 +372,13 @@ function Session({motion,definition}:Props) {
           <input type="range" aria-label={label+' 재생 위치'}
             aria-valuetext={comparison ? positionText(player.phase) : undefined} min={0} max={1000} value={Math.round(player.phase*1000)}
             onChange={e=>player.seek(e.currentTarget.valueAsNumber/1000)}/>
-          {cue && <button title={comparison?'최고점으로 이동':undefined} style={{left:cue.phase*100+'%'}} onClick={()=>player.seek(cue.phase)}>{cue.label}</button>}
+          {pull && <div className="pull-steps">
+            {['매달림','상승','최고점','하강','복귀'].map((name,i)=><button key={name}
+              aria-label={i===2?'최고점 · '+cue?.label:undefined}
+              aria-current={currentStep===i?'step':undefined}
+              onClick={()=>player.seek(i/4)}>{name}</button>)}
+          </div>}
+          {!pull && cue && <button title={comparison?'최고점으로 이동':undefined} style={{left:cue.phase*100+'%'}} onClick={()=>player.seek(cue.phase)}>{cue.label}</button>}
         </div>
         <button aria-label="재생 속도 변경" onClick={player.toggleSpeed}>{player.speed}×</button>
         <button aria-label="처음 자세" title={comparison?'매달림으로 이동':'처음 자세'} onClick={()=>player.seek(0)}><RotateCcw size={18}/></button>
@@ -366,8 +407,9 @@ function Session({motion,definition}:Props) {
       </>}
       {panel==='모형 정보' && <>
         <h3>조작 방법</h3>
+        {pull && <p>등 확대와 사선은 상체를 따라갑니다. 전신을 누르면 철봉이 고정되고 골반 고리가 나타납니다. 재생 막대 아래에서 자세를 누르면 그 순간에 멈춥니다.</p>}
         <p>빈 곳을 끌면 시점이 돌아갑니다. 마우스 휠을 돌리거나 두 손가락을 벌리고 모으면 확대·축소할 수 있습니다.</p>
-        {muscleFit && <p>가슴·어깨·팔의 21개 부위에 운동별 두께와 국소 형태 보정을 적용했습니다. 변화 확대를 누르면 예시 근육과 자세로 이동합니다. 보정 전후를 전환하면 같은 자세에서 멈춥니다. 두께 변화는 근활성도를 나타내지 않습니다.</p>}
+        {muscleFit && <p>가슴·어깨·팔의 21개 부위에 운동별 두께와 국소 형태 보정을 적용했습니다. {pull?'형태 비교에서 변화 확대를 누르면 상승 중간의 양쪽 등을 보여 줍니다.':'변화 확대를 누르면 예시 근육과 자세로 이동합니다.'} 보정 전후를 전환하면 같은 자세에서 멈춥니다. 두께 변화는 근활성도를 나타내지 않습니다.</p>}
         {active.info.map(text=><p key={text}>{text}</p>)}
         {fallback}
         <h3>표현 범위와 출처</h3>

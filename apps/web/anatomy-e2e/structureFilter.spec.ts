@@ -8,7 +8,7 @@ test('검색과 종류를 바꿔 여러 구조만 보거나 제외하고, 비교
   const sheet = page.getByRole('dialog');
   const search = sheet.getByRole('searchbox');
   await page.goto('/?motion=pull-up');
-  await button('턱이 봉 위로').click();
+  await button('최고점 · 턱이 봉 위로').click();
   await button('구조 찾기').click();
   await search.fill('광배근');
   await button('여러 개 선택').click();
@@ -20,6 +20,7 @@ test('검색과 종류를 바꿔 여러 구조만 보거나 제외하고, 비교
   await button('선택 4').click();
   await expect(sheet.getByRole('checkbox',{checked:true})).toHaveCount(4);
   await button('선택만 보기').click();
+  await expect(button('전신 맞춤')).toHaveAttribute('aria-pressed','true');
   await button('견갑 풀업').click();
   await expect(page.getByRole('slider')).toHaveValue('500');
   await button('광배근과 뼈 보기').click();

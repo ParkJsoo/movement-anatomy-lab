@@ -61,7 +61,11 @@ type Playback = {
   info:readonly string[];
 };
 
+export type BackView = 'back'|'angle';
+export type MotionFocus = Focus & {view?:BackView};
+
 export type MotionDefinition = Playback & {
+  backFocus?:(view:BackView)=>MotionFocus;
   lighting?:(renderer:WebGLRenderer,camera:OrthographicCamera)=>((world:Scene)=>void) & {dispose:()=>void};
   // A paired exercise shares this rig, camera and normalized cycle.
   comparison?:Playback & {id:string;control:MotionControl};

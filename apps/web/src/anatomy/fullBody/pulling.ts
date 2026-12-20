@@ -38,6 +38,10 @@ export function pulling(straight:boolean):MotionDefinition {
     ...playback(straight),
     lighting,
     comparison:{id:straight?'pull-up':'scapular-pull-up',...playback(!straight)},
+    backFocus:view=>({
+      view, center:[0,1140,25],span:760,
+      camera:{position:[view==='angle'?2300:0,1140,-3375],target:[0,1140,25],zoom:1.29},
+    }),
     initialFocus:()=>({
       center:[0,1040,0],span:2540,
       camera:{position:[1650,1170,-3150],target:[0,1040,0],zoom:1},

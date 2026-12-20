@@ -295,3 +295,34 @@ it('종아리 검색에서 부상 안내와 함께 부위 지도를 열 수 있�
   fireEvent.click(screen.getByRole('button',{name:'종아리 3D로 보기'}));
   expect(screen.getByRole('link',{name:'오른쪽 종아리 정적 탐색'})).toBeVisible();
 });
+
+it('운동 요청은 부상과 분리하고 부위 검색은 정확한 부위로 돌려보낸다',()=>{
+  render(<StudyDirectory studies={[]}/>);
+  const find = (value:string)=>fireEvent.change(screen.getByRole('searchbox'),{target:{value}});
+  find('등');
+  expect(screen.queryByText('망치수지')).toBeNull();
+  find('종아리 운동');
+  expect(screen.getByRole('link',{name:'전신 스쿼트'})).toBeVisible();
+  expect(screen.queryByText('부상과 증상')).toBeNull();
+  find('복근');
+  expect(screen.getAllByRole('link',{name:/배바깥빗근/})).toHaveLength(2);
+  expect(screen.queryByText('스쿼트')).toBeNull();
+  find('복직근');
+  expect(screen.getByRole('status')).toHaveTextContent('전신 모델에는 배곧은근(복직근)이 없어요.');
+  fireEvent.click(screen.getByRole('button',{name:'복부 3D로 보기'}));
+  expect(screen.getByRole('region',{name:'복부 3D'})).toBeVisible();
+});
+
+it('부위 ID가 없는 카탈로그는 부위 이름 단위로만 연결하고 명시한 ID를 우선한다',()=>{
+  const legacy = {...study('legacy','이전 굽힘'),region:'아래팔 · 손목 · 손'};
+  const explicit = {...study('explicit','다른 굽힘',['elbow']),region:legacy.region};
+  render(<StudyDirectory studies={[legacy,explicit]}/>);
+  const find = (value:string)=>fireEvent.change(screen.getByRole('searchbox'),{target:{value}});
+  find('목');
+  expect(screen.queryByText('이전 굽힘')).toBeNull();
+  find('오른쪽 손목');
+  expect(screen.getByText('이전 굽힘')).toBeVisible();
+  expect(screen.queryByText('다른 굽힘')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'부위로 보기'}));
+  expect(screen.getByText('이전 굽힘')).toBeVisible();
+});

@@ -8,6 +8,8 @@ import type { BodyAreaId } from '../bodyAreas';
 export interface MotionEntry {
   id:string;
   label:string;
+  // Broad exercise search is separate from all the regions visible in a motion.
+  topic?:'상체'|'하체'|'코어';
   areas:readonly BodyAreaId[];
   terms:readonly string[];
   structures:readonly string[];

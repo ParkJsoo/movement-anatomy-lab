@@ -110,6 +110,10 @@ The hands stay on the bar while the pelvis and trunk tilt together. Individual l
 
 ## Finding exercises and selecting structures
 
+Try “등 운동” (back), “가슴 운동” (chest), “어깨 운동” (shoulders) or “하체 운동” (lower body) on the home screen or in **운동 찾기**. The space is optional. The full-body results for “하체 운동” include squats and deadlifts. Searching for “골반” (pelvis) also finds both hanging raises because you can observe the pelvis in them. “종아리” opens the calf region and “비복근” highlights the gastrocnemius in the squat.
+
+“이두근” finds the biceps brachii. Try “대퇴이두근” for the biceps femoris or “오른쪽 이두근 장두” for the long head of the right biceps brachii. Open a hanging raise from “복근” (abs) to highlight the external obliques available on the full-body model. Searching for “복직근” (rectus abdominis) offers a link to the abdominal region because the full-body model lacks this muscle. Exercise categories and highlights are viewing aids.
+
 In **운동 찾기** (Find exercises), **운동으로 보기** (By exercise) lists each exercise in one category. Pick a category to narrow the list or **전체** (All) to reset it. Select the squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise or hanging leg raise to open the full body. With comparison data connected, use the link under the squat entry to compare shallow and deep squats.
 
 In **부위로 보기** (By area), choose one of 16 regions. On narrow screens, use the dropdown. Rotate the model, use **뼈만** (Bones only) to hide muscles, or choose a name in **구조 선택** (Select structure). Follow **상세 지도** (Detailed map) to explore the selected structure. An exercise can appear under several relevant regions. Select a structure and open a full-body exercise to follow it in motion. Comparison clips keep the selection when the edition has a matching structure link. The search term stays in place when switching views.

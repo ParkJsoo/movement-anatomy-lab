@@ -148,4 +148,5 @@
   max-height:min(38dvh,320px); overflow-y:auto; overscroll-behavior:contain;
 }
 .exercise-suggestions a { width:100%; padding-inline:12px; color:#193d35; font-size:15px; justify-content:space-between; }
+.exercise-suggestions .search-note { padding:10px 12px 4px; font-size:14px; color:#48665e; }
 .exercise-suggestions small { margin-left:auto; color:#59736a; font-weight:400; }

@@ -1,4 +1,5 @@
 import { areas, displayName, type Surface } from './atlas';
+import { compact, isMuscleTerm, muscleAliases, muscleGroups, searchIntent } from './anatomyTerms';
 
 // Alternative names refer to the same structure. Keep each head and part distinct.
 const oldTerms = new Map(Object.entries({
@@ -43,16 +44,11 @@ export function alternativeName(label: string) {
   return name === label ? '' : name;
 }
 
-export const quadriceps = ['넙다리곧은근','가쪽넓은근','안쪽넓은근','중간넓은근'];
-export const hamstrings = ['넙다리두갈래근','반힘줄근','반막근'];
-
 const synonyms = new Map(Object.entries({
   '자쪽손목폄근(일부)': '척측수근신근', '긴엄지굽힘근(발)': '장무지굴근',
   고리뼈: '목뼈1|경추1|C1', 중쇠뼈: '목뼈2|경추2|C2', 아킬레스건: 'Achilles tendon|종골건',
   '등세모근 위부분': '상부승모근', '등세모근 중간부분': '중부승모근', '등세모근 아래부분': '하부승모근',
 }));
-const compact = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s·()_–-]/g, '');
-
 export function indexSurfaces<T extends Omit<Surface, 'fit'>>(items: T[]) {
   return items.map(item => {
     const region = areas.find(a => a.id === item.area)!.label;
@@ -62,32 +58,39 @@ export function indexSurfaces<T extends Omit<Surface, 'fit'>>(items: T[]) {
     const names = [item.label, alternative, item.en, item.en.replace(/\b(left|right) /, ''),
       ...(synonyms.get(item.label)?.split('|') ?? [])];
     const root = item.label.split(' ')[0];
-    if (quadriceps.includes(root))
-      names.push('대퇴사두근','넙다리네갈래근','quadriceps');
-    if (hamstrings.includes(root))
-      names.push('햄스트링','hamstrings');
-    if (root==='넓은등근') names.push('lats');
+    for (const group of muscleGroups) {
+      if (group.roots.includes(root)) names.push(group.label,...group.names);
+    }
+    for (const alias of muscleAliases.get(root) ?? []) {
+      names.push(alias,item.label.replace(root,alias),alternative.replace(alternativeName(root),alias));
+    }
     if (item.label!==root) names.push(root,alternativeName(root));
     if (item.layer === 'disc') names.push(item.label.split(' ')[1], '디스크');
     const aliases = /^([^()]+)\(([^()]+)\)$/.exec(item.label);
     if (aliases) names.push(aliases[1], aliases[2]);
     const spine = /^(목뼈|등뼈|허리뼈)(\d+)$/.exec(item.label);
+    if (spine || ['고리뼈','중쇠뼈','엉치뼈'].includes(item.label) || item.layer==='disc')
+      names.push('척추','척주','spine');
     if (spine) names.push(({ 목뼈: 'C', 등뼈: 'T', 허리뼈: 'L' }[spine[1]] ?? '') + spine[2]);
-    const terms = [displayName(item), ...names, region, item.area, ...side,
+    const terms = [displayName(item), ...names, region, ...region.split('·'), item.area, ...side,
       ...side.flatMap(prefix => [...names, ...region.split('·')].map(name => prefix + name))].map(compact);
     return { item, alternative, region, terms };
   });
 }
 
-export function findSurfaces<T extends { terms: string[] }>(index: T[], query: string) {
-  const exact = compact(query);
+export function findSurfaces<T extends { terms:string[]; item:Pick<Surface,'area'|'side'> }>(index:T[], query:string) {
+  const {text,term:exact,regions,side} = searchIntent(query);
   if (!exact) return [];
+  if (regions.length) return index.filter(({item})=>(!side || item.side===side) && regions.some(a=>a.id===item.area));
+  // An exact name or group wins over a substring in another name (복근 / 비복근).
+  const direct = index.filter(({terms})=>terms.includes(exact));
+  if (direct.length || isMuscleTerm(exact)) return direct;
   if (/^(?:왼쪽|왼|좌측|오른쪽|오른|우측|left|right)?(?:[ctl]|척추|경추|흉추|요추|목뼈|등뼈|허리뼈|갈비뼈|늑골)\d+$/.test(exact))
-    return index.filter(({terms}) => terms.includes(exact));
+    return [];
   // Keep the head qualifier together. Otherwise "ulnar" also matches
   // "ulnaris" in the humeral head of flexor carpi ulnaris.
-  const words = query.normalize('NFKC').trim().replace(/\b(ulnar|humeral)\s+head\b/gi, '$1head').split(/\s+/).map(compact);
-  const results = index.filter(({terms}) => terms.some(v => v.includes(exact)) ||
-    words.every(word => terms.some(v => v.includes(word))));
-  return results.sort((a,b) => Number(b.terms.includes(exact)) - Number(a.terms.includes(exact)));
+  const words = text.replace(/\b(ulnar|humeral)\s+head\b/gi, '$1head').split(/\s+/).map(compact);
+  const qualified = words.some(isMuscleTerm);
+  return index.filter(({terms}) => (!qualified && terms.some(v => v.includes(exact))) ||
+    words.every(word => isMuscleTerm(word) ? terms.includes(word) : terms.some(v => v.includes(word))));
 }

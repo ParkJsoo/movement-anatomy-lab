@@ -3,7 +3,7 @@ import type { ArmId } from '../anatomy/fullBody/armProfiles';
 import { probes, hangingTriceps } from './links';
 
 export type Patch = {
-  id:string; other:string; face:number;
+  id:string; other:string; face:number; vertex?:number; narrow?:boolean;
   start:number; end:number;
   direction:number[]; offsetMm:number;
 };
@@ -12,7 +12,7 @@ export type Patch = {
 // outside the flagged interval so scrubbing never switches meshes or faces.
 export function influence(patch:Patch,depth:number) {
   const distance=Math.max(patch.start-depth,depth-patch.end,0);
-  return 1-MathUtils.smoothstep(distance,.035,.16);
+  return patch.narrow ? 1-MathUtils.smoothstep(distance,.012,.075) : 1-MathUtils.smoothstep(distance,.035,.16);
 }
 
 export function bindPatch(mesh:Mesh,patch:Patch,rest=mesh.geometry) {
@@ -21,15 +21,18 @@ export function bindPatch(mesh:Mesh,patch:Patch,rest=mesh.geometry) {
   const positions=geometry.getAttribute('position');
   const point=(i:number)=>new Vector3().fromBufferAttribute(rest.getAttribute('position'),i);
   const center=new Vector3();
-  for (let i=0;i<3;i++) center.add(point(geometry.index!.getX(3*patch.face+i)));
-  center.divideScalar(3);
+  if (patch.vertex!==undefined) center.copy(point(patch.vertex));
+  else {
+    for (let i=0;i<3;i++) center.add(point(geometry.index!.getX(3*patch.face+i)));
+    center.divideScalar(3);
+  }
   const links=[...probes[key]];
   if (key==='FJ1479') links.push(hangingTriceps);
   const pins=links.flatMap(p=>p?[point(side==='left'?p[1]:p[3])]:[]);
   const weights:{i:number;w:number}[]=[];
   for (let i=0;i<positions.count;i++) {
     const p=point(i);
-    const w=1-MathUtils.smoothstep(p.distanceTo(center),.003,.016);
+    const w=1-MathUtils.smoothstep(p.distanceTo(center),.003,patch.narrow?.009:.016);
     if (!w) continue;
     const lock=Math.min(...pins.map(v=>p.distanceTo(v)));
     if (lock>.002) weights.push({i,w:w*MathUtils.smoothstep(lock,.002,.007)});

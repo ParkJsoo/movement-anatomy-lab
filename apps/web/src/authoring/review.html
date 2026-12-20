@@ -14,7 +14,7 @@ p{margin:6px 0}small,footer{color:#4c6065;font-size:13px}
 button,select{font:inherit;font-weight:600;min-height:44px;background:white;border:1px solid #cad4d5;color:#18323a;border-radius:9px;cursor:pointer;padding:6px 12px;min-width:0}
 select{width:100%;margin:3px 0 10px}
 button[aria-pressed=true],#play{background:#00675e;color:white;border-color:#00675e}
-button:hover{border-color:#007d6c}
+button:disabled{opacity:.5;cursor:default}button:hover{border-color:#007d6c}
 main{display:grid;grid-template-columns:minmax(0,1fr) 375px;gap:16px;align-items:start}
 section,aside{background:white;border:1px solid #d4dede;border-radius:16px;overflow:hidden}
 aside{padding:18px}
@@ -25,12 +25,13 @@ aside{padding:18px}
 #stage{display:flex;flex-direction:column;background:#142730;position:relative;height:clamp(330px,57vh,635px)}
 canvas{width:100%;flex:1;min-height:0;height:0;display:block}
 #legend{padding:12px 14px 0;color:#fff;pointer-events:none;font-size:14px;text-shadow:0 1px 4px black}
+#marker:not(:empty){padding:3px 6px;background:#142730e8;border-radius:5px}
 #marker{position:absolute;bottom:12px;left:14px;font-size:13px;color:#ffe285;pointer-events:none}
 .transport{padding:14px}
 input{width:100%;height:44px;accent-color:#00675e;margin:0}
 #depth{margin-left:auto;font-variant-numeric:tabular-nums}
 #value{background:#e8f3ef;padding:12px;border-radius:10px;margin:5px 0 12px;font-variant-numeric:tabular-nums}
-#flag{color:#00675e;font-weight:700}#flag.warning{color:#a33912}
+#penetration{font-weight:700}#flag{color:#00675e;font-weight:700}#flag.warning{color:#a33912}
 #peak{flex:1}#positions{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#positions button{font-size:14px;padding:5px 10px}
 footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 @media(max-width:950px){main{grid-template-columns:minmax(0,1fr) 318px;gap:10px}body{padding:12px}aside{padding:12px}button{padding:6px 8px}}
@@ -41,7 +42,7 @@ footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 <section>
 <div id="stage"><div id="legend"></div><canvas></canvas><div id="marker"></div></div>
 <div class="transport">
-<div class="line"><button id="before">기존</button><button id="raw">두께만</button><button id="after">최종 후보</button><button id="reset">시점 초기화</button><span id="depth"></span></div>
+<div class="line"><button id="before">기존</button><button id="raw">두께만</button><button id="local">이전 후보</button><button id="after">최종 후보</button><button id="zoom">관통 확대</button><button id="reset">시점 초기화</button><span id="depth"></span></div>
 <input type="range" id="seek" min="0" max="144" aria-label="검사 자세">
 <div class="line"><button id="play">재생</button><button id="peak">문제 자세로</button><button id="next">다음 항목</button></div>
 <small id="hint"></small>
@@ -53,13 +54,13 @@ footer{margin:16px 0}summary{cursor:pointer;font-weight:bold}
 <label>표시할 결과<select id="filter"><option value="new">두께 보정 때 생긴 경고</option><option value="all">전체 검토 대상</option><option value="volume">부피 오차 · 42개 표면</option></select></label>
 <label for="issue">근육과 검사 항목</label>
 <div id="selection"><span aria-hidden="true" id="chosen"></span><select id="issue"></select></div>
-<div id="value"><b id="type"></b><p id="reading"></p><div id="flag"></div></div>
+<div id="value"><b id="type"></b><p id="penetration"></p><p id="reading"></p><div id="flag"></div></div>
 <p id="description"></p><div id="positions"></div>
-<small>노란 점은 가려진 위치도 표시합니다. 교차가 사라지면 해당 점도 사라집니다. 드래그로 회전하고 휠이나 두 손가락으로 확대하세요.</small>
+<small>노란 점은 가려진 위치도 표시합니다. 이전 후보와 최종 후보에서 노란 선은 내부 정점과 가장 가까운 상대 표면을 잇습니다. 확대 시 흰 점이 상대 표면이며 길이에 따라 배율이 달라집니다. 교차가 사라지면 해당 점도 사라집니다. 드래그로 회전하고 휠이나 두 손가락으로 확대하세요.</small>
 </aside>
 </main>
 <footer>
-<p>모형의 접촉과 변형을 검토하는 제작용 자료입니다. 교차 수는 관통 깊이와 다릅니다. 부착 표지는 실제 부착면을 대신할 수 없습니다. 큰가슴근 배부분의 몸통 쪽과 자쪽손목굽힘근 자갈래의 손목 쪽은 양쪽 모두 표지가 없어 검사하지 못했습니다.</p>
+<p>모형의 접촉과 변형을 검토하는 제작용 자료입니다. 이전 후보는 두께 보정에서 새로 생긴 경고까지 조정한 단계입니다. 관통 깊이는 교차한 두 표면의 내부 정점에서 잰 거리 중 가장 큰 값입니다. 정점 사이의 겹침은 놓칠 수 있으며 표면이 접히면 안팎 판정이 달라질 수 있습니다. 부착 표지는 실제 부착면을 대신할 수 없습니다. 큰가슴근 배부분의 몸통 쪽과 자쪽손목굽힘근 자갈래의 손목 쪽은 양쪽 모두 표지가 없어 검사하지 못했습니다.</p>
 <details><summary>검사 범위와 출처</summary>
 <p>9개 자세에서 두께를 맞추고 총 145개 자세에서 교차와 변형을 확인해 보정량을 정합니다. 별도 64개 자세에서 부피를 평가합니다. 신규 경고는 같은 자세에서 기존 앱이 기준 미만이고 후보가 기준 이상인 경우입니다. 기존에 있던 교차는 전체 검토 대상에서 볼 수 있습니다. 양쪽을 따로 검사하며 같은 쪽 가슴·어깨·위팔·팔꿈치·아래팔 근육과 지정 뼈 7종을 대조합니다. 표본 사이, 반대쪽, 접선·공면 접촉과 완전한 포함은 판정하지 않습니다.</p>
 <p>BodyParts3D Release 4.0 © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">원본</a> · 일부 표면 선별·변형, 자세와 색 조정, 풀업용 근육 추가</p>

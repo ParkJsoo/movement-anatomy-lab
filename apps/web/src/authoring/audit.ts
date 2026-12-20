@@ -1,4 +1,5 @@
-import type { Patch } from './patch';
+import { penetration, type Penetration } from './penetration';
+import { influence, type Patch } from './patch';
 import type { Mesh } from 'three';
 import { type ArmId, type Radii } from '../anatomy/fullBody/armProfiles';
 import { phaseAt } from '../anatomy/fullBody/cycle';
@@ -9,7 +10,7 @@ import { crossings, strain, surface, type Surface } from './surface';
 
 export const limits = {volume:.05, gap:3, stretch:2, collapse:.8, fold:1, bone:1, muscle:1};
 export type Kind = keyof typeof limits;
-export type Reading = {value:number;pointMm?:number[];faces?:number[]};
+export type Reading = {value:number;pen?:Penetration;pointMm?:number[];faces?:number[]};
 export type Trace = {id:string;kind:Kind;other?:string;before:Reading[];after:Reading[]};
 export const originalDepths = [...training,...initialGrid].sort((a,b)=>a-b);
 export const midpoints = originalDepths.slice(1).map((d,i)=>(originalDepths[i]+d)/2);
@@ -21,7 +22,8 @@ export function include(mesh:Mesh) {
     || (layer==='bone' && ['어깨뼈','빗장뼈','위팔뼈','노뼈','자뼈','복장뼈몸통','다섯째 손허리뼈'].includes(label));
 }
 
-export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[]) {
+export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patch[]=[],
+  trial?:{base:Trace[];extra:Patch[]}) {
   const model = rig(exercise,atlas,radii,patches);
   const surfaces = model.meshes.map(surface);
   const parts = surfaces.filter(s=>model.parts.includes(s.mesh));
@@ -52,13 +54,27 @@ export function measure(exercise:Exercise,atlas:Mesh[],radii?:Radii,patches:Patc
       const {side:peer,layer} = other.mesh.userData;
       if (other===part || (peer && side!==peer)) continue;
       if (parts.includes(other) && other.mesh.name<id) continue;
-      check(layer==='bone'?'bone':'muscle',()=>crossings(part,other),other);
+      check(layer==='bone'?'bone':'muscle',()=>{
+        const hit=crossings(part,other);
+        return trial && hit.value ? {...hit,pen:penetration(part,other)} : hit;
+      },other);
     }
   }
-  for (const depth of depths) {
-    model.apply(phaseAt(depth,0));
-    for (const s of surfaces) s.update();
-    for (const check of checks) {
+  // Reuse the exact previous readings outside the patches' support.
+  // Each strain check is paired with a stretch check on the same mesh.
+  for (const [index,depth] of depths.entries()) {
+    const moved=trial && new Set(trial.extra.filter(p=>influence(p,depth)).map(p=>p.id));
+    if (!moved || moved.size) {
+      model.apply(phaseAt(depth,0));
+      for (const s of surfaces) s.update();
+    }
+    for (const [j,check] of checks.entries()) {
+      if (trial && moved && !moved.has(check.id) && !(check.other && moved.has(check.other))) {
+        const t=trial.base[j];
+        if (t.id!==check.id || t.other!==check.other || t.kind!==check.kind) throw Error('Invalid reference');
+        check.values.push(t.after[index]);
+        continue;
+      }
       const reading = check.read();
       if (!Number.isFinite(reading.value)) throw Error('Non-finite '+check.id+' '+check.kind);
       check.values.push(reading);

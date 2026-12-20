@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { penetration } from './penetration';
+import { pairMoves, regression } from './balance';
 import { BufferGeometry, Float32BufferAttribute, Mesh, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { armIds } from '../anatomy/fullBody/armProfiles';
@@ -6,7 +8,7 @@ import { atlasMeshes } from '../anatomy/fullBody/rigChecks';
 import { phaseAt } from '../anatomy/fullBody/cycle';
 import { benchRadii } from '../anatomy/fullBody/benchMuscles';
 import { pullRadii } from '../anatomy/fullBody/pullMuscles';
-import { depths, include, limits, summary, type Audit } from './audit';
+import { depths, include, limits, summary, type Trace, type Audit } from './audit';
 import { fit, initialGrid, quadratic, training, volume } from './fit';
 import { bindTargets, rig, targets } from './rig';
 import { propose, selectOffset, validationDepths } from './resolve';
@@ -176,3 +178,66 @@ it('solves the lateral triceps crossing without moving pins or accumulating disp
   corrected.dispose();
   reference.dispose();
 },20000);
+
+it('measures the inside vertex in both orders, including a ray through a face diagonal',()=>{
+  const box=surface(triangles([
+    -1,-1,-1, 1,-1,-1, 1,1,-1, -1,1,-1,
+    -1,-1,1, 1,-1,1, 1,1,1, -1,1,1,
+  ],[0,1,2,0,2,3,4,5,6,4,6,7,0,1,5,0,5,4,2,3,7,2,7,6,0,3,7,0,7,4,1,2,6,1,6,5]));
+  const sample=surface(triangles([.75,0,0, 2,0,1, 2,1,0]));
+  expect(penetration(sample,box)).toMatchObject({
+    mm:250,reverse:false,vertex:0,insideMm:[750,0,0],nearestMm:[1000,0,0],
+  });
+  expect(penetration(box,sample)).toMatchObject({mm:250,reverse:true});
+  for (const d of [.25,.5,0]) {
+    sample.mesh.matrix.makeTranslation(d,0,0);
+    sample.update();
+    expect(penetration(sample,box)?.mm).toBe(d===0?250:undefined);
+  }
+});
+
+it('guards neighbouring pairs at each pose and across the full movement',()=>{
+  const hit=(mm:number,value=3)=>({value,pen:{mm,reverse:false,vertex:0,face:0,insideMm:[],nearestMm:[]}});
+  const t:Trace={kind:'muscle',id:'a',other:'b',after:[hit(2),hit(1)],before:[]};
+  expect(regression(t,[hit(1),hit(1)])).toBeUndefined();
+  expect(regression(t,[hit(1),hit(1.2)])).toBe('deeper');
+  expect(regression(t,[hit(2.03),hit(1)])).toBe('sum');
+  expect(regression(t,[{value:1},hit(1)])).toBe('unsampled');
+  expect(regression(t,[hit(1,4),hit(1)])).toBe('faces');
+  expect(regression({...t,kind:'fold'},[hit(1,4),hit(1)])).toBe('fold');
+  expect(regression({...t,after:[{value:0},hit(1)]},[hit(.1,1),{value:0}])).toBe('flag');
+});
+
+it('moves two neighbouring surfaces apart at a measured crossing and restores rest on seek',async()=>{
+  const atlas=(await atlasMeshes()).filter(include);
+  const model=rig('bench-press',atlas,benchRadii);
+  const id='FJ1467',other='FJ1468';
+  const [a,b]=[id,other].map(name=>surface(model.parts.find(m=>m.name===name)!));
+  model.apply(0);
+  a.update(); b.update();
+  const pen=penetration(a,b)!;
+  expect(pen.mm).toBeGreaterThan(6);
+  const patches=pairMoves(model,id,other,pen,0,new Map([[id,1],[other,1]]));
+  expect(patches).toHaveLength(2);
+  expect(pairMoves(model,id,other,pen,0,new Map([[id,0],[other,.25]]))).toMatchObject([{id:other,offsetMm:.25}]);
+  const pair=rig('bench-press',atlas,benchRadii,patches);
+  const surfaces=[a,b].map(s=>surface(pair.parts.find(m=>m.name===s.mesh.name)!));
+  for (const phase of [0,.5,1]) {
+    pair.apply(phase);
+    model.apply(phase);
+    for (const [j,s] of surfaces.entries()) {
+      s.update();
+      const reference=[a,b][j];
+      reference.update();
+      const max=Math.max(...s.vertices.map((v,i)=>v.distanceTo(reference.vertices[i])));
+      if (phase===.5) expect(max).toBe(0);
+      else {
+        expect(max).toBeGreaterThan(.0005);
+        expect(max).toBeLessThan(.001001);
+      }
+    }
+    if (phase!==.5) expect(penetration(surfaces[0],surfaces[1])!.mm).toBeLessThan(pen.mm-.5);
+  }
+  model.dispose();
+  pair.dispose();
+});

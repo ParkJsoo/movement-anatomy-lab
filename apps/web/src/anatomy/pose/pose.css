@@ -152,4 +152,10 @@
 .pose-mode-axis output { text-align:right; color:var(--pine); }
 @media(max-width:700px) and (orientation:portrait), (max-width:540px) {
   .pose-editor aside { grid-auto-rows:max-content; }
+  /* Keep the drag projection fixed when switching between bar and leg controls. */
+  .pose-editor[data-bar=true] { grid-template-rows:auto max(294px,100dvh - 414px) minmax(0,1fr); }
 }
+.pose-bar-tip,.pose-driven { font-size:13px; color:#345b52; line-height:1.6; }
+.pose-driven { background:#f1f6f4; padding:12px; border-radius:10px; }
+.pose-editor .pose-driven { min-height:0; }
+.pose-driven + .pose-save { grid-column:1/-1; }

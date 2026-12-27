@@ -9,23 +9,38 @@ export const axis = new Vector3(1,Math.tan(13*rad),0).normalize();
 // Display pivots fitted to opposing bone surfaces in the two atlas files.
 // Each row holds millimetres, flexion in degrees and optional thumb opposition.
 type Joint = [number,number,number,number,number?,number?];
-function chain(spread:number,joints:Joint[]) {
-  const rotation = new Matrix4().makeRotationZ(spread*rad);
+function chain(spread:number,joints:Joint[],amount:number) {
+  const rotation = new Matrix4().makeRotationZ(spread*rad*amount);
   let parent = new Matrix4();
   return joints.map(([x,y,z,curl,turn,roll=0])=>{
     const pivot = new Vector3(x,y,z).multiplyScalar(.001);
     // The thumb turns in its own local frame. The other fingers wrap around
     // axes parallel to the shaft after their initial spread correction.
     if (turn!==undefined) {
-      rotation.multiply(new Matrix4().makeRotationFromEuler(new Euler(curl*rad,turn*rad,roll*rad)));
-    } else rotation.premultiply(new Matrix4().makeRotationAxis(axis,curl*rad));
+      rotation.multiply(new Matrix4().makeRotationFromEuler(new Euler(curl*rad*amount,turn*rad*amount,roll*rad*amount)));
+    } else rotation.premultiply(new Matrix4().makeRotationAxis(axis,curl*rad*amount));
     const joint = pivot.clone().applyMatrix4(parent);
     parent = rotation.clone().setPosition(joint.sub(pivot.applyMatrix4(rotation)));
     return {matrix:parent,y:y*.001};
   });
 }
 
-const fingers = digitPoints.map((points,i)=>chain([-6,4,10,20,0][i],points));
+export function gripFingers(amount:number) {
+  const closure=MathUtils.clamp(amount,0,1);
+  return digitPoints.map((points,i)=>{
+    if (i!==4) return chain([-6,4,10,20][i],points,closure);
+    // Keep the opposed thumb on the far side of the shaft during opening.
+    // Interpolating from atlas rest would send both phalanges through the bar.
+    const thumb=chain(0,points,1);
+    const [x,y,z]=points[0];
+    const joint=new Vector3(x,y,z).multiplyScalar(.001);
+    const open=new Matrix4().makeRotationAxis(axis,-35*rad*(1-closure));
+    open.setPosition(joint.clone().sub(joint.applyMatrix4(open)));
+    for (const segment of thumb) segment.matrix.premultiply(open);
+    return thumb;
+  });
+}
+const fingers=gripFingers(1);
 const thumb = fingers[4];
 const bones = new Map<string,Matrix4>();
 ['검지','중지','약지','새끼손가락'].forEach((finger,d)=>{

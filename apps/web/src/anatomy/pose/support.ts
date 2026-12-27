@@ -1,10 +1,11 @@
 import { MathUtils, Matrix3, Matrix4, Vector3, type Vector2 } from 'three';
 import { byId, localMatrix, opposite, pelvis, setAngle, solvePose, travel, type Joint, type Pose } from './skeleton';
+import { controlled, displacement, type Bar } from './bar';
 import { heelTravel, lower, maxLift, planted } from './floor';
 import { reach, reachChain } from './reach';
 
 export type Support={id:string; target:Vector3; up:Vector3};
-export type Posture={pose:Pose; rhythm?:Pose; floor?:number; locked:readonly string[]; supports:readonly Support[]};
+export type Posture={pose:Pose; rhythm?:Pose; floor?:number; bar?:Bar; locked:readonly string[]; supports:readonly Support[]};
 export const neutral:Posture={pose:{},locked:[],supports:[]};
 export const ends=['right.wrist','left.wrist','right.ankle','left.ankle'].map(id=>byId.get(id)!);
 
@@ -20,7 +21,7 @@ export function anchor(pose:Pose,end:Joint):Support {
 }
 
 export function toggleSupport(state:Posture,targets:Joint[]):Posture {
-  if (state.floor!==undefined && targets.some(lower)) return state;
+  if (state.bar || (state.floor!==undefined && targets.some(lower))) return state;
   const add=targets.filter(j=>ends.includes(j)&&!state.supports.some(s=>s.id===j.id));
   const supports=add.length ? [...state.supports,...add.map(j=>anchor(state.pose,j))]
     :state.supports.filter(s=>!targets.some(j=>j.id===s.id));
@@ -35,6 +36,7 @@ function rememberNormal(state:Posture,joint:Joint):Posture {
 }
 
 export function toggleLock(state:Posture,joint:Joint):Posture {
+  if (state.bar && controlled(joint)) return state;
   const ids=state.locked;
   if (ids.includes(joint.id)) return rememberNormal({...state,locked:ids.filter(id=>id!==joint.id)},joint);
   return {...state,locked:[...ids,joint.id]};
@@ -185,7 +187,7 @@ function rememberRhythm(before:Posture,next:Posture,linked=new Set<string>()) {
 }
 
 export function translate(state:Posture,offset:Vector3):Result {
-  if (state.locked.includes(pelvis.id)) return {state,limited:true};
+  if (state.bar || state.locked.includes(pelvis.id)) return {state,limited:true};
   const requested={...state.pose};
   travel.forEach(({key,min,max},i)=>{
     const value=offset.getComponent(i);
@@ -196,7 +198,7 @@ export function translate(state:Posture,offset:Vector3):Result {
 }
 export const offsetOf=(q:Pose)=>new Vector3(...travel.map(a=>q[a.key]??0));
 export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirror=false,coupled=true):Result {
-  if (state.locked.includes(j.id) || (state.floor!==undefined && lower(j))) return {state,limited:true};
+  if ((state.bar && controlled(j)) || state.locked.includes(j.id) || (state.floor!==undefined && lower(j))) return {state,limited:true};
   let requested=state.pose;
   const manual=new Set<string>(), linked=new Set<string>();
   for (const joint of mirror && opposite(j)!==j?[j,opposite(j)]:[j]) {
@@ -246,16 +248,18 @@ export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirro
 
 export function moveEnd(state:Posture,j:Joint,target:Vector2,project:(p:Vector3)=>Vector2,mirror:boolean):Result {
   const chain=reachChain(j);
-  if (!chain || (state.floor!==undefined && lower(j)) || state.supports.some(s=>s.id===j.id) ||
+  if (!chain || (state.bar && controlled(j)) || (state.floor!==undefined && lower(j)) || state.supports.some(s=>s.id===j.id) ||
       (state.locked.includes(chain.base.id) && state.locked.includes(chain.bend.id))) {
     return {state,limited:true};
   }
   const both=mirror&&!state.supports.some(s=>s.id===opposite(j).id);
-  const pose=reach(state.pose,j,target,project,both,state.locked);
+  const shift=state.bar && displacement(state.bar.pull);
+  const pose=reach(state.pose,j,target,shift?p=>project(p.add(shift)):project,both,state.locked);
   return {state:rememberRhythm(state,{...state,pose}),limited:false};
 }
 
 export function setFloor(state:Posture):Result {
+  if (state.bar) return {state,limited:true};
   if (state.floor!==undefined) return {state:{...state,floor:undefined},limited:false};
   if (state.supports.some(s=>s.id.endsWith('.ankle'))) return {state,limited:true};
   const pose=planted(state.pose,0,state.locked,state.pose);

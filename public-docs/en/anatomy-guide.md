@@ -48,6 +48,15 @@ Abduction from the shoulder controls moves the clavicle and scapula and turns th
 
 The model uses a geometric fit to the platform. It does not calculate soft tissue pressure or balance. Some toes may lift off the surface.
 
+### Gripping the bar
+
+1. Release the platform and hand and foot pins. Unlock the pelvis, trunk, arms and hands. Return pelvis and trunk rotations and tilts to zero, then choose **철봉 잡기** (Grip bar). Both arms rise and the hands wrap around the bar.
+2. Select a wrist and choose **선택 확대** (Fit selection). Reduce **손가락 쥐기** (Grip) and bring it back to 100% to see how the thumb and fingers move.
+3. Choose **전신 맞춤** (Fit body). Adjust **몸 올리기** (Pull up) or drag the pelvis upwards. The grips stay in place as the elbows and shoulders move. Lower the body before opening the hands.
+4. **철봉 놓기** (Release bar) restores the previous trunk, arm and hand pose. Leg edits remain in place.
+
+One bar configuration and grip width are available. The palms stay aligned with the bar even when the hands open. Grip force and body weight are not calculated.
+
 ### Moving the pelvis and pinning points
 
 - Choose **양발 고정** (Pin both feet), then **옆면** (Side). Drag the pelvic diamond down and to the left. **골반 이동** (Move pelvis) lets you adjust lateral, vertical and forward displacement in millimeters. From standing, try a height of −180 mm followed by a forward displacement of −150 mm. **골반 회전** returns to rotation controls.
@@ -55,7 +64,7 @@ The model uses a geometric fit to the platform. It does not calculate soft tissu
 - Each red mark holds one point on a palm or forefoot in its current position. The arms and legs adjust as the body moves. Direct dragging of that wrist or ankle handle is unavailable. The hand can rotate and the heel can lift. Pins do not snap to the ground or equipment.
 - The padlock holds the selected angles constant. A locked joint moves with its parent. Locking the pelvis also locks its translation. Motion may stop short if constraints cannot be met. Use settings to inspect and release locks.
 
-The 44 controls move 191 bones and 13 intervertebral discs. Spinal regions and the segments of each toe move in groups. The model limits do not indicate individual range of motion. This view does not simulate muscle or tendon deformation, balance, ground or equipment contact, or collisions between bones.
+The 44 controls move 191 bones and 13 intervertebral discs. Spinal regions and the segments of each toe move in groups. The model limits do not indicate individual range of motion. This view does not simulate muscle or tendon deformation, balance, contact forces, or full-body bone collisions.
 
 ## Full-body controls
 

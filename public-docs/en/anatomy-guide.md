@@ -38,6 +38,8 @@ Open [관절 움직이기 (Pose the skeleton)](http://127.0.0.1:5173/?pose=free)
 3. For a small part such as a finger, select it from the list and press **선택 확대** (Fit selection). Toggle **관절점** (Handles) to hide the points. **관절 초기화** resets the selected angles. **초기화** releases all pins and locks and resets the whole pose and camera. Undo covers pose changes, pins and locks.
 4. **자세 저장** (Save pose) overwrites a single slot in this browser with the angles, pelvis position, locks and pins. **불러오기** (Load) restores compatible poses. Older angle-only poses open without pins or locks. This slot is separate from exercise clip favorites.
 
+Abduction from the shoulder controls moves the clavicle and scapula and turns the upper arm. Uncheck the coupling option at the shoulder to adjust angles separately. Locks and pinned palms limit this adjustment. The kneecap tracks closer to the femur as the knee bends. Both paths are approximations fitted to this model.
+
 ### Moving the pelvis and pinning points
 
 - Choose **양발 고정** (Pin both feet), then **옆면** (Side). Drag the pelvic diamond down and to the left. **골반 이동** (Move pelvis) lets you adjust lateral, vertical and forward displacement in millimeters. From standing, try a height of −180 mm followed by a forward displacement of −150 mm. **골반 회전** returns to rotation controls.

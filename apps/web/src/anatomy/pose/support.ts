@@ -3,7 +3,7 @@ import { byId, localMatrix, opposite, pelvis, setAngle, solvePose, travel, type 
 import { reach, reachChain } from './reach';
 
 export type Support={id:string; target:Vector3; up:Vector3};
-export type Posture={pose:Pose; locked:readonly string[]; supports:readonly Support[]};
+export type Posture={pose:Pose; rhythm?:Pose; locked:readonly string[]; supports:readonly Support[]};
 export const neutral:Posture={pose:{},locked:[],supports:[]};
 export const ends=['right.wrist','left.wrist','right.ankle','left.ankle'].map(id=>byId.get(id)!);
 
@@ -47,16 +47,23 @@ function fit(pose:Pose,s:Support,locked:readonly string[],manual:Set<string>):Po
   const end=byId.get(s.id)!;
   const {base,bend}=reachChain(end)!;
   const leg=end.part==='ankle';
+  const blade=!leg && (pose[base.axes[0].key]??0)>=100 ? base.parent : undefined;
   const parent=new Matrix4();
-  for (let j=base.parent;j;j=j.parent) parent.premultiply(localMatrix(j,pose));
+  for (let j=blade?blade.parent:base.parent;j;j=j.parent) parent.premultiply(localMatrix(j,pose));
   const radius=leg?new Matrix4():localMatrix(end.parent!,pose);
   const point=contact(end);
   const free=(j:Joint,i:number)=>!locked.includes(j.id)&&!manual.has(j.axes[i].key);
   const controls:Control[]=[base,bend].flatMap(joint=>joint.axes.flatMap(({key},index)=>
     free(joint,index) && !(leg && index===2)?[{joint,index,key}]:[]));
 
+  if (blade && free(blade,0)) controls.push({joint:blade,index:0,key:blade.axes[0].key});
+  function proximal(q:Pose) {
+    const m=parent.clone();
+    if (blade) m.multiply(localMatrix(blade,q));
+    return m.multiply(localMatrix(base,q)).multiply(localMatrix(bend,q)).multiply(radius);
+  }
   function sample(q:Pose) {
-    const m=parent.clone().multiply(localMatrix(base,q)).multiply(localMatrix(bend,q)).multiply(radius);
+    const m=proximal(q);
     if (leg && !locked.includes(end.id)) {
       // Match the original sole normal as far as ankle limits permit.
       const u=s.up.clone().transformDirection(m.clone().invert());
@@ -66,8 +73,7 @@ function fit(pose:Pose,s:Support,locked:readonly string[],manual:Set<string>):Po
     const p=point.clone().applyMatrix4(m.multiply(localMatrix(end,q))).multiplyScalar(1000);
     return {q,p,error:p.distanceTo(s.target)};
   }
-  const unchanged=point.clone().applyMatrix4(parent.clone().multiply(localMatrix(base,pose))
-    .multiply(localMatrix(bend,pose)).multiply(radius).multiply(localMatrix(end,pose))).multiplyScalar(1000);
+  const unchanged=point.clone().applyMatrix4(proximal(pose).multiply(localMatrix(end,pose))).multiplyScalar(1000);
   if (unchanged.distanceTo(s.target)<.01) return pose;
   let best=sample(pose);
   if (!controls.length) return best.error<=tolerance?best.q:undefined;
@@ -90,13 +96,24 @@ function fit(pose:Pose,s:Support,locked:readonly string[],manual:Set<string>):Po
       const step=v+.05>joint.axes[index].max?-.05:.05;
       return sample(setAngle(q,joint,index,v+step)).p.sub(p).divideScalar(step);
     });
-    const gram=new Matrix3().multiplyScalar(.025);
-    for (const column of jac) {
-      const entries=column.toArray();
-      entries.forEach((x,i)=>entries.forEach((y,j)=>{gram.elements[i*3+j]+=x*y;}));
+    // A saturated shoulder must not consume the step needed by the blade.
+    // Remove outward directions at their bounds and re-solve the free axes.
+    let delta:number[];
+    for (;;) {
+      const gram=new Matrix3().multiplyScalar(.025);
+      for (const column of jac) {
+        const entries=column.toArray();
+        entries.forEach((x,i)=>entries.forEach((y,j)=>{gram.elements[i*3+j]+=x*y;}));
+      }
+      const step=residual.clone().applyMatrix3(gram.invert());
+      delta=jac.map(column=>column.dot(step));
+      const blocked=controls.findIndex(({joint,index,key},i)=>{
+        const {min,max}=joint.axes[index], angle=q[key]??0;
+        return (angle>=max && delta[i]>0)||(angle<=min && delta[i]<0);
+      });
+      if (blocked<0) break;
+      jac[blocked].setScalar(0);
     }
-    residual.applyMatrix3(gram.invert());
-    const delta=jac.map(column=>column.dot(residual));
     const scale=Math.min(1,24/Math.max(...delta.map(Math.abs)));
     let improved=false;
     for (const factor of [1,.5,.25,.125]) {
@@ -144,6 +161,20 @@ function resolve(state:Posture,requested:Pose,manual:Set<string>):Result {
   return {state:last,limited:true};
 }
 
+// Keep only contributions still present after a manual edit or an IK step.
+function rememberRhythm(before:Posture,next:Posture,linked=new Set<string>()) {
+  if (before===next) return next;
+  const rhythm={...before.rhythm};
+  for (const key of new Set([...Object.keys(rhythm),...linked])) {
+    const delta=(next.pose[key]??0)-(before.pose[key]??0);
+    if (!delta) continue;
+    const amount=linked.has(key)?(rhythm[key]??0)+delta:0;
+    if (amount>1e-8) rhythm[key]=amount;
+    else delete rhythm[key];
+  }
+  return {...next,rhythm:Object.keys(rhythm).length?rhythm:undefined};
+}
+
 export function translate(state:Posture,offset:Vector3):Result {
   if (state.locked.includes(pelvis.id)) return {state,limited:true};
   const requested={...state.pose};
@@ -151,13 +182,14 @@ export function translate(state:Posture,offset:Vector3):Result {
     const value=offset.getComponent(i);
     if (Number.isFinite(value)) requested[key]=MathUtils.clamp(value,min,max);
   });
-  return resolve(state,requested,new Set(travel.map(a=>a.key)));
+  const result=resolve(state,requested,new Set(travel.map(a=>a.key)));
+  return {...result,state:rememberRhythm(state,result.state)};
 }
 export const offsetOf=(q:Pose)=>new Vector3(...travel.map(a=>q[a.key]??0));
-export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirror=false):Result {
+export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirror=false,coupled=true):Result {
   if (state.locked.includes(j.id)) return {state,limited:true};
   let requested=state.pose;
-  const manual=new Set<string>();
+  const manual=new Set<string>(), linked=new Set<string>();
   for (const joint of mirror && opposite(j)!==j?[j,opposite(j)]:[j]) {
     if (state.locked.includes(joint.id)) continue;
     joint.axes.forEach((a,i)=>{
@@ -165,8 +197,36 @@ export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirro
       requested=setAngle(requested,joint,i,index==='reset'?0:v);
       manual.add(a.key);
     });
+    // Apply only the change in shoulder rhythm, retaining manual offsets.
+    // Independent or pinned arms stay under the existing constraint solver.
+    if (coupled && joint.part==='shoulder' && (index===0 || index==='reset') &&
+        !state.supports.some(s=>s.id===joint.side+'.wrist')) {
+      const blade=joint.parent!, clavicle=blade.parent!;
+      const key=joint.axes[0].key;
+      const delta=(from:number)=>MathUtils.smoothstep(requested[key]??0,from,140)
+        -MathUtils.smoothstep(state.pose[key]??0,from,140);
+      const follow=(part:Joint,i:number,change:number)=>{
+        if (!change || state.locked.includes(part.id)) return;
+        const axis=part.axes[i].key;
+        const applied=Math.max(change,-(state.rhythm?.[axis]??0));
+        if (!applied) return;
+        requested=setAngle(requested,part,i,(state.pose[axis]??0)+applied);
+        linked.add(axis);
+        manual.add(axis);
+      };
+      follow(clavicle,0,9*delta(25));
+      follow(blade,0,14*delta(25));
+      if (index===0) {
+        // Bring the high reach slightly forward so the humerus clears the
+        // blade when the elbows start to bend under fixed palms.
+        const room=Math.max(0,25-(state.pose[joint.axes[1].key]??0));
+        follow(joint,1,Math.min(room,25*delta(60)));
+        follow(joint,2,42*delta(90));
+      }
+    }
   }
   const result=resolve(state,requested,manual);
+  result.state=rememberRhythm(state,result.state,linked);
   for (const end of ends) {
     if (end.axes.some(a=>manual.has(a.key) && state.pose[a.key]!==result.state.pose[a.key])) {
       result.state=rememberNormal(result.state,end);
@@ -183,5 +243,5 @@ export function moveEnd(state:Posture,j:Joint,target:Vector2,project:(p:Vector3)
   }
   const both=mirror&&!state.supports.some(s=>s.id===opposite(j).id);
   const pose=reach(state.pose,j,target,project,both,state.locked);
-  return {state:{...state,pose},limited:false};
+  return {state:rememberRhythm(state,{...state,pose}),limited:false};
 }

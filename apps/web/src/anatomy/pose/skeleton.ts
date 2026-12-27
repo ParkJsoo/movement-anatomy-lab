@@ -164,5 +164,14 @@ export function segmentFor({label,area,side,layer}:Omit<Surface,'fit'>):Segment|
 }
 export function segmentMatrix({joint,amount}:Segment,pose:Pose,frames:ReturnType<typeof solvePose>) {
   if (amount===undefined) return frames.get(joint)!;
-  return localMatrix(joint,pose,amount).premultiply(frames.get(joint.parent!)!);
+  const frame=localMatrix(joint,pose,amount).premultiply(frames.get(joint.parent!)!);
+  if (joint.part==='knee') {
+    // The patella follows the femoral surface. A constant half-angle alone
+    // intersects both neighbours at rest and opens a 12 mm gap in flexion.
+    // Radial fit in atlas mm, sampled through 0–130 degrees.
+    const bend=pose[joint.axes[0].key]??0;
+    const slide=1.7-.065*bend-.00032*bend*bend;
+    frame.multiply(new Matrix4().makeTranslation(0,0,slide*.001));
+  }
+  return frame;
 }

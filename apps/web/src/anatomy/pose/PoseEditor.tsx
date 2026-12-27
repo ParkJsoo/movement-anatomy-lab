@@ -24,6 +24,7 @@ type Drag=Projection & {id:number; offset:Vector3; start:Vector2; target:Vector2
 export default function PoseEditor() {
   const [state,edit]=useReducer(history,initial);
   const [selected,pick]=useState(byId.get('right.elbow')!);
+  const [coupled,setCoupled]=useState(true);
   const [mirror,setMirror]=useState(false);
   const [items,setItems]=useState<Surface[]>([]);
   const [status,setStatus]=useState<'loading'|'ready'|'failed'>('loading');
@@ -138,7 +139,7 @@ export default function PoseEditor() {
       edit(q=>moveEnd(q,j,target,d.project,mirror));
     } else {
       const value=d.value-Math.round(delta.y*.65);
-      edit(q=>rotate(q,j,0,value,mirror));
+      edit(q=>rotate(q,j,0,value,mirror,coupled));
     }
   }
   function startAxis(e:PointerEvent<HTMLInputElement>) {
@@ -215,7 +216,7 @@ export default function PoseEditor() {
                   if (j===pelvis) {
                     setMoveMode(true);
                     edit(q=>translate(q,offsetOf(q.pose).add(new Vector3(0,step,0))));
-                  } else edit(q=>rotate(q,j,0,(q.pose[j.axes[0].key]??0)+step,mirror));
+                  } else edit(q=>rotate(q,j,0,(q.pose[j.axes[0].key]??0)+step,mirror,coupled));
                 }
               }}/>)}
           </div>
@@ -247,7 +248,7 @@ export default function PoseEditor() {
       <div className="pose-title"><h2>{selected.group}</h2>
         <button disabled={busy||!ready||frozen} onClick={()=>{
           notify('');
-          edit(q=>translating?translate(q,new Vector3()):rotate(q,selected,'reset',0,mirror));
+          edit(q=>translating?translate(q,new Vector3()):rotate(q,selected,'reset',0,mirror,coupled));
         }}>{translating?'이동 초기화':'관절 초기화'}</button>
       </div>
       <div className="pose-pick">
@@ -273,7 +274,7 @@ export default function PoseEditor() {
               onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}
               onChange={e=>{
                 const v=e.target.valueAsNumber;notify('');
-                edit(q=>translating?translate(q,offsetOf(q.pose).setComponent(i,v)):rotate(q,selected,i,v,mirror));
+                edit(q=>translating?translate(q,offsetOf(q.pose).setComponent(i,v)):rotate(q,selected,i,v,mirror,coupled));
               }}/>
             <output htmlFor={axis.key}>{value}{translating?' mm':'°'}</output>
           </div>;
@@ -282,6 +283,10 @@ export default function PoseEditor() {
           {chain.base.label} 벌림 {Math.round(angles[chain.base.axes[0].key]??0)}° · 굽힘 {Math.round(angles[chain.base.axes[1].key]??0)}° · {chain.bend.label} {Math.round(angles[chain.bend.axes[0].key]??0)}°
         </p> : selected.axes.length===1 && <p className="pose-hint">양발을 고정하고 골반의 마름모를 끌어 보세요.<br/>자물쇠를 누르면 선택한 관절의 각도가 잠겨요.</p>}
       </div>
+      {selected.part==='shoulder' && <label className="pose-rhythm">
+        <input type="checkbox" checked={coupled} disabled={busy||!ready} onChange={e=>setCoupled(e.target.checked)}/>
+        벌릴 때 빗장뼈·어깨뼈와 회전 연동
+      </label>}
       <div className="pose-tips">
         <strong>발을 딛고 앉아 보세요</strong>
         <p>양발 고정 → 옆면을 누르고 골반의 마름모를 왼쪽 아래로 끌어 보세요. 앞발의 고정점을 유지하며 무릎이 굽혀져요.</p>

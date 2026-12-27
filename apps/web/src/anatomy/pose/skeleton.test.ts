@@ -10,7 +10,7 @@ const at=(id:string)=>byId.get(id)!;
 const identity=new Matrix4();
 const point=(pose:Pose,id:string)=>at(id).center.clone().applyMatrix4(solvePose(pose).get(at(id))!);
 
-it('실제 전신 파일의 뼈와 원반을 모두 연결하고 첫 자세와 길이를 보존한다',async()=>{
+it('실제 전신 파일의 뼈와 원반을 모두 연결하고 무릎뼈 간격 이외의 첫 자세와 길이를 보존한다',async()=>{
   expect(byId.size).toBe(joints.length);
   const keys=joints.flatMap(j=>j.axes.map(a=>a.key));
   expect(new Set(keys).size).toBe(keys.length);
@@ -30,7 +30,7 @@ it('실제 전신 파일의 뼈와 원반을 모두 연결하고 첫 자세와 �
       expect(segment,item.label).toBeDefined();
       seen.add(segment!.joint.id);
       total++;
-      expect(segmentMatrix(segment!,{},rest)).toEqual(identity);
+      expect(segmentMatrix(segment!,{},rest)).toEqual(item.area==='knee'?new Matrix4().makeTranslation(0,0,1.7*.001):identity);
       expect(segmentMatrix(segment!,pose,frames).determinant()).toBeCloseTo(1,10);
     });
   }

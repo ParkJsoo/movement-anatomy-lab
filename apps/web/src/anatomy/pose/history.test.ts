@@ -46,3 +46,22 @@ it('한 번의 제스처로 시작 각도에 돌아오면 다시 실행 기록�
   expect(unchanged).toEqual(back);
   expect(history(unchanged,'redo').current).toEqual(change(60)(neutral));
 });
+
+it('벌림을 되돌릴 때 실제로 더한 각도만 빼고 비연동 자세의 수동 각도는 유지한다',()=>{
+  const arm=byId.get('left.shoulder')!;
+  const manual={...neutral,pose:{'left.shoulder.2':60,'left.clavicle.0':20,'left.scapula.0':35}};
+  const up=rotate(manual,arm,0,140).state;
+  expect(up.pose['left.shoulder.2']).toBe(65);
+  const down=rotate(decode(encode(up)),arm,0,0).state;
+  expect(down.pose).toMatchObject(manual.pose);
+  const separate=rotate(neutral,arm,0,140,false,false).state;
+  const reset=rotate(separate,arm,'reset',0).state;
+  expect(Object.values(reset.pose).every(v=>v===0)).toBe(true);
+});
+
+it('어깨 연동 각도의 반올림 오차로 다시 실행 기록을 지우지 않는다',()=>{
+  const back=history(history(initial,change(60)),'undo');
+  let state=history(back,'begin');
+  for (const v of [30,50,100,130,140,120,75,0]) state=history(state,s=>rotate(s,byId.get('right.shoulder')!,0,v));
+  expect(history(state,'end')).toEqual(back);
+});

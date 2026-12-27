@@ -141,3 +141,5 @@
   background:#fff3de; font-size:12px; font-weight:620;
 }
 .pose-pick select { text-overflow:ellipsis; }
+.pose-rhythm { grid-column:1/-1; display:flex; align-items:center; gap:6px; min-height:36px; font-size:13px; }
+.pose-rhythm input { width:17px; height:17px; min-height:0; accent-color:var(--pine); }

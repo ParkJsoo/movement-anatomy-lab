@@ -1,5 +1,5 @@
 import { Matrix4, Vector2, Vector3 } from 'three';
-import { localMatrix, setAngle, type Joint, type Pose } from './skeleton';
+import { localMatrix, opposite, setAngle, type Joint, type Pose } from './skeleton';
 
 export function reachChain(end:Joint) {
   if (end.part!=='wrist' && end.part!=='ankle') return;
@@ -9,7 +9,7 @@ export function reachChain(end:Joint) {
 
 // A wrist or ankle handle moves the two upstream segments in the current
 // view. Keep depth unconstrained and use the prior pose to break ties.
-export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)=>Vector2,mirror=false) {
+export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)=>Vector2,mirror=false,locked:readonly string[]=[]) {
   const chain=reachChain(end);
   if (!chain || !Number.isFinite(target.x+target.y)) return pose;
   const {base,bend}=chain;
@@ -18,6 +18,7 @@ export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)
   const fixed=end.part==='wrist'?localMatrix(end.parent!,pose):new Matrix4();
   const tip=end.center.clone().applyMatrix4(fixed);
   const controls:[Joint,number][]=[[bend,0],[base,0],[base,1]];
+  const adjust=(q:Pose,j:Joint,i:number,v:number)=>locked.includes(j.id)?q:setAngle(q,j,i,v);
   let inertia=0;
   function loss(q:Pose) {
     const point=tip.clone().applyMatrix4(localMatrix(bend,q)).applyMatrix4(localMatrix(base,q)).applyMatrix4(parent);
@@ -40,7 +41,7 @@ export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)
         for (const sign of [-1,1]) {
           const k=(best[bend.axes[0].key]??0)+2*sign*step;
           const h=(best[base.axes[1].key]??0)+sign*step;
-          const candidate=setAngle(setAngle(best,bend,0,k),base,1,h);
+          const candidate=adjust(adjust(best,bend,0,k),base,1,h);
           const d=loss(candidate);
           if (d<distance) { best=candidate; distance=d; }
         }
@@ -49,7 +50,7 @@ export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)
         const current=best[joint.axes[i].key]??0;
         for (const sign of [-1,1]) {
           const next=current+sign*step;
-          const candidate=setAngle(best,joint,i,next);
+          const candidate=adjust(best,joint,i,next);
           const d=loss(candidate);
           if (d<distance) { best=candidate; distance=d; }
         }
@@ -58,7 +59,7 @@ export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)
     }
   }
   if (mirror && best!==pose) {
-    for (const [joint,i] of controls) best=setAngle(best,joint,i,best[joint.axes[i].key]??0,true);
+    for (const [joint,i] of controls) if (!locked.includes(joint.id) && !locked.includes(opposite(joint).id)) best=setAngle(best,joint,i,best[joint.axes[i].key]??0,true);
   }
   return best;
 }

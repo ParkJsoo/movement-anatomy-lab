@@ -41,7 +41,13 @@ function trunk(part:string,label:string,parent:Joint|undefined,center:Vector3,
   return add(part,label,'몸통과 머리','',parent,center,
     ['앞뒤 기울기',-extend,flex,x],['옆 기울기',-bend,bend,z],['회전',-turn,turn,y]);
 }
-const pelvis=trunk('pelvis','골반',undefined,mm(0,812,79),35,30,30,60);
+// Translation entries are world millimetres. The rest of Pose is in degrees.
+export const travel=[
+  {key:'offset.x',label:'좌우',min:-600,max:600},
+  {key:'offset.y',label:'높이',min:-700,max:600},
+  {key:'offset.z',label:'앞뒤',min:-700,max:700},
+];
+export const pelvis=trunk('pelvis','골반',undefined,mm(0,812,79),35,30,30,60);
 const lumbar=trunk('lumbar','허리',pelvis,mm(0,909,73),40,20,20,12);
 const chest=trunk('chest','등과 가슴',lumbar,mm(0,1070,85),20,15,20,35);
 const neck=trunk('neck','목',chest,mm(0,1370,73),30,30,30,45);
@@ -106,6 +112,7 @@ function digitPoint(j:Joint,i:number) {
 // A child inherits the entire parent transform, including the moving pivot.
 export function localMatrix(j:Joint,pose:Pose,fraction=1) {
   const matrix=new Matrix4();
+  if (j===pelvis) matrix.setPosition(mm(pose['offset.x']??0,pose['offset.y']??0,pose['offset.z']??0));
   const finger=j.part.startsWith('finger');
   j.axes.forEach((axis,i)=>{
     if (finger && i>fraction) return;

@@ -1,9 +1,10 @@
 import { MathUtils, Matrix3, Matrix4, Vector3, type Vector2 } from 'three';
 import { byId, localMatrix, opposite, pelvis, setAngle, solvePose, travel, type Joint, type Pose } from './skeleton';
+import { heelTravel, lower, maxLift, planted } from './floor';
 import { reach, reachChain } from './reach';
 
 export type Support={id:string; target:Vector3; up:Vector3};
-export type Posture={pose:Pose; rhythm?:Pose; locked:readonly string[]; supports:readonly Support[]};
+export type Posture={pose:Pose; rhythm?:Pose; floor?:number; locked:readonly string[]; supports:readonly Support[]};
 export const neutral:Posture={pose:{},locked:[],supports:[]};
 export const ends=['right.wrist','left.wrist','right.ankle','left.ankle'].map(id=>byId.get(id)!);
 
@@ -19,6 +20,7 @@ export function anchor(pose:Pose,end:Joint):Support {
 }
 
 export function toggleSupport(state:Posture,targets:Joint[]):Posture {
+  if (state.floor!==undefined && targets.some(lower)) return state;
   const add=targets.filter(j=>ends.includes(j)&&!state.supports.some(s=>s.id===j.id));
   const supports=add.length ? [...state.supports,...add.map(j=>anchor(state.pose,j))]
     :state.supports.filter(s=>!targets.some(j=>j.id===s.id));
@@ -130,9 +132,9 @@ function fit(pose:Pose,s:Support,locked:readonly string[],manual:Set<string>):Po
 }
 
 export type Result={state:Posture; limited:boolean};
-function resolve(state:Posture,requested:Pose,manual:Set<string>):Result {
+function resolve(state:Posture,requested:Pose,manual:Set<string>,lift=state.floor):Result {
   const keys=[...manual].filter(k=> (requested[k]??0)!==(state.pose[k]??0));
-  if (!keys.length) return {state,limited:false};
+  if (!keys.length && lift===state.floor) return {state,limited:false};
   // Edits on another branch must not re-solve a limb already within tolerance.
   const affected=state.supports.filter(s=>{
     for (let j:Joint|undefined=byId.get(s.id);j;j=j.parent) {
@@ -143,13 +145,20 @@ function resolve(state:Posture,requested:Pose,manual:Set<string>):Result {
   function trial(t:number) {
     const next={...state.pose};
     for(const key of keys) next[key]=MathUtils.lerp(next[key]??0,requested[key]??0,t);
-    let pose:Pose=next;
+    const floor=lift===undefined?undefined:MathUtils.lerp(state.floor??0,lift,t);
+    if (floor!==undefined && lift!==state.floor) {
+      const shift=offsetOf(state.pose).add(heelTravel(floor)).sub(heelTravel(state.floor??0));
+      travel.forEach((a,i)=>{next[a.key]=shift.getComponent(i);});
+    }
+    const onFloor=floor!==undefined && (floor!==state.floor || keys.some(k=>k.startsWith('offset.')||k.startsWith('pelvis.')));
+    let pose:Pose|undefined=onFloor?planted(next,floor,state.locked,state.pose):next;
+    if (!pose) return;
     for(const support of affected) {
       const solved=fit(pose,support,state.locked,manual);
       if (!solved) return;
       pose=solved;
     }
-    return {...state,pose};
+    return {...state,pose,floor};
   }
   const result=trial(1);
   if (result) return {state:result,limited:false};
@@ -187,7 +196,7 @@ export function translate(state:Posture,offset:Vector3):Result {
 }
 export const offsetOf=(q:Pose)=>new Vector3(...travel.map(a=>q[a.key]??0));
 export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirror=false,coupled=true):Result {
-  if (state.locked.includes(j.id)) return {state,limited:true};
+  if (state.locked.includes(j.id) || (state.floor!==undefined && lower(j))) return {state,limited:true};
   let requested=state.pose;
   const manual=new Set<string>(), linked=new Set<string>();
   for (const joint of mirror && opposite(j)!==j?[j,opposite(j)]:[j]) {
@@ -237,11 +246,32 @@ export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirro
 
 export function moveEnd(state:Posture,j:Joint,target:Vector2,project:(p:Vector3)=>Vector2,mirror:boolean):Result {
   const chain=reachChain(j);
-  if (!chain || state.supports.some(s=>s.id===j.id) ||
+  if (!chain || (state.floor!==undefined && lower(j)) || state.supports.some(s=>s.id===j.id) ||
       (state.locked.includes(chain.base.id) && state.locked.includes(chain.bend.id))) {
     return {state,limited:true};
   }
   const both=mirror&&!state.supports.some(s=>s.id===opposite(j).id);
   const pose=reach(state.pose,j,target,project,both,state.locked);
   return {state:rememberRhythm(state,{...state,pose}),limited:false};
+}
+
+export function setFloor(state:Posture):Result {
+  if (state.floor!==undefined) return {state:{...state,floor:undefined},limited:false};
+  if (state.supports.some(s=>s.id.endsWith('.ankle'))) return {state,limited:true};
+  const pose=planted(state.pose,0,state.locked,state.pose);
+  return pose?{state:{...state,pose,floor:0},limited:false}:{state,limited:true};
+}
+
+export function liftHeels(state:Posture,lift:number):Result {
+  if (state.floor===undefined || state.locked.includes(pelvis.id) ||
+      !Number.isFinite(lift) || lift<0 || lift>maxLift) return {state,limited:true};
+  const delta=heelTravel(lift).sub(heelTravel(state.floor));
+  const q=offsetOf(state.pose).add(delta);
+  const requested={...state.pose};
+  for(const [i,a] of travel.entries()) {
+    if (q.getComponent(i)<a.min || q.getComponent(i)>a.max) return {state,limited:true};
+    requested[a.key]=q.getComponent(i);
+  }
+  const result=resolve(state,requested,new Set(travel.map(a=>a.key)),lift);
+  return {...result,state:rememberRhythm(state,result.state)};
 }

@@ -143,3 +143,13 @@
 .pose-pick select { text-overflow:ellipsis; }
 .pose-rhythm { grid-column:1/-1; display:flex; align-items:center; gap:6px; min-height:36px; font-size:13px; }
 .pose-rhythm input { width:17px; height:17px; min-height:0; accent-color:var(--pine); }
+.pose-modes { grid-column:1/-1; }
+.pose-switch { display:flex; gap:6px; }
+.pose-switch button { border:1px solid #8ab6ad; flex:1; font-size:14px; color:var(--pine); }
+.pose-switch button[aria-pressed=true] { color:white; background:var(--pine); }
+.pose-mode-axis { display:grid; grid-template-columns:72px minmax(0,1fr) 54px; align-items:center; font-size:13px; font-weight:600; min-height:42px; }
+.pose-mode-axis input { touch-action:none; cursor:pointer; margin:0; accent-color:var(--pine); }
+.pose-mode-axis output { text-align:right; color:var(--pine); }
+@media(max-width:700px) and (orientation:portrait), (max-width:540px) {
+  .pose-editor aside { grid-auto-rows:max-content; }
+}

@@ -40,6 +40,14 @@ Open [관절 움직이기 (Pose the skeleton)](http://127.0.0.1:5173/?pose=free)
 
 Abduction from the shoulder controls moves the clavicle and scapula and turns the upper arm. Uncheck the coupling option at the shoulder to adjust angles separately. Locks and pinned palms limit this adjustment. The kneecap tracks closer to the femur as the knee bends. Both paths are approximations fitted to this model.
 
+### Planting the feet and raising the heels
+
+1. Choose **발바닥 밀착** (Plant feet) to align both feet to the reference platform. Release any forefoot pins first. If locks or pelvis position prevent contact, the pose stays unchanged.
+2. In **옆면** (Side), use **앉기** (Sit) to move the pelvis back and down while the hips, knees and ankles bend together. You can also drag the pelvic diamond directly. Both feet keep their position and orientation. Individual leg controls are suspended.
+3. **뒤꿈치 들기** (Heel raise) rolls the feet over the forefoot from 0 to 30° while the toes bend back. Fit an ankle to see the toes too. Press **발바닥 밀착** again to restore individual controls.
+
+The model uses a geometric fit to the platform. It does not calculate soft tissue pressure or balance. Some toes may lift off the surface.
+
 ### Moving the pelvis and pinning points
 
 - Choose **양발 고정** (Pin both feet), then **옆면** (Side). Drag the pelvic diamond down and to the left. **골반 이동** (Move pelvis) lets you adjust lateral, vertical and forward displacement in millimeters. From standing, try a height of −180 mm followed by a forward displacement of −150 mm. **골반 회전** returns to rotation controls.

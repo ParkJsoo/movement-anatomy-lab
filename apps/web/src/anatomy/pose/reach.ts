@@ -1,5 +1,5 @@
 import { Matrix4, Vector2, Vector3 } from 'three';
-import { localMatrix, opposite, setAngle, type Joint, type Pose } from './skeleton';
+import { jointCenter, localMatrix, opposite, setAngle, type Joint, type Pose } from './skeleton';
 
 export function reachChain(end:Joint) {
   if (end.part!=='wrist' && end.part!=='ankle') return;
@@ -16,7 +16,7 @@ export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)
   const parent=new Matrix4();
   for (let j=base.parent;j;j=j.parent) parent.premultiply(localMatrix(j,pose));
   const fixed=end.part==='wrist'?localMatrix(end.parent!,pose):new Matrix4();
-  const tip=end.center.clone().applyMatrix4(fixed);
+  const tip=jointCenter(end,pose).clone().applyMatrix4(fixed);
   const controls:[Joint,number][]=[[bend,0],[base,0],[base,1]];
   const adjust=(q:Pose,j:Joint,i:number,v:number)=>locked.includes(j.id)?q:setAngle(q,j,i,v);
   let inertia=0;

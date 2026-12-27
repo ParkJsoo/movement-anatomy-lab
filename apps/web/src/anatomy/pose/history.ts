@@ -1,23 +1,26 @@
 import { Vector3 } from 'three';
+import { validFloor } from './floor';
 import { byId, joints, travel } from './skeleton';
 import { anchor, ends, neutral, type Posture, type Result } from './support';
 
 export const poseKey='movement-anatomy.free-pose';
 const original='atlas-498dd0e-joints-1';
-const version='atlas-498dd0e-support-2';
+const pinned='atlas-498dd0e-support-2';
+const version='atlas-498dd0e-contact-3';
 const axes=new Map([...joints.flatMap(j=>j.axes),...travel].map(a=>[a.key,a] as const));
 
-export const encode=({pose,locked,supports,rhythm}:Posture)=>JSON.stringify({
-  version,pose,rhythm,locked,supports:supports.map(({id,target,up})=>({id,target:target.toArray(),up:up.toArray()})),
+export const encode=({pose,locked,supports,rhythm,floor}:Posture)=>JSON.stringify({
+  version,pose,rhythm,floor,locked,supports:supports.map(({id,target,up})=>({id,target:target.toArray(),up:up.toArray()})),
 });
 function vector(value:unknown) {
   if (!Array.isArray(value)||value.length!==3||!value.every(Number.isFinite)) throw Error();
   return new Vector3().fromArray(value);
 }
 export function decode(value:string):Posture {
-  const {version:edition,pose,rhythm,locked,supports}=JSON.parse(value);
-  if (![original,version].includes(edition) || !pose || typeof pose!=='object' || Array.isArray(pose)) throw Error();
+  const {version:edition,pose,rhythm,floor,locked,supports}=JSON.parse(value);
+  if (![original,pinned,version].includes(edition) || !pose || typeof pose!=='object' || Array.isArray(pose)) throw Error();
   for (const [key,v] of Object.entries(pose)) {
+    if (key==='plantarFit' && v===1 && edition===version) continue;
     const axis=axes.get(key);
     if (!axis || typeof v!=='number' || !Number.isFinite(v) || v<axis.min || v>axis.max) throw Error();
     if (edition===original && key.startsWith('offset.')) throw Error();
@@ -34,8 +37,10 @@ export function decode(value:string):Posture {
           (pose[key]??0)-amount<a.min-1e-6) throw Error();
     }
   }
+  if (floor!==undefined && (edition!==version || !validFloor(pose,floor) ||
+      supports.some(s=>s.id?.endsWith('.ankle')))) throw Error();
   const seen=new Set<string>();
-  return {pose,rhythm,locked,supports:supports.map(data=>{
+  return {pose,rhythm,floor,locked,supports:supports.map(data=>{
     const {id}=data;
     const end=ends.find(j=>j.id===id);
     if (!end || seen.has(id)) throw Error();
@@ -51,6 +56,7 @@ type Action='undo'|'redo'|'begin'|'cancel'|'end'|((state:Posture)=>Posture|Resul
 export const initial:History={past:[],current:neutral,future:[],limited:false};
 function same(a:Posture,b:Posture) {
   if (a===b) return true;
+  if (a.floor!==b.floor || a.pose.plantarFit!==b.pose.plantarFit) return false;
   if (a.locked.length!==b.locked.length || a.supports.length!==b.supports.length) return false;
   for (const key of axes.keys()) if (Math.abs((a.pose[key]??0)-(b.pose[key]??0))>1e-8 || Math.abs((a.rhythm?.[key]??0)-(b.rhythm?.[key]??0))>1e-8) return false;
   return a.locked.every(id=>b.locked.includes(id)) && a.supports.every(s=>b.supports.some(t=>

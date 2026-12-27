@@ -66,3 +66,24 @@ it('양손을 머리 위에 고정하고 골반을 올리고 내릴 때 위팔�
     expect(crossings(arm.region,blade.region).value).toBe(0);
   }
 });
+
+it('뒤꿈치 들기에서 양발의 뼈가 바닥을 뚫지 않고 목말뼈가 정강뼈와 종아리뼈를 피한다',async()=>{
+  const {setFloor,liftHeels}=await import('./support');
+  const {floorY}=await import('./floor');
+  const standing=setFloor(neutral).state;
+  for(const side of ['left','right']) {
+    const foot=scene.children.filter(m=>m.userData.side===side && m.userData.area==='ankle-foot' &&
+      m.userData.layer==='bone').map(m=>part(side,m.userData.label));
+    expect(foot.length).toBeGreaterThan(20);
+    const [talus,tibia,fibula]=['목말뼈(거골)','정강뼈','종아리뼈'].map(label=>part(side,label));
+    for(let angle=0;angle<=30;angle+=2) {
+      const {pose}=liftHeels(standing,angle).state;
+      const frames=solvePose(pose);
+      for (const bone of [...foot,talus,tibia,fibula]) bone.set(pose,frames);
+      expect(crossings(talus.region,tibia.region).value+crossings(talus.region,fibula.region).value).toBe(0);
+      const y=Math.min(...foot.map(p=>p.region.root.box.min.y*1000));
+      expect(y).toBeGreaterThanOrEqual(floorY);
+      expect(y).toBeLessThan(floorY+2);
+    }
+  }
+});

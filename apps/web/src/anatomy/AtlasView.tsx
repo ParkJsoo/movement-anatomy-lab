@@ -21,6 +21,7 @@ interface Props {
   motion?: MotionFrame;
   pose?: {
     dragging: boolean;
+    decoration?: THREE.Group;
     transforms: ReadonlyMap<string, THREE.Matrix4>;
     highlighted: ReadonlySet<string>;
     place: (camera: THREE.OrthographicCamera, width:number, height:number)=>void;
@@ -257,7 +258,13 @@ export function AtlasView(props: Props) {
       });
       controls.addEventListener('change', remember);
       controls.addEventListener('change', render);
+      let decoration:THREE.Group|undefined;
       update.current = () => {
+        if (decoration!==latest.current.pose?.decoration) {
+          if (decoration) world.remove(decoration);
+          decoration=latest.current.pose?.decoration;
+          if (decoration) world.add(decoration);
+        }
         controls.enabled = !latest.current.paused && !latest.current.pose?.dragging;
         const { selected, visible } = latest.current;
         const { condition, frame = 0 } = latest.current;

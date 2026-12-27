@@ -204,3 +204,33 @@ test('양손 지지점을 남겨 둔 채 골반을 올리고 옆에서 본다',a
   await joint.selectOption('left.elbow');
   await expect.poll(async()=>Number(await page.getByRole('slider').inputValue())).toBeGreaterThan(35);
 });
+
+test('발바닥 밀착에서 앉기·뒤꿈치 들기·저장과 해제를 왕복한다',async({page})=>{
+  test.slow();
+  await page.goto('/?pose=free');
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  const slider=(name:string)=>page.getByRole('slider',{name,exact:true});
+  await expect(page.locator('.atlas-canvas')).toHaveAttribute('data-ready','true',{timeout:20000});
+  await button('발바닥 밀착').click();
+  await button('옆면').click();
+  await expect(button('양발 고정')).toBeDisabled();
+  await page.getByRole('combobox').selectOption('left.knee');
+  await expect(button('선택 관절 잠금')).toHaveAttribute('title','관절 각도 잠금');
+  await slider('앉기').fill('205');
+  await expect.poll(async()=>Number(await slider('굽힘').inputValue())).toBeGreaterThan(70);
+  await expect(slider('굽힘')).toBeDisabled();
+  await slider('앉기').fill('0');
+  await page.getByRole('combobox').selectOption('right.ankle');
+  await button('선택 확대').click();
+  await slider('뒤꿈치 들기').fill('25');
+  await expect(slider('발등 굽힘')).toHaveValue('-25');
+  await button('자세 저장').click();
+  await button('초기화').click();
+  await expect(slider('뒤꿈치 들기')).toHaveCount(0);
+  await button('불러오기').click();
+  await expect(slider('뒤꿈치 들기')).toHaveValue('25');
+  await button('발바닥 밀착').click();
+  await expect(slider('발등 굽힘')).toBeEnabled();
+  await button('실행 취소').click();
+  await expect(slider('뒤꿈치 들기')).toHaveValue('25');
+});

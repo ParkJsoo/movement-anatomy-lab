@@ -108,6 +108,14 @@ function digitPoint(j:Joint,i:number) {
   return mm(j.side==='right'?-a:a,b,c);
 }
 
+// Preserve old free-pose pivots. Plantar flexion in the new floor fit
+// uses the centre fitted to the trochlea in the atlas.
+export const plantarCenter=(j:Joint)=>new Vector3(j.center.x,-.011,.068);
+export function jointCenter(j:Joint,pose:Pose) {
+  return pose.plantarFit && j.part==='ankle' && (pose[j.axes[0].key]??0)<0
+    ?plantarCenter(j):j.center;
+}
+
 // Each frame describes an absolute transformation from the original GLB.
 // A child inherits the entire parent transform, including the moving pivot.
 export function localMatrix(j:Joint,pose:Pose,fraction=1) {
@@ -119,7 +127,7 @@ export function localMatrix(j:Joint,pose:Pose,fraction=1) {
     const value=pose[axis.key]??0;
     if (!value) return;
     const angle=MathUtils.degToRad(value*(finger?1:fraction));
-    matrix.multiply(pivot(finger?digitPoint(j,i):j.center,new Matrix4().makeRotationAxis(axis.direction,angle)));
+    matrix.multiply(pivot(finger?digitPoint(j,i):jointCenter(j,pose),new Matrix4().makeRotationAxis(axis.direction,angle)));
   });
   return matrix;
 }

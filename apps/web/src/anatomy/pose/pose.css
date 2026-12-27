@@ -65,7 +65,7 @@
   .pose-views button { padding:0 5px; font-size:12px; }
 }
 @media(max-width:700px) and (orientation:portrait), (max-width:540px) {
-  .pose-editor { grid-template-columns:100%; grid-template-rows:auto minmax(180px,1fr) auto; min-height:550px; }
+  .pose-editor { grid-template-columns:100%; grid-template-rows:auto minmax(248px,1fr) minmax(0,auto); min-height:550px; }
   .pose-top { padding:4px 6px; gap:0; }
   .pose-top h1 { font-size:16px; }
   .pose-top button { font-size:13px; gap:3px; }

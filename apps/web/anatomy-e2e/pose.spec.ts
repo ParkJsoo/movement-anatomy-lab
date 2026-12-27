@@ -55,10 +55,13 @@ test('전신 탐색에서 손발과 각도를 움직여 저장하고 복원한�
   await expect(page.getByRole('link',{name:'전신 탐색으로'})).toHaveAttribute('href','/');
   await button('초기화').click();
   await page.setViewportSize(isMobile?{width:320,height:568}:{width:568,height:320});
+  // A wrapped notice must not squeeze the skeleton below the hit-test threshold.
+  if (isMobile) await page.addStyleTag({content:'.pose-notice { min-height:74px }'});
+  await expect.poll(async()=>(await page.locator('.atlas-canvas').boundingBox())!.height).toBeGreaterThanOrEqual(185);
   await expect.poll(()=>page.locator('.pose-pins button').evaluateAll(pins=>pins.filter(pin=>{
     const box=pin.getBoundingClientRect();
     return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)!==pin;
-  }).length)).toBe(0);
+  }).map(pin=>pin.getAttribute('title')))).toEqual([]);
   await button('골반 조작').click();
   await expect(joint).toHaveValue('pelvis');
 });

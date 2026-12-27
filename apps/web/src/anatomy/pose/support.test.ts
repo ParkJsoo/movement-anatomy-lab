@@ -136,3 +136,9 @@ it('편 무릎에서도 1mm씩 연속해서 앉을 수 있다',()=>{
     check(s);
   }
 });
+
+it.each(['wrist','ankle'])('움직일 축이 모두 잠긴 %s 드래그는 제한을 알린다',part=>{
+  const limb=part==='wrist'?['shoulder','elbow']:['hip','knee'];
+  const state=limb.reduce((s,id)=>toggleLock(s,joint('right.'+id)),neutral);
+  expect(moveEnd(state,joint('right.'+part),new Vector2(0,1100),project,false)).toEqual({state,limited:true});
+});

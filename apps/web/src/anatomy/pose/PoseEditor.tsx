@@ -1,12 +1,13 @@
 import { useMemo, useReducer, useRef, useState, type PointerEvent } from 'react';
-import { ArrowLeft, CircleHelp, Expand, Focus, Minus, Plus, Redo2, RotateCcw, Save, Undo2, FolderOpen, X } from 'lucide-react';
+import { ArrowLeft, CircleHelp, Expand, Focus, Minus, Plus, Redo2, RotateCcw, Save, Undo2, FolderOpen, X, Lock, LockOpen, Move, Settings2 } from 'lucide-react';
 import { Box3, Vector2, Vector3, type OrthographicCamera } from 'three';
 import { AtlasView } from '../AtlasView';
 import { displayName, type Surface } from '../atlas';
 import type { MotionFocus } from '../fullBody/types';
-import { byId, joints, opposite, segmentFor, segmentMatrix, setAngle, solvePose, type Joint } from './skeleton';
+import { byId, joints, opposite, segmentFor, segmentMatrix, pelvis, travel, solvePose, type Joint } from './skeleton';
 import { decode, encode, history, initial, poseKey } from './history';
-import { reach, reachChain } from './reach';
+import { reachChain } from './reach';
+import { ends, moveEnd, neutral, offsetOf, rotate, toggleLock, toggleSupport, translate } from './support';
 import '../atlas.css';
 import '../bodyHome.css';
 import './pose.css';
@@ -16,7 +17,9 @@ const handles=joints.filter(j=>['neck','chest','pelvis','shoulder','elbow','wris
 const views=['앞면','옆면','뒷면'] as const;
 const goal=(j:Joint)=>!!reachChain(j);
 const full:MotionFocus={center:[0,775,68],span:1900,widthRatio:.46};
-type Drag={id:number; start:Vector2; target:Vector2; project:(p:Vector3)=>Vector2; scale:number; value:number};
+const hands=ends.slice(0,2), feet=ends.slice(2);
+type Projection={scale:number; project:(p:Vector3)=>Vector2; right:Vector3; up:Vector3};
+type Drag=Projection & {id:number; offset:Vector3; start:Vector2; target:Vector2; value:number};
 
 export default function PoseEditor() {
   const [state,edit]=useReducer(history,initial);
@@ -29,8 +32,15 @@ export default function PoseEditor() {
   const [message,notify]=useState('');
   const [markers,setMarkers]=useState(true);
   const help=useRef<HTMLDialogElement>(null);
+  const constraints=useRef<HTMLDialogElement>(null);
+  const [moveMode,setMoveMode]=useState(false);
+  const translating=selected===pelvis && moveMode;
+  const {pose:angles,supports,locked}=state.current;
+  const pinned=(j:Joint)=>supports.some(s=>s.id===j.id);
+  const frozen=locked.includes(selected.id);
+  const contacts=useRef(new Map<string,HTMLSpanElement>());
   const pins=useRef(new Map<string,HTMLButtonElement>());
-  const projection=useRef<Pick<Drag,'project'|'scale'>|null>(null);
+  const projection=useRef<Projection|null>(null);
   const direction=useRef(new Vector3(0,0,1));
   const drag=useRef<Drag|{id:number; axis:string}|null>(null);
   const [activeAxis,setActiveAxis]=useState<string>();
@@ -42,12 +52,12 @@ export default function PoseEditor() {
     return segment?[{item,segment}]:[];
   }),[items]);
   const visible=useMemo(()=>new Set(parts.map(p=>p.item.id)),[parts]);
-  const frames=useMemo(()=>solvePose(state.current),[state.current]);
+  const frames=useMemo(()=>solvePose(angles),[angles]);
   const pose=useMemo(()=>{
     const transforms=new Map<string,ReturnType<typeof segmentMatrix>>();
     const highlighted=new Set<string>();
     for(const {item,segment} of parts) {
-      transforms.set(item.id,segmentMatrix(segment,state.current,frames));
+      transforms.set(item.id,segmentMatrix(segment,angles,frames));
       if (segment.joint===selected || (mirror && segment.joint===opposite(selected))) highlighted.add(item.id);
     }
     return {
@@ -62,7 +72,14 @@ export default function PoseEditor() {
           const p=point.clone().multiplyScalar(1000).project(snapshot);
           return new Vector2((1+p.x)*w/2,(1-p.y)*h/2).multiplyScalar(scale);
         }
-        projection.current={scale,project};
+        projection.current={scale,project,right:new Vector3(1,0,0).applyQuaternion(snapshot.quaternion),
+          up:new Vector3(0,1,0).applyQuaternion(snapshot.quaternion)};
+        for(const {id,target} of supports) {
+          const mark=contacts.current.get(id);
+          if (!mark) continue;
+          const {x,y}=project(target.clone().multiplyScalar(.001)).divideScalar(scale);
+          mark.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+        }
         // On a short screen a full-size hip handle can cover the pelvis.
         const size=Math.max(.46,Math.min(1,4.5/scale));
         for(const j of handles) {
@@ -74,7 +91,7 @@ export default function PoseEditor() {
         }
       },
     };
-  },[parts,state.current,frames,selected,mirror,ready,busy]);
+  },[parts,angles,supports,frames,selected,mirror,ready,busy]);
 
   function frame(view?:typeof views[number],near=false) {
     const orient=view==='앞면'?new Vector3(0,0,1):view==='옆면'?new Vector3(-1,0,0):
@@ -101,10 +118,11 @@ export default function PoseEditor() {
   function start(e:PointerEvent<HTMLButtonElement>,j:Joint) {
     if(!projection.current || !e.isPrimary || e.button!==0 || busy || drag.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const {scale,project}=projection.current;
-    drag.current={id:e.pointerId,scale,project,start:new Vector2(e.clientX,e.clientY),
-      target:project(j.center.clone().applyMatrix4(frames.get(j)!)),value:state.current[j.axes[0].key]??0};
+    const {project}=projection.current;
+    drag.current={id:e.pointerId,...projection.current,offset:offsetOf(angles),start:new Vector2(e.clientX,e.clientY),
+      target:project(j.center.clone().applyMatrix4(frames.get(j)!)),value:angles[j.axes[0].key]??0};
     pick(j);
+    if (j===pelvis) setMoveMode(true);
     notify('');
     edit('begin');
   }
@@ -112,12 +130,15 @@ export default function PoseEditor() {
     const d=drag.current;
     if (!d || 'axis' in d || d.id!==e.pointerId) return;
     const delta=new Vector2(e.clientX,e.clientY).sub(d.start);
-    if(goal(j)) {
+    if (j===pelvis) {
+      const target=d.offset.clone().addScaledVector(d.right,delta.x*d.scale).addScaledVector(d.up,-delta.y*d.scale);
+      edit(q=>translate(q,target.round()));
+    } else if(goal(j)) {
       const target=d.target.clone().addScaledVector(delta,d.scale);
-      edit(q=>reach(q,j,target,d.project,mirror));
+      edit(q=>moveEnd(q,j,target,d.project,mirror));
     } else {
       const value=d.value-Math.round(delta.y*.65);
-      edit(q=>setAngle(q,j,0,value,mirror));
+      edit(q=>rotate(q,j,0,value,mirror));
     }
   }
   function startAxis(e:PointerEvent<HTMLInputElement>) {
@@ -138,6 +159,14 @@ export default function PoseEditor() {
     drag.current=null;
     edit(cancel?'cancel':'end');
   }
+  function fix(targets:Joint[]) {
+    notify('');
+    edit(q=>toggleSupport(q,targets));
+  }
+  function lock(j:Joint) {
+    notify('');
+    edit(q=>toggleLock(q,j));
+  }
   function save() {
     try { localStorage.setItem(poseKey,encode(state.current)); notify('이 브라우저에 자세를 저장했어요.'); }
     catch { notify('브라우저에서 저장을 허용하지 않았어요.'); }
@@ -157,7 +186,7 @@ export default function PoseEditor() {
       <h1>관절 움직이기</h1>
       <button disabled={!state.past.length||busy} aria-label="실행 취소" onClick={()=>{edit('undo');notify('');}}><Undo2/></button>
       <button disabled={!state.future.length||busy} aria-label="다시 실행" onClick={()=>{edit('redo');notify('');}}><Redo2/></button>
-      <button disabled={busy} onClick={()=>{edit(()=>({}));setFocus({...full});notify('');}}><RotateCcw/>초기화</button>
+      <button disabled={busy} onClick={()=>{edit(()=>neutral);setMoveMode(false);setFocus({...full});notify('');}}><RotateCcw/>초기화</button>
       <button disabled={busy} aria-label="사용 방법" onClick={()=>help.current?.showModal()}><CircleHelp/></button>
     </header>
     <div className="pose-space">
@@ -172,17 +201,25 @@ export default function PoseEditor() {
           }}/>
         {ready && <>
           <div className="pose-pins" hidden={!markers}>
+            {supports.map(({id})=><span className="pose-contact" key={id} aria-hidden="true"
+              ref={el=>{if(el)contacts.current.set(id,el);else contacts.current.delete(id);}}/>)}
             {handles.map(j=><button key={j.id} ref={el=>{if(el)pins.current.set(j.id,el);else pins.current.delete(j.id);}}
               aria-label={displayName(j)+' 조작'} title={displayName(j)} aria-pressed={selected===j}
-              className={goal(j)?'pose-goal':''} onPointerDown={e=>start(e,j)} onPointerMove={e=>move(e,j)}
+              className={goal(j)?'pose-goal':j===pelvis?'pose-pelvis':''}
+              data-fixed={pinned(j)} data-locked={locked.includes(j.id)} onPointerDown={e=>start(e,j)} onPointerMove={e=>move(e,j)}
               onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}
-              onClick={()=>{if(!busy) pick(j);}} onKeyDown={e=>{
+              onClick={()=>{if(!busy) {pick(j);if(j===pelvis) setMoveMode(true);}}} onKeyDown={e=>{
                 if (!busy && ['ArrowUp','ArrowDown'].includes(e.key)) {
                   e.preventDefault();pick(j);
-                  edit(q=>setAngle(q,j,0,(q[j.axes[0].key]??0)+(e.key==='ArrowUp'?5:-5),mirror));
+                  const step=e.key==='ArrowUp'?5:-5;
+                  if (j===pelvis) {
+                    setMoveMode(true);
+                    edit(q=>translate(q,offsetOf(q.pose).add(new Vector3(0,step,0))));
+                  } else edit(q=>rotate(q,j,0,(q.pose[j.axes[0].key]??0)+step,mirror));
                 }
               }}/>)}
           </div>
+          {state.limited && <p className="pose-limit" role="status">잠금·고정으로 이동이 제한돼요</p>}
           <div className="body-zoom">
             <button aria-label="확대" disabled={busy} onClick={()=>setZoom(n=>n+1)}><Plus/></button>
             <button aria-label="축소" disabled={busy} onClick={()=>setZoom(n=>n-1)}><Minus/></button>
@@ -197,56 +234,88 @@ export default function PoseEditor() {
       </div>
     </div>
     <aside aria-label="관절 각도 조절">
+      <div className="pose-actions" role="group" aria-label="골반과 지지점">
+        <button disabled={!ready||busy} aria-label={translating?'골반 회전':'골반 이동'} onClick={()=>{
+          pick(pelvis);setMoveMode(!translating);notify('');
+        }}><Move/>{translating?'골반 회전':'골반 이동'}</button>
+        {[hands,feet].map((pair,i)=><button key={i} disabled={!ready||busy}
+          aria-pressed={pair.every(pinned)|| (pair.some(pinned)?'mixed':false)}
+          onClick={()=>fix(pair)}>{i?'양발':'양손'} 고정</button>)}
+        <button aria-label="개별 고정 설정" title="개별 고정 설정" disabled={!ready||busy}
+          onClick={()=>constraints.current?.showModal()}><Settings2/>{locked.length||''}</button>
+      </div>
       <div className="pose-title"><h2>{selected.group}</h2>
-        <button disabled={busy||!ready} onClick={()=>{
+        <button disabled={busy||!ready||frozen} onClick={()=>{
           notify('');
-          edit(p=>selected.axes.reduce((q,_,i)=>setAngle(q,selected,i,0,mirror),p));
-        }}>관절 초기화</button>
+          edit(q=>translating?translate(q,new Vector3()):rotate(q,selected,'reset',0,mirror));
+        }}>{translating?'이동 초기화':'관절 초기화'}</button>
       </div>
       <div className="pose-pick">
         <select aria-label="관절 선택" value={selected.id} disabled={busy||!ready}
-          onChange={e=>{pick(byId.get(e.target.value)!);notify('');}}>
+          onChange={e=>{pick(byId.get(e.target.value)!);setMoveMode(false);notify('');}}>
           {groups.map(group=><optgroup key={group} label={group}>
-            {joints.filter(j=>j.group===group).map(j=><option key={j.id} value={j.id}>{displayName(j)}</option>)}
+            {joints.filter(j=>j.group===group).map(j=><option key={j.id} value={j.id}>{displayName(j)}{locked.includes(j.id)?' · 잠금':''}</option>)}
           </optgroup>)}
         </select>
+        <button className="pose-lock" aria-label="선택 관절 잠금" title={frozen?'잠금 해제':'관절 각도 잠금'}
+          disabled={busy||!ready} aria-pressed={frozen} onClick={()=>lock(selected)}>{frozen?<Lock/>:<LockOpen/>}</button>
         <label><input type="checkbox" checked={mirror} disabled={busy||!ready}
           onChange={e=>setMirror(e.target.checked)}/>좌우 연동</label>
       </div>
       <div className="pose-axes">
-        {selected.axes.map((axis,i)=>{
-          const value=state.current[axis.key]??0;
+        {(translating?travel:selected.axes).map((axis,i)=>{
+          const value=Math.round(angles[axis.key]??0);
           return <div className="pose-axis" key={axis.key}>
             <label htmlFor={axis.key}>{axis.label}</label>
             <input type="range" id={axis.key} min={axis.min} max={axis.max} value={value}
-              disabled={!ready || (busy && activeAxis!==axis.key)} aria-valuetext={value+'도'}
+              disabled={frozen||!ready || (busy && activeAxis!==axis.key)} aria-valuetext={value+(translating?'mm':'도')}
               onPointerDown={startAxis} onPointerUp={e=>finish(e)}
               onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}
-              onChange={e=>{const v=e.target.valueAsNumber;notify('');edit(q=>setAngle(q,selected,i,v,mirror));}}/>
-            <output htmlFor={axis.key}>{value}°</output>
+              onChange={e=>{
+                const v=e.target.valueAsNumber;notify('');
+                edit(q=>translating?translate(q,offsetOf(q.pose).setComponent(i,v)):rotate(q,selected,i,v,mirror));
+              }}/>
+            <output htmlFor={axis.key}>{value}{translating?' mm':'°'}</output>
           </div>;
         })}
         {chain ? <p className="pose-chain">
-          {chain.base.label} 벌림 {state.current[chain.base.axes[0].key]??0}° · 굽힘 {state.current[chain.base.axes[1].key]??0}° · {chain.bend.label} {state.current[chain.bend.axes[0].key]??0}°
-        </p> : selected.axes.length===1 && <p className="pose-hint">손목·발목의 큰 점을 끌어 보세요.<br/>작은 점은 위아래로 끌어 각도를 바꿔요.</p>}
+          {chain.base.label} 벌림 {Math.round(angles[chain.base.axes[0].key]??0)}° · 굽힘 {Math.round(angles[chain.base.axes[1].key]??0)}° · {chain.bend.label} {Math.round(angles[chain.bend.axes[0].key]??0)}°
+        </p> : selected.axes.length===1 && <p className="pose-hint">양발을 고정하고 골반의 마름모를 끌어 보세요.<br/>자물쇠를 누르면 선택한 관절의 각도가 잠겨요.</p>}
       </div>
       <div className="pose-tips">
-        <strong>골격을 직접 움직여 보세요</strong>
-        <p>손목과 발목의 큰 점을 원하는 곳으로 끌어 보세요. 작은 점은 위아래로 움직이면 각도가 바뀝니다.</p>
-        <p>뼈를 눌러 관절을 고르고 빈 곳을 끌어 시점을 돌릴 수 있어요.</p>
+        <strong>발을 딛고 앉아 보세요</strong>
+        <p>양발 고정 → 옆면을 누르고 골반의 마름모를 왼쪽 아래로 끌어 보세요. 앞발의 고정점을 유지하며 무릎이 굽혀져요.</p>
+        <p>손목과 발목의 큰 점은 팔과 다리, 작은 점은 각도를 바꿔요. 자물쇠는 선택한 관절의 각도를 잠가요.</p>
       </div>
       <div className="pose-save">
         <button disabled={!ready||busy} onClick={save}><Save/>자세 저장</button>
         <button disabled={!ready||busy} onClick={restore}><FolderOpen/>불러오기</button>
       </div>
-      <p className="pose-notice" role="status">{message||'각도는 모형 조작용이며 실제 가동 범위와 다를 수 있어요.'}</p>
+      <p className="pose-notice" role="status">{message||(frozen?'선택한 관절이 잠겼어요. 자물쇠를 눌러 해제하세요.'
+        :supports.length?'손바닥·앞발의 한 점을 고정해요. 뒤꿈치는 들릴 수 있어요.'
+        :'각도는 모형 조작용이며 실제 가동 범위와 다를 수 있어요.')}</p>
     </aside>
+    <dialog ref={constraints} className="body-sheet pose-settings" aria-label="개별 고정 설정">
+      <header><h2>개별 고정 설정</h2><button aria-label="닫기" onClick={()=>constraints.current?.close()}><X/></button></header>
+      <p>손바닥과 앞발의 한 점을 현재 위치에 고정합니다. 각 손발의 방향은 바뀔 수 있습니다.</p>
+      <div>{ends.map((j,i)=><button key={j.id} aria-pressed={pinned(j)}
+        onClick={()=>fix([j])}>{['오른손','왼손','오른발','왼발'][i]} 고정</button>)}</div>
+      <h3>잠근 관절 {locked.length}개</h3>
+      <p>잠근 관절은 각도를 유지하며 몸과 함께 움직입니다. 아래에서 개별 잠금을 해제할 수 있어요.</p>
+      <div>{locked.map(id=><button key={id} onClick={()=>lock(byId.get(id)!)}>
+        <LockOpen/>{displayName(byId.get(id)!)} 해제</button>)}</div>
+      <button disabled={!locked.length&&!supports.length} onClick={()=>{
+        notify('');edit(q=>({...q,locked:[],supports:[]}));
+      }}>모든 고정과 잠금 해제</button>
+    </dialog>
     <dialog ref={help} className="body-sheet">
       <header><h2>관절 움직이기</h2><button aria-label="닫기" onClick={()=>help.current?.close()}><X/></button></header>
       <p>뼈나 관절점을 누르거나 목록에서 부위를 고르세요. 작은 점을 위아래로 끌면 첫 번째 각도가 바뀝니다. 슬라이더는 방향키로도 조절할 수 있어요.</p>
+      <p>골반의 마름모를 끌면 화면 방향으로 전신이 이동합니다. 골반 이동에서 좌우·높이·앞뒤를 mm로 바꾸고 골반 회전에서 기울기를 바꿀 수 있어요.</p>
+      <p>양손 또는 양발 고정은 현재 위치에 지지점을 둡니다. 설정에서 한쪽씩 고정하거나 풀 수 있어요. 잠금은 해당 관절의 각도를 유지합니다. 골반을 잠그면 이동도 멈춥니다.</p>
       <p>손목과 발목의 큰 점을 끌면 팔이나 다리가 함께 움직입니다. 화면을 기준으로 가까운 자세를 찾으므로 옆면도 확인해 보세요. 양쪽이 겹치면 관절점을 끄고 목록에서 고르세요.</p>
       <p>좌우 연동은 다음에 바꾸는 각도를 반대쪽에도 적용합니다. 자세 저장은 이 브라우저의 저장 한 칸을 덮어씁니다.</p>
-      <p>골격만 움직이는 근사 모형입니다. 척추와 발가락 등은 묶어서 움직입니다. 관절 접촉, 균형, 지지점과 조직 변형은 계산하지 않아 뼈가 겹치거나 벌어질 수 있습니다.</p>
+      <p>골격만 움직이는 근사 모형입니다. 척추와 발가락 등은 묶어서 움직입니다. 관절 접촉, 균형, 바닥 충돌과 조직 변형은 계산하지 않아 뼈가 겹치거나 벌어질 수 있습니다.</p>
       <p>BodyParts3D, © The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. 기존 전신 모형의 뼈와 원반을 관절별로 회전합니다.</p>
     </dialog>
   </main>;

@@ -4,7 +4,7 @@
 
 **Movement Anatomy Lab is a 3D web app where you can pose a full-body skeleton and follow individual muscles and bones during exercise.**
 
-Try raising the right hand in [관절 움직이기 (Pose the skeleton)](public-docs/en/anatomy-guide.md#posing-the-skeleton). Drag the large wrist handle to move the arm, then bend the elbow further in side view. You can save the pose in your browser.
+Open [관절 움직이기 (Pose the skeleton)](public-docs/en/anatomy-guide.md#posing-the-skeleton), choose **양발 고정** (Pin both feet), then **옆면** (Side). Drag the diamond on the pelvis down and back. The knees bend while a point on each forefoot stays in place. You can also lock joint angles, pin a single hand and save a pose in your browser.
 
 It brings the movement you see in an exercise video and the detail of an anatomy atlas into one scene. You can follow the kneecap as you change squat depth or isolate the latissimus dorsi during a pull-up. The interface is in Korean.
 

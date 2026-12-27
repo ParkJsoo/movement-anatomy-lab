@@ -1,40 +1,74 @@
-import { joints, type Pose } from './skeleton';
+import { Vector3 } from 'three';
+import { byId, joints, travel } from './skeleton';
+import { anchor, ends, neutral, type Posture, type Result } from './support';
 
 export const poseKey='movement-anatomy.free-pose';
-const version='atlas-498dd0e-joints-1';
-const axes=new Map(joints.flatMap(j=>j.axes.map(a=>[a.key,a] as const)));
+const original='atlas-498dd0e-joints-1';
+const version='atlas-498dd0e-support-2';
+const axes=new Map([...joints.flatMap(j=>j.axes),...travel].map(a=>[a.key,a] as const));
 
-export const encode=(pose:Pose)=>JSON.stringify({version,pose});
-export function decode(value:string):Pose {
-  const {version:edition,pose}=JSON.parse(value);
-  if (edition!==version || !pose || typeof pose!=='object' || Array.isArray(pose)) throw Error();
+export const encode=({pose,locked,supports}:Posture)=>JSON.stringify({
+  version,pose,locked,supports:supports.map(({id,target,up})=>({id,target:target.toArray(),up:up.toArray()})),
+});
+function vector(value:unknown) {
+  if (!Array.isArray(value)||value.length!==3||!value.every(Number.isFinite)) throw Error();
+  return new Vector3().fromArray(value);
+}
+export function decode(value:string):Posture {
+  const {version:edition,pose,locked,supports}=JSON.parse(value);
+  if (![original,version].includes(edition) || !pose || typeof pose!=='object' || Array.isArray(pose)) throw Error();
   for (const [key,v] of Object.entries(pose)) {
     const axis=axes.get(key);
     if (!axis || typeof v!=='number' || !Number.isFinite(v) || v<axis.min || v>axis.max) throw Error();
+    if (edition===original && key.startsWith('offset.')) throw Error();
   }
-  return pose;
+  if (edition===original) return {...neutral,pose};
+  if (!Array.isArray(locked) || locked.some(id=>!byId.has(id)) || new Set(locked).size!==locked.length ||
+    !Array.isArray(supports) || supports.length>ends.length) throw Error();
+  const seen=new Set<string>();
+  return {pose,locked,supports:supports.map(data=>{
+    const {id}=data;
+    const end=ends.find(j=>j.id===id);
+    if (!end || seen.has(id)) throw Error();
+    seen.add(id);
+    const target=vector(data.target), up=vector(data.up);
+    if (Math.abs(up.length()-1)>1e-6 || anchor(pose,end).target.distanceTo(target)>.250001) throw Error();
+    return {id,target,up};
+  })};
 }
 
-type History={past:Pose[]; current:Pose; future:Pose[]; origin?:Pose};
-type Action='undo'|'redo'|'begin'|'cancel'|'end'|((pose:Pose)=>Pose);
-export const initial:History={past:[],current:{},future:[]};
-function commit(state:History,next:Pose) {
+type History={past:Posture[]; current:Posture; future:Posture[]; origin?:Posture; limited:boolean};
+type Action='undo'|'redo'|'begin'|'cancel'|'end'|((state:Posture)=>Posture|Result);
+export const initial:History={past:[],current:neutral,future:[],limited:false};
+function same(a:Posture,b:Posture) {
+  if (a===b) return true;
+  if (a.locked.length!==b.locked.length || a.supports.length!==b.supports.length) return false;
+  for (const key of axes.keys()) if ((a.pose[key]??0)!==(b.pose[key]??0)) return false;
+  return a.locked.every(id=>b.locked.includes(id)) && a.supports.every(s=>b.supports.some(t=>
+    s.id===t.id && s.target.equals(t.target) && s.up.equals(t.up)));
+}
+
+function commit(state:History,next:Posture) {
   const previous=state.origin??state.current;
-  if (Array.from(axes.keys()).every(k=>(previous[k]??0)===(next[k]??0))) {
+  if (same(previous,next)) {
     return {...state,current:previous,origin:undefined};
   }
-  return {past:[...state.past.slice(-49),previous],current:next,future:[]};
+  return {past:[...state.past.slice(-49),previous],current:next,future:[],limited:state.limited};
 }
 export function history(state:History,action:Action):History {
   const {past,current,future,origin}=state;
   switch(action) {
-    case 'begin': return origin?state:{...state,origin:current};
+    case 'begin': return origin?state:{...state,origin:current,limited:false};
     case 'end': return origin?commit(state,current):state;
-    case 'cancel': return origin?{...state,current:origin,origin:undefined}:state;
+    case 'cancel': return origin?{...state,current:origin,origin:undefined,limited:false}:state;
     case 'undo': return !origin && past.length ?
-      {past:past.slice(0,-1),current:past.at(-1)!,future:[current,...future]}:state;
+      {past:past.slice(0,-1),current:past.at(-1)!,future:[current,...future],limited:false}:state;
     case 'redo': return !origin && future.length ?
-      {past:[...past,current],current:future[0],future:future.slice(1)}:state;
-    default: return origin?{...state,current:action(current)}:commit(state,action(current));
+      {past:[...past,current],current:future[0],future:future.slice(1),limited:false}:state;
+    default: {
+      const effect=action(current);
+      const {state:next,limited}='state' in effect?effect:{state:effect,limited:false};
+      return origin?{...state,current:next,limited}:commit({...state,limited},next);
+    }
   }
 }

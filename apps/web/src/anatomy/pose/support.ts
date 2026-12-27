@@ -176,7 +176,11 @@ export function rotate(state:Posture,j:Joint,index:number|'reset',v:number,mirro
 }
 
 export function moveEnd(state:Posture,j:Joint,target:Vector2,project:(p:Vector3)=>Vector2,mirror:boolean):Result {
-  if (state.supports.some(s=>s.id===j.id)) return {state,limited:true};
+  const chain=reachChain(j);
+  if (!chain || state.supports.some(s=>s.id===j.id) ||
+      (state.locked.includes(chain.base.id) && state.locked.includes(chain.bend.id))) {
+    return {state,limited:true};
+  }
   const both=mirror&&!state.supports.some(s=>s.id===opposite(j).id);
   const pose=reach(state.pose,j,target,project,both,state.locked);
   return {state:{...state,pose},limited:false};

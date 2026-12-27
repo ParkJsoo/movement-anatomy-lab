@@ -48,7 +48,7 @@
 .pose-save button { flex:1; border:1px solid var(--rule); }
 .pose-save button:first-child { color:white; background:var(--pine); }
 .pose-notice { color:#4a645e; font-size:12px; }
-.pose-pins button[aria-pressed=true] { z-index:1; }
+.pose-pins button[aria-pressed=true] { z-index:2; }
 .pose-pick select { min-width:0; flex:1; }
 .pose-chain,.pose-hint { background:#f1f6f4; color:#275b52; padding:10px; font-size:13px; line-height:1.55; border-radius:10px; }
 .pose-hint { display:none; }
@@ -80,7 +80,7 @@
   .pose-axis output { font-size:15px; text-align:right; }
   .pose-save { order:4; margin:0; gap:6px; }
   .pose-save button { padding-inline:4px; font-size:13px; }
-  .pose-notice { order:5; }
+  .pose-notice { order:5; min-height:19px; }
   .pose-hint { display:block; margin-block:6px; }
   .pose-chain { font-size:12px; padding:6px; align-self:center; }
   .pose-views { margin:2px auto 8px; gap:0; padding:1px 4px; }
@@ -96,3 +96,48 @@
   .pose-pick,.pose-save { gap:5px; font-size:13px; }
   .pose-pick select { padding:0; }
 }
+.pose-actions { display:flex; justify-content:space-between; align-items:center; gap:3px; }
+.pose-actions button,.pose-pick .pose-lock,.pose-settings div button {
+  min-width:40px; padding-inline:8px; font-size:13px; white-space:nowrap;
+  background:#eff5f3; color:var(--pine); border:1px solid transparent;
+}
+.pose-actions button[aria-pressed=true],.pose-pick button[aria-pressed=true],.pose-settings div button[aria-pressed=true] {
+  background:var(--pine); color:white;
+}
+.pose-actions button[aria-pressed=mixed] { border-color:var(--pine); background:#d4eee7; }
+.pose-pick { gap:7px; }
+.pose-contact {
+  position:absolute; z-index:3; left:0; top:0; width:13px; height:13px; background:#bc481f;
+  border:2px solid white; outline:2px solid #9d3817; border-radius:50%; pointer-events:none;
+}
+.pose-pins button[data-fixed=true]::after { background:#ffddcb; border-color:#bc481f; }
+.pose-pins button[data-locked=true]::after { outline:2px dashed #bc481f; outline-offset:2px; }
+.pose-pins .pose-pelvis { cursor:move; z-index:1; }
+.pose-pins .pose-pelvis::after { transform:rotate(45deg); border-radius:3px; background:#ffc758; }
+.pose-settings>div { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 16px; }
+.pose-settings h3 { font-size:15px; margin:0; }
+.pose-settings>button { color:var(--pine); width:100%; border:1px solid var(--rule); }
+.pose-settings>p { margin:8px 0; line-height:1.6; }
+.pose-axis output { white-space:nowrap; }
+@media(max-width:970px) {
+  .pose-actions button { padding-inline:6px; font-size:12px; }
+  .pose-actions button:first-child svg { display:none; }
+  .pose-pick label { font-size:13px; }
+}
+@media(max-width:700px) and (orientation:portrait), (max-width:540px) {
+  .pose-actions { grid-column:1/-1; }
+  .pose-actions button { flex:1; font-size:13px; }
+  .pose-actions button:last-child { flex:none; }
+  .pose-axis { grid-template-columns:68px minmax(0,1fr) 66px; }
+  .pose-hint { font-size:12px; margin-block:2px; }
+}
+@media(min-width:541px) and (max-width:670px) and (orientation:landscape) {
+  .pose-actions { flex-wrap:wrap; }
+  .pose-actions button { min-width:32px; padding-inline:3px; font-size:12px; }
+}
+.pose-limit {
+  pointer-events:none; position:absolute; top:8px; left:50%; transform:translateX(-50%);
+  z-index:4; border-radius:16px; white-space:nowrap; padding:4px 10px; color:#733812;
+  background:#fff3de; font-size:12px; font-weight:620;
+}
+.pose-pick select { text-overflow:ellipsis; }

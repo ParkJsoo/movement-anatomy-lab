@@ -33,12 +33,19 @@ We checked desktop, tablet and phone layouts. Performance on physical tablets an
 
 Open [관절 움직이기 (Pose the skeleton)](http://127.0.0.1:5173/?pose=free) from the home screen. It requires WebGL 2 and runs on the development server and in the standard static build. The limited demo build omits it.
 
-1. Select a bone, a handle or an entry in the joint list. Drag a small handle vertically to adjust the first angle. Use the sliders for additional directions. **좌우 연동** (Mirror) applies subsequent edits to both sides.
+1. Select a bone, a handle or an entry in the joint list. Drag a small round handle vertically to adjust the first angle. Use the sliders for additional directions. **좌우 연동** (Mirror) applies subsequent edits to both sides.
 2. Drag a large wrist or ankle handle to move the arm or leg. The panel shows shoulder and elbow angles or hip and knee angles. Several depths can match the same screen position. Choose **옆면** (Side) or drag the background to check the result.
-3. For a small part such as a finger, select it from the list and press **선택 확대** (Fit selection). Toggle **관절점** (Handles) to hide the points. **관절 초기화** resets the selected angles. **초기화** resets the whole pose and camera. Undo applies only to pose changes.
-4. **자세 저장** (Save pose) overwrites one set of angles in this browser. **불러오기** (Load) restores compatible poses. This slot is separate from exercise clip favorites.
+3. For a small part such as a finger, select it from the list and press **선택 확대** (Fit selection). Toggle **관절점** (Handles) to hide the points. **관절 초기화** resets the selected angles. **초기화** releases all pins and locks and resets the whole pose and camera. Undo covers pose changes, pins and locks.
+4. **자세 저장** (Save pose) overwrites a single slot in this browser with the angles, pelvis position, locks and pins. **불러오기** (Load) restores compatible poses. Older angle-only poses open without pins or locks. This slot is separate from exercise clip favorites.
 
-The 44 controls move 191 bones and 13 intervertebral discs. Spinal regions and the segments of each toe move in groups. The model limits do not indicate individual range of motion. This view does not simulate muscle or tendon deformation, balance, ground or equipment constraints, or collisions between bones.
+### Moving the pelvis and pinning points
+
+- Choose **양발 고정** (Pin both feet), then **옆면** (Side). Drag the pelvic diamond down and to the left. **골반 이동** (Move pelvis) lets you adjust lateral, vertical and forward displacement in millimeters. From standing, try a height of −180 mm followed by a forward displacement of −150 mm. **골반 회전** returns to rotation controls.
+- Raise both hands, choose **전신 맞춤** (Fit body) and **양손 고정** (Pin both hands), then lift the pelvis and watch the elbows bend. The settings icon lets you pin and unpin individual points. When one side is pinned, the pair button pins the other side too.
+- Each red mark holds one point on a palm or forefoot in its current position. The arms and legs adjust as the body moves. Direct dragging of that wrist or ankle handle is unavailable. The hand can rotate and the heel can lift. Pins do not snap to the ground or equipment.
+- The padlock holds the selected angles constant. A locked joint moves with its parent. Locking the pelvis also locks its translation. Motion may stop short if constraints cannot be met. Use settings to inspect and release locks.
+
+The 44 controls move 191 bones and 13 intervertebral discs. Spinal regions and the segments of each toe move in groups. The model limits do not indicate individual range of motion. This view does not simulate muscle or tendon deformation, balance, ground or equipment contact, or collisions between bones.
 
 ## Full-body controls
 

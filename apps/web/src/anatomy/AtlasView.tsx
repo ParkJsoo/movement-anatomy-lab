@@ -19,6 +19,12 @@ import { bindTap } from './bindTap';
 
 interface Props {
   motion?: MotionFrame;
+  pose?: {
+    dragging: boolean;
+    transforms: ReadonlyMap<string, THREE.Matrix4>;
+    highlighted: ReadonlySet<string>;
+    place: (camera: THREE.OrthographicCamera, width:number, height:number)=>void;
+  };
   focus: MotionFocus;
   onCamera?: (view: AtlasCamera) => void;
   onStatus?: (status: 'loading' | 'ready' | 'failed') => void;
@@ -93,8 +99,9 @@ export function AtlasView(props: Props) {
         cleanup.push(() => { renderer.dispose(); canvas.remove(); });
         canvas.addEventListener('webglcontextlost', () => fail('lost'), { signal });
         renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-        renderer.setClearColor(0xedf1ed);
+        renderer.setClearColor(latest.current.pose ? 0xdde8e6 : 0xedf1ed);
         canvas.setAttribute('aria-label', latest.current.motion ? '전신 '+latest.current.motion.label+' · 끌어서 회전, 눌러서 구조 선택' :
+          latest.current.pose ? '전신 골격 · 뼈를 눌러 관절 선택, 빈 곳을 끌어 회전' :
           latest.current.condition?.title ?? '전신 해부 지도. 목록에서도 구조를 선택할 수 있습니다.');
         canvas.setAttribute('role', 'img');
         container.appendChild(canvas);
@@ -205,6 +212,7 @@ export function AtlasView(props: Props) {
             renderer.setViewport(0,0,w,h);
             paint(change,'full');
           }
+          latest.current.pose?.place(camera,w,h);
           if (stage && latest.current.motion) stage.place(latest.current.motion,w,h,notice.current);
         });
       };
@@ -250,7 +258,7 @@ export function AtlasView(props: Props) {
       controls.addEventListener('change', remember);
       controls.addEventListener('change', render);
       update.current = () => {
-        controls.enabled = !latest.current.paused;
+        controls.enabled = !latest.current.paused && !latest.current.pose?.dragging;
         const { selected, visible } = latest.current;
         const { condition, frame = 0 } = latest.current;
         if (topic !== condition) {
@@ -348,6 +356,12 @@ export function AtlasView(props: Props) {
         }
         meshes.forEach((mesh, i) => {
           const item = items[i];
+          const transform = latest.current.pose?.transforms.get(item.id);
+          if (transform) {
+            mesh.matrixAutoUpdate = false;
+            mesh.matrix.copy(transform);
+            mesh.matrixWorldNeedsUpdate = true;
+          }
           const hide = topic?.hide?.includes(item.id);
           mesh.visible = visible.has(item.id) && !(hide && zoom === 1)
             && !(topic?.id === 'achilles' && item.id === 'FJ1405');
@@ -358,7 +372,7 @@ export function AtlasView(props: Props) {
           const faded = !topic && latest.current.display?.faded.includes(item.id);
           const alpha = motion ? Math.min(opacity,motion.reveal ? .12 : 1) : .25;
           setOpacity(mesh.material, faded ? alpha : 1-zoom*fade);
-          const highlighted = selected ? item.id===selected : motion?.highlighted?.includes(item.id);
+          const highlighted = selected ? item.id===selected : latest.current.pose?.highlighted.has(item.id) ?? motion?.highlighted?.includes(item.id);
           // The added latissimus carries its own belly-to-tendon gradient.
           if (mesh.material.vertexColors) {
             if (highlighted) mesh.material.color.setRGB(.03,1.9,2.1);
@@ -372,7 +386,7 @@ export function AtlasView(props: Props) {
         const box = canvas.getBoundingClientRect();
         // A tap can follow a camera reset before the scheduled draw.
         camera.updateMatrixWorld();
-        if (stage) world.updateMatrixWorld();
+        if (stage || latest.current.pose) world.updateMatrixWorld();
         const ray = new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2((e.clientX-box.left)*2/box.width-1,1-(e.clientY-box.top)*2/box.height), camera);
         const hit = pickSurface(ray.intersectObjects(meshes.filter(mesh => mesh.visible), false), latest.current.display);
@@ -390,7 +404,7 @@ export function AtlasView(props: Props) {
     mount().catch(cause => fail(loadingData ? 'data' : renderFailure(cause)));
     return dispose;
   }, [attempt,props.motion?.definition]);
-  useEffect(() => { update.current?.(); }, [props.motion,props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust,props.zoomStep,props.paused]);
+  useEffect(() => { update.current?.(); }, [props.pose,props.motion,props.display,props.focus,props.selected,props.visible,props.condition,props.frame,props.resetView,props.labels,props.split,props.adjust,props.zoomStep,props.paused]);
   return <>
     {incomplete && status === 'ready' && <p role="alert" ref={notice}>추가 근육과 척추사이원반을 불러오지 못해 기본 지도만 표시합니다.{' '}
       <button onClick={retry}>다시 시도</button></p>}

@@ -2,7 +2,9 @@
 
 [한국어](README.md) · [Quick start](#quick-start) · [User guide](public-docs/en/anatomy-guide.md)
 
-**Movement Anatomy Lab is a 3D web app where you can drag the pelvis or barbell to change a pose and follow individual muscles and bones.**
+**Movement Anatomy Lab is a 3D web app where you can pose a full-body skeleton and follow individual muscles and bones during exercise.**
+
+Try raising the right hand in [관절 움직이기 (Pose the skeleton)](public-docs/en/anatomy-guide.md#posing-the-skeleton). Drag the large wrist handle to move the arm, then bend the elbow further in side view. You can save the pose in your browser.
 
 It brings the movement you see in an exercise video and the detail of an anatomy atlas into one scene. You can follow the kneecap as you change squat depth or isolate the latissimus dorsi during a pull-up. The interface is in Korean.
 
@@ -57,7 +59,7 @@ npm --prefix apps/web run dev
 
 On the device running the development server, open the [local app](http://127.0.0.1:5173/) or [follow the right kneecap in a squat](http://127.0.0.1:5173/?motion=squat&structure=FJ3381).
 
-All seven exercises are bundled. Comparing conditions and controlling the elbow or wrist directly require an [exercise catalog and clips](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) that are separate from this repository.
+[Skeleton controls](http://127.0.0.1:5173/?pose=free) and all seven exercises are bundled. Comparing conditions and controlling the elbow or wrist with muscles visible require an [exercise catalog and clips](public-docs/en/anatomy-guide.md#connecting-an-exercise-catalog) that are separate from this repository.
 
 The model illustrates approximate movement. It does not measure muscle activation or force. External anatomical review and clinical validation are still pending.
 

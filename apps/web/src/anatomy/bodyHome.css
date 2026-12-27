@@ -150,3 +150,19 @@
 .exercise-suggestions a { width:100%; padding-inline:12px; color:#193d35; font-size:15px; justify-content:space-between; }
 .exercise-suggestions .search-note { padding:10px 12px 4px; font-size:14px; color:#48665e; }
 .exercise-suggestions small { margin-left:auto; color:#59736a; font-weight:400; }
+.body-tools .pose-link { background:var(--pine); color:white; border-radius:24px; }
+.body-tools .pose-link:hover { background:#083f36; }
+@media(max-width:520px) {
+  .body-tools:has(.pose-link) { gap:0; padding-inline:2px; font-size:12px; }
+  .body-tools:has(.pose-link) :is(button,a) { padding-inline:5px; gap:3px; white-space:nowrap; }
+  .body-tools:has(.pose-link)>div { padding-right:2px; }
+  .body-tools .pose-link { margin-right:3px; }
+  .body-tools:has(.pose-link) svg { display:none; }
+}
+@media(max-width:359px) {
+  .body-tools:has(.pose-link) { flex-wrap:wrap; }
+}
+@media(min-width:375px) and (max-width:520px) {
+  .body-tools:has(.pose-link) { font-size:13px; }
+  .body-tools:has(.pose-link) :is(button,a) { padding-inline:7px; min-width:44px; }
+}

@@ -2,9 +2,9 @@
 
 [한국어](../ko/anatomy-guide.md) · [Movement Anatomy Lab](../../README.en.md)
 
-[Controls](#full-body-controls) · [Find a region](#finding-exercises-and-selecting-structures) · [Atlas](#detailed-atlas-and-muscle-depth) · [Injuries](#injury-examples) · [Separate data](#connecting-an-exercise-catalog) · [Build and test](development.md)
+[Skeleton](#posing-the-skeleton) · [Controls](#full-body-controls) · [Find a region](#finding-exercises-and-selecting-structures) · [Atlas](#detailed-atlas-and-muscle-depth) · [Injuries](#injury-examples) · [Separate data](#connecting-an-exercise-catalog) · [Build and test](development.md)
 
-The bundled models include the full-body squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise, the atlas and the detailed right leg. Other exercise playback, two-condition comparisons and direct elbow and wrist controls require separate compatible data.
+The bundled models include the full-body squat, deadlift, bench press, pull-up, scapular pull-up, hanging knee raise and hanging leg raise, the atlas and the detailed right leg. Other exercise playback, two-condition comparisons and direct elbow and wrist controls with muscles visible require separate compatible data.
 
 ## Getting started
 
@@ -25,9 +25,20 @@ Use **구조 목록** (Structures) to search by name or region and **표시층**
 
 Full-body exercises require WebGL 2. Press Play if reduced motion is enabled.
 
-If WebGL 2 is unavailable, direct joint manipulation renders the same 3D surfaces on the CPU. Lighting and transparency are simplified and interaction may be slower. Other views offer reference images and structure lists where available. If the problem persists in Chrome, check graphics acceleration in Settings → System. Save your work before changing settings and restarting the browser.
+If WebGL 2 is unavailable, the separate elbow and wrist controls render the same 3D surfaces on the CPU. Lighting and transparency are simplified and interaction may be slower. Other views offer reference images and structure lists where available. If the problem persists in Chrome, check graphics acceleration in Settings → System. Save your work before changing settings and restarting the browser.
 
 We checked desktop, tablet and phone layouts. Performance on physical tablets and phones remains unverified.
+
+## Posing the skeleton
+
+Open [관절 움직이기 (Pose the skeleton)](http://127.0.0.1:5173/?pose=free) from the home screen. It requires WebGL 2 and runs on the development server and in the standard static build. The limited demo build omits it.
+
+1. Select a bone, a handle or an entry in the joint list. Drag a small handle vertically to adjust the first angle. Use the sliders for additional directions. **좌우 연동** (Mirror) applies subsequent edits to both sides.
+2. Drag a large wrist or ankle handle to move the arm or leg. The panel shows shoulder and elbow angles or hip and knee angles. Several depths can match the same screen position. Choose **옆면** (Side) or drag the background to check the result.
+3. For a small part such as a finger, select it from the list and press **선택 확대** (Fit selection). Toggle **관절점** (Handles) to hide the points. **관절 초기화** resets the selected angles. **초기화** resets the whole pose and camera. Undo applies only to pose changes.
+4. **자세 저장** (Save pose) overwrites one set of angles in this browser. **불러오기** (Load) restores compatible poses. This slot is separate from exercise clip favorites.
+
+The 44 controls move 191 bones and 13 intervertebral discs. Spinal regions and the segments of each toe move in groups. The model limits do not indicate individual range of motion. This view does not simulate muscle or tendon deformation, balance, ground or equipment constraints, or collisions between bones.
 
 ## Full-body controls
 

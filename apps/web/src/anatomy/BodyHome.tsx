@@ -1,6 +1,6 @@
 import { LicenseLink } from '../LicenseLink';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, ChevronRight, Expand, Ellipsis, Layers, ListFilter, Minus, Plus, Search, X } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, ChevronRight, Expand, Ellipsis, Layers, Move3d, ListFilter, Minus, Plus, Search, X } from 'lucide-react';
 import { AtlasView } from './AtlasView';
 import { areas, atlasPath, displayName, focusFor, validCamera, type AtlasCamera, type Focus, type Surface } from './atlas';
 import { findSurfaces, indexSurfaces } from './atlasSearch';
@@ -321,6 +321,7 @@ export function BodyHome({configured}:{configured:boolean}) {
       {error && <p className="body-alert" role="alert">운동을 불러오지 못했어요. <button onClick={retry}>다시 시도</button></p>}
     </div>
     <footer className="body-tools">
+      {!__DEMO__ && <a className="pose-link" href="/?pose=free"><Move3d size={18}/>관절 움직이기</a>}
       {ready && <div>
         <button onClick={()=>setFocus({...focus,back:false,camera:undefined})}>앞면</button>
         <button onClick={()=>setFocus({...focus,back:true,camera:undefined})}>뒷면</button>
@@ -353,7 +354,7 @@ export function BodyHome({configured}:{configured:boolean}) {
         <a href={atlasPath}>상세 지도 열기 <ArrowRight size={16}/></a>
         {(configured || !__DEMO__) && <a href={areaUrl}>부위별 운동 찾기 <ArrowRight size={16}/></a>}
         {!__DEMO__ && <a href={studyPath+'?q=부상'}>부상과 증상 <ArrowRight size={16}/></a>}
-        {!configured && <p>다른 운동과 관절 직접 조작에는 별도 운동 자료가 필요합니다.</p>}
+        {!configured && <p>추가 운동과 근육이 보이는 팔꿈치·손목 조작에는 별도 운동 자료가 필요합니다.</p>}
         <LicenseLink />
         <h3>자료 정보</h3>
         <p>청록색은 고른 구조를 표시합니다. 이 모형은 주요 구조의 위치를 보여주며 일부 표면은 겹치거나 떨어져 있습니다.</p>

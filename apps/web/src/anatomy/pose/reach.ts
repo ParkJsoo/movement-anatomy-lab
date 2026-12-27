@@ -1,12 +1,18 @@
 import { Matrix4, Vector2, Vector3 } from 'three';
 import { localMatrix, setAngle, type Joint, type Pose } from './skeleton';
 
+export function reachChain(end:Joint) {
+  if (end.part!=='wrist' && end.part!=='ankle') return;
+  const bend=end.part==='wrist'?end.parent!.parent!:end.parent!;
+  return {bend,base:bend.parent!};
+}
+
 // A wrist or ankle handle moves the two upstream segments in the current
 // view. Keep depth unconstrained and use the prior pose to break ties.
 export function reach(pose:Pose,end:Joint,target:Vector2,project:(point:Vector3)=>Vector2,mirror=false) {
-  if (!['wrist','ankle'].includes(end.part) || !Number.isFinite(target.x+target.y)) return pose;
-  const bend=end.part==='wrist'?end.parent!.parent!:end.parent!;
-  const base=bend.parent!;
+  const chain=reachChain(end);
+  if (!chain || !Number.isFinite(target.x+target.y)) return pose;
+  const {base,bend}=chain;
   const parent=new Matrix4();
   for (let j=base.parent;j;j=j.parent) parent.premultiply(localMatrix(j,pose));
   const fixed=end.part==='wrist'?localMatrix(end.parent!,pose):new Matrix4();

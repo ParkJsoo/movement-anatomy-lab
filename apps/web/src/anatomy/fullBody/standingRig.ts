@@ -2,13 +2,9 @@ import { MathUtils, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { bindSurface } from './bindSurface';
 import type { Surface } from '../atlas';
 
-// Local metres in the two pinned atlas GLBs. Display pivots fitted to their
-// surfaces, not measured joint centres or a movement prescription.
-const ankle = new Vector3(.070, -.013, .079);
-const knee = new Vector3(.072, .3945, .0745);
-const hip = new Vector3(.0872, .8115, .079);
-export const shoulder = new Vector3(.163, 1.316, .076);
-export const elbow = new Vector3(.211, 1.042, .072);
+import { ankle, knee, hip, shoulder, elbow } from './landmarks';
+export { shoulder, elbow } from './landmarks';
+
 const neck = new Vector3(0, 1.403, .070);
 const xAxis = new Vector3(1,0,0);
 export const armAxis = elbow.clone().sub(shoulder).normalize();

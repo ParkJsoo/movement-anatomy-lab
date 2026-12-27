@@ -1,19 +1,11 @@
 import { MathUtils, Matrix4, Vector3 } from 'three';
 import { armChain, pivot, reflect, type ArmPose } from './armChain';
+import { sternum, acromion, armLandmarks } from './landmarks';
 import { rad, shoulder } from './standingRig';
 
 export type PullArm = ArmPose & {scapula:Matrix4;clavicle:Matrix4};
 
-// Pivots fitted to the atlas through the deeper elbow bend of the pull-up.
-const sternum = new Vector3(.014,1.320,.136);
-const acromion = new Vector3(.143,1.348,.067);
-const fit = {
-  hinge:new Vector3(.211,1.0395,.0765),
-  hingeAxis:new Vector3(1,-.06,.03).normalize(),
-  wrist:new Vector3(.249,.807,.111),
-  halfGrip:.345,
-  wristAngle:10*rad,
-};
+const fit = {...armLandmarks,halfGrip:.345,wristAngle:10*rad};
 
 export function pullArms(progress:number,straight=false) {
   const t = MathUtils.clamp(progress,0,1);

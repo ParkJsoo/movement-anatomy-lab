@@ -1,3 +1,4 @@
+import { digitPoints } from './landmarks';
 import { MathUtils, Euler, Matrix4, Vector3, type Mesh } from 'three';
 
 // Left hand in the atlas, metres. Mirror x for the right hand.
@@ -24,13 +25,8 @@ function chain(spread:number,joints:Joint[]) {
   });
 }
 
-const fingers = [
-  chain(-6,[[285,721.7,141.9,-58],[297.8,689.4,157.5,-51],[305.2,674.5,172.5,-48]]),
-  chain(4,[[265.9,724,142,-43],[271.9,687.3,164.2,-83],[275.6,665.3,181.2,-37]]),
-  chain(10,[[247.5,727.7,140.6,-26],[248.6,693.1,162.3,-78],[249.2,672.4,180.4,-36]]),
-  chain(20,[[233.2,733.7,142.4,-3],[226,706,159.6,-64],[223.5,689,171.5,-41]]),
-];
-const thumb = chain(0,[[285.7,803.4,131.9,-19,13,3],[301.2,763.2,150.2,-29,-25,-45],[315.2,737.7,157,65,14,-8]]);
+const fingers = digitPoints.map((points,i)=>chain([-6,4,10,20,0][i],points));
+const thumb = fingers[4];
 const bones = new Map<string,Matrix4>();
 ['검지','중지','약지','새끼손가락'].forEach((finger,d)=>{
   ['첫마디뼈','중간마디뼈','끝마디뼈'].forEach((part,i)=>bones.set(finger+' '+part,fingers[d][i].matrix));

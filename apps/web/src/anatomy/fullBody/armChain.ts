@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { axis, center } from './barGrip';
-import { shoulder } from './standingRig';
+import { shoulder, radialHead, forearmAxis } from './landmarks';
 
 export type ArmPose = {upper:Matrix4;ulna:Matrix4;radius:Matrix4;hand:Matrix4};
 
@@ -10,8 +10,6 @@ type ArmFit = {
 };
 
 // Left atlas in metres. Reflect the complete matrices for the right arm.
-const radialHead = new Vector3(.231,1.032,.072);
-const forearmAxis = new Vector3(.240,.813,.117).sub(radialHead).normalize();
 const horizontal = new Vector3(-1,0,0);
 const mirror = new Matrix4().makeScale(-1,1,1);
 export const reflect = (matrix:Matrix4)=>mirror.clone().multiply(matrix).multiply(mirror);

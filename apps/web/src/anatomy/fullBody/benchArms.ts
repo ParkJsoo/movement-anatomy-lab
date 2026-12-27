@@ -1,13 +1,10 @@
 import { MathUtils, Matrix4, Vector3 } from 'three';
 import { armChain, pivot, reflect } from './armChain';
+import { sternum, acromion } from './landmarks';
 import { rad, shoulder } from './standingRig';
 
 export type { ArmPose } from './armChain';
 export type BenchArm = ReturnType<typeof benchArms>['left'];
-
-// Display pivots fitted to this atlas, shared with the overhead arm model.
-const sternum = new Vector3(.014,1.320,.136);
-const acromion = new Vector3(.143,1.348,.067);
 
 // Atlas metres, before the whole model is laid on the bench. +Y points
 // towards the head and +Z away from the pad.
